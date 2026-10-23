@@ -306,6 +306,8 @@ export const newJob = ({ masterIssueId, identifier, nowMs }) => ({
  *  - nowMs
  * Returns { job, actions } where actions are { type: 'createStage'|'comment'|'rewakeManager'|'finish'|'block', ... }.
  */
+export const HOLD_MAX_MS = 3 * 3_600_000;                 // tahan menunggu gambar asli: maksimal 3 jam
+export const HOLD_MAX_AFTER_FALLBACKS_MS = 30 * 60_000;   // bila jatah putaran desain-tanpa-gambar sudah habis: 30 menit
 export function step(job, facts) {
   const j = { ...job };
   const actions = [];
@@ -350,6 +352,10 @@ export function step(job, facts) {
         // Tahan menunggu aset asli (owner/inbox/verifikasi): bukan kegagalan, tanpa percobaan ulang, jam tahap tidak berjalan.
         if (j.stageStartedMs) j.stageStartedMs += dt;
         if (!j.assetHoldNotified) { j.assetHoldNotified = true; actions.push({ type: 'holdAssets', text: facts.output.errors.join(String.fromCharCode(10)) }); }
+        // Batas tahan: jangan menunggu gambar yang tidak akan datang SELAMANYA (jam tahap dibekukan, tidak ada yang tahu). Bila jatah putaran "desain tanpa gambar" sudah habis, batasnya pendek.
+        j.assetHeldSince ??= facts.nowMs;
+        const heldLimit = (j.holdFallbacks ?? 0) >= 2 ? HOLD_MAX_AFTER_FALLBACKS_MS : HOLD_MAX_MS;
+        if (facts.nowMs - j.assetHeldSince > heldLimit) { block(`gambar asli tidak kunjung tersedia setelah ${Math.round((facts.nowMs - j.assetHeldSince) / 60_000)} menit menunggu${(j.holdFallbacks ?? 0) ? ` dan ${j.holdFallbacks} putaran desain tanpa gambar` : ''}; butuh keputusan owner (taruh gambar di workspace/inbox/assets/ atau rute ulang ke Designer)`); }
         return { job: j, actions };
       }
       if (facts.output?.qaReturn && stageName === 'qa') {
@@ -380,7 +386,7 @@ export function step(job, facts) {
         if (v.verified < 1) { block(`tidak ada kandidat terverifikasi setelah ${loops} putaran riset ulang`); return { job: j, actions }; }
         actions.push({ type: 'comment', text: `Batas putaran riset ulang tercapai; lanjut dengan ${v.verified} kandidat terverifikasi (di bawah target ${v.minVerified}). QA/owner perlu menilai kecukupan bahan.` });
       }
-      j.stageRetries = 0; j.assetHoldNotified = false;
+      j.stageRetries = 0; j.assetHoldNotified = false; j.assetHeldSince = null;
       if (j.stageIndex + 1 >= STAGES.length) {
         j.phase = 'done'; j.stageIssueId = null;
         actions.push({ type: 'finish', text: 'Semua tahap selesai. Paket menunggu keputusan owner.' });

@@ -369,7 +369,8 @@ function frame(now) {
   if (document.hidden || covered()) { last = now; return; } // tidak ada yang melihat kanvas: jangan menggambar dan jangan menggerakkan dunia
   const camKey = cam.zoom + ',' + cam.cx + ',' + cam.cy;
   if (camKey !== lastCamKey) { lastCamKey = camKey; lastMoveAt = now; }
-  const gap = now - lastMoveAt < 600 ? 14 : 33; // ±60 fps saat digeser/zoom, ±30 fps selebihnya (gerak karakter tetap halus)
+  // ±60 fps saat digeser/zoom, ±30 fps selebihnya (gerak karakter tetap halus), ±10 fps bila jendela tidak sedang aktif (tidak diperhatikan; GPU laptop berbagi RAM)
+  const gap = now - lastMoveAt < 600 ? 14 : (document.hasFocus() ? 33 : 100);
   if (now - lastDraw < gap) return;
   lastDraw = now;
   const dt = Math.min(0.1, (now - last) / 1000); last = now;

@@ -938,11 +938,27 @@ async function applyCommands(state) {
   for (const n of readdirSync(CMD_DIR).filter((x) => x.endsWith('.json')).sort()) {
     const f = path.join(CMD_DIR, n); const c = readJsonLoose(f);
     try { unlinkSync(f); } catch { /* sudah hilang */ }
-    if (!c || !/^EDU-[0-9]+$/.test(c.id ?? '') || !['recheck', 'retry', 'accept-owner'].includes(c.type)) continue;
+    if (!c || !/^EDU-[0-9]+$/.test(c.id ?? '') || !['recheck', 'retry', 'accept-owner', 'route'].includes(c.type)) continue;
     if (state.job && !isFinished(state.job)) { try { writeFileSync(f, JSON.stringify(c)); } catch { /* dicoba lagi putaran berikutnya */ } continue; } // masih ada job aktif: tunda
     const blocked = [...(state.history ?? [])].filter((x) => x.identifier === c.id && x.phase === 'blocked').sort((x, y) => (y.endedMs ?? 0) - (x.endedMs ?? 0))[0];
     if (!blocked || blocked.stageIndex < 0) { log('perintah ' + c.type + ' ' + c.id + ': tidak ada job terblokir pada suatu tahap'); continue; }
     if (c.type === 'accept-owner' && STAGES[blocked.stageIndex] !== 'qa') { log('perintah accept-owner ' + c.id + ': hanya untuk job terblokir pada tahap QA'); continue; }
+    if (c.type === 'route') {
+      // Rutekan job TERBLOKIR kembali ke satu departemen dengan catatan (diantrekan supaya tidak balapan dengan putaran orkestrator yang memegang state).
+      let notes = c.notes ? [String(c.notes)] : [];
+      if (!notes.length) { try { const q = JSON.parse(readFileSync(path.join(runDirOf(OUTPUTS, runKeyOf(blocked)), 'qa-result.json'), 'utf8').replace(/^\uFEFF/, '')); notes = (Array.isArray(q.notes) ? q.notes : [q.notes ?? '']).map((n) => (typeof n === 'string' ? n : JSON.stringify(n))); } catch { /* tanpa catatan QA */ } }
+      if (!['researcher', 'copywriter', 'designer'].includes(c.to) || !notes.join('').trim()) { log('perintah route ' + c.id + ': tujuan atau catatan tidak valid'); continue; }
+      state.history = state.history.filter((x) => x.masterIssueId !== blocked.masterIssueId);
+      delete blocked.endedMs; delete blocked.abandoned;
+      blocked.qaLoops = (blocked.qaLoops ?? 0) + 1; blocked.phase = 'running'; blocked.stageRetries = 0; blocked.stageAttempts = 1; blocked.assetHoldNotified = false;
+      blocked.stageIndex = STAGES.indexOf(c.to); blocked.stageStartedMs = Date.now();
+      archiveRunFiles(runKeyOf(blocked), STAGES.slice(STAGES.indexOf(c.to)), 'qa-putaran-' + blocked.qaLoops + '-' + c.to, false);
+      blocked.stageIssueId = await createStage(blocked, c.to, qaFeedbackText(notes, c.to, blocked.qaLoops, false));
+      await parkMaster(blocked);
+      state.job = blocked;
+      log('perintah route ' + c.id + ' diterapkan: dirutekan ke ' + STAGE_AGENT[c.to] + ' dengan catatan (putaran ' + blocked.qaLoops + ')');
+      continue;
+    }
     state.history = state.history.filter((x) => x.masterIssueId !== blocked.masterIssueId);
     delete blocked.endedMs; delete blocked.abandoned;
     blocked.phase = 'running';
@@ -1045,13 +1061,13 @@ async function once() {
 
 {
   // --recheck/--retry saat orkestrator --watch HIDUP: antrekan (workspace/commands/*.json) supaya diterapkan oleh proses yang memegang state.
-  const which = ['--recheck', '--retry', '--accept-owner'].find((x) => a.includes(x));
+  const which = ['--recheck', '--retry', '--accept-owner', '--route'].find((x) => a.includes(x));
   const want = a.find((x) => /^EDU-[0-9]+$/.test(x));
   const lockPid = (() => { try { return Number(readFileSync(path.join(ROOT, 'workspace', 'orchestrator.lock'), 'utf8').trim()); } catch { return 0; } })();
   const live = lockPid > 0 && lockPid !== process.pid && (() => { try { process.kill(lockPid, 0); return true; } catch { return false; } })();
   if (which && want && live && !a.includes('--direct')) {
     mkdirSync(path.join(ROOT, 'workspace', 'commands'), { recursive: true });
-    writeFileSync(path.join(ROOT, 'workspace', 'commands', Date.now() + '-' + which.slice(2) + '-' + want + '.json'), JSON.stringify({ type: which.slice(2), id: want, at: Date.now(), note: arg('--note', '') }));
+    writeFileSync(path.join(ROOT, 'workspace', 'commands', Date.now() + '-' + which.slice(2) + '-' + want + '.json'), JSON.stringify({ type: which.slice(2), id: want, at: Date.now(), note: arg('--note', ''), ...(which === '--route' ? { to: a[a.indexOf('--route') + 1], notes: (() => { const ff = arg('--feedback-file', ''); try { return ff && existsSync(ff) ? readFileSync(ff, 'utf8').replace(/^\uFEFF/, '').trim() : null; } catch { return null; } })() } : {}) }));
     console.log('perintah ' + which.slice(2) + ' ' + want + ' diantrekan; diterapkan orkestrator pada putaran berikutnya');
     process.exit(0);
   }

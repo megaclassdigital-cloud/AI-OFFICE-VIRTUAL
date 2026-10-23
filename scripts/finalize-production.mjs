@@ -33,6 +33,31 @@ export function escapeControlForDoc(jsonText) {
   return String(jsonText).replace(/\\([\s\S])/g, (m, c) => MAP[c] ?? m);
 }
 
+/** Pure: id kandidat yang BENAR-BENAR dikutip carousel (di mana pun muncul "candidateId"). */
+export function citedCandidateIds(carousel) {
+  const cited = new Set(); if (carousel) JSON.stringify(carousel).replace(/"candidateId"\s*:\s*"([^"]+)"/g, (m, id) => { cited.add(id); return m; });
+  return cited;
+}
+
+/**
+ * Pure: plugin QA menolak paket bila catatan verify_candidate (cek langsung SAAT FINALISASI) berbeda dari hasil verifikasi yang tertulis. Kandidat "verified" yang TIDAK dipakai carousel
+ * dan kini gagal cek langsung (URL mati/tanggal) diturunkan menjadi "rejected" dengan status cek yang sebenarnya, supaya sumber yang tidak dipakai tidak menggagalkan paket.
+ * Kandidat yang DIKUTIP carousel tidak disentuh: sumber yang dipakai harus benar-benar valid (bila tidak, paket memang harus ditolak).
+ */
+export function reconcileVerification(verification, fresh, cited) {
+  const demoted = [];
+  const results = (verification?.results ?? []).map((r) => {
+    if (r.status !== 'verified' || cited.has(r.candidateId)) return r;
+    const f = fresh?.[r.candidateId]; if (!f) return r;
+    const same = f.urlOk === r.checks?.urlReachable?.ok && f.dateOk === r.checks?.dateWithinWindow?.ok;
+    if (same && f.urlOk && f.dateOk) return r;
+    demoted.push(r.candidateId);
+    const why = [!f.urlOk ? 'URL tidak terjangkau saat finalisasi' : null, !f.dateOk ? 'tanggal di luar jendela saat finalisasi' : null].filter(Boolean).join('; ');
+    return { ...r, status: 'rejected', reason: `Tidak dipakai carousel; cek ulang saat finalisasi gagal (${why}).`, checks: { ...r.checks, urlReachable: { ...r.checks.urlReachable, ok: f.urlOk }, dateWithinWindow: { ...r.checks.dateWithinWindow, ok: f.dateOk } } };
+  });
+  return { verification: { ...verification, results }, demoted };
+}
+
 /** Pure: which candidates need a verify_candidate record, with the published date taken from the research output. */
 export function verificationTargets(verification, research) {
   const byId = new Map((research?.candidates ?? []).map((c) => [c.id, c]));
@@ -71,7 +96,7 @@ async function main() {
   }
 
   const research = readJson(path.join(dir, 'research-output.json'));
-  const verification = readJson(path.join(dir, 'verification-result.json'));
+  let verification = readJson(path.join(dir, 'verification-result.json'));
   const carousel = readJson(path.join(dir, 'carousel.json'));
   const design = readJson(path.join(dir, 'carousel-design.json'));
   // Penjaga terakhir sebelum paket ke owner: semua gambar harus asli (manifest + bukti merek). Tidak ada gambar pengganti yang lolos.
@@ -128,9 +153,26 @@ async function main() {
   const delayDays = Math.max(0, Math.ceil((Date.now() - verifiedAt) / 86_400_000) - 1 + 1); // dibulatkan ke atas + toleransi bawaan jendela plugin (kandidat yang lolos saat diverifikasi harus tetap lolos)
   const windowDays = (verification.windowDays ?? 7) + delayDays;
   if (delayDays > 0) log(`jendela tanggal digeser +${delayDays} hari (verifikasi dilakukan ${delayDays} hari lalu; produksi tertunda)`);
+  const fresh = {}; // hasil cek langsung per kandidat (untuk rekonsiliasi di bawah)
   for (const t of verificationTargets(verification, research)) {
     const r = await tool('verify_candidate', { issueId: id, url: t.url, published_at: t.published_at, windowDays }, 'Verifier');
+    if (r.ok === true) fresh[t.candidateId] = { urlOk: r.checks?.urlReachable?.ok === true, dateOk: r.checks?.dateWithinWindow?.ok === true };
     log(`verify ${t.candidateId}: ${r.ok === true ? `url=${r.checks?.urlReachable?.ok} tanggal=${r.checks?.dateWithinWindow?.ok}` : JSON.stringify(r).slice(0, 160)}`);
+  }
+  // Rekonsiliasi: kandidat verified yang TIDAK dikutip carousel dan gagal cek langsung diturunkan menjadi rejected (berkas + dokumen issue), supaya sumber yang tidak dipakai
+  // tidak menggagalkan paket (plugin QA menuntut catatan verify_candidate sama dengan hasil verifikasi). Sumber yang dikutip tidak disentuh.
+  {
+    const rec = reconcileVerification(verification, fresh, citedCandidateIds(carousel));
+    if (rec.demoted.length) {
+      verification = rec.verification;
+      for (const n of ['verification-result.json', 'verification-result.json.accepted']) { const p = path.join(dir, n); if (existsSync(p)) writeFileSync(p, JSON.stringify(verification, null, 2) + '\n', 'utf8'); }
+      const dl = await j(`/issues/${id}/documents`); const have = (Array.isArray(dl) ? dl : dl.documents ?? []).find((d) => d.key === 'verification-result');
+      if (have && !(Array.isArray(dl) ? dl : dl.documents ?? []).some((d) => d.key === 'handoff')) {
+        const put = await fetch(`${API}/issues/${id}/documents/verification-result`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify({ title: have.title ?? 'verification-result', format: have.format ?? 'markdown', body: escapeControlForDoc(JSON.stringify(verification)), baseRevisionId: have.latestRevisionId }), 'utf8') });
+        if (!put.ok) throw new Error(`pembaruan verification-result gagal (HTTP ${put.status})`);
+      }
+      log(`rekonsiliasi: kandidat tidak dipakai carousel dan gagal cek langsung diturunkan menjadi rejected: ${rec.demoted.join(', ')}`);
+    }
   }
   // 3. render seal (the plugin RPC is capped at ~30 s on this machine; the worker keeps going, so we wait for the render to settle)
   const renderDir = path.join(ROOT, 'workspace', 'issues', id, 'render');
@@ -151,8 +193,9 @@ async function main() {
   let qa;
   for (let i = 0; i < 6; i++) {
     qa = await tool('qa_submit_result', { issueId: id, llm }, 'QA');
-    log(`qa_submit_result (${i + 1}): ${JSON.stringify(qa).slice(0, 260)}`);
-    if (!/belum ada hasil render|segel/i.test(JSON.stringify(qa))) break;
+    log(`qa_submit_result (${i + 1}): ${JSON.stringify(qa).slice(0, qa?.action === 'pass' ? 260 : 1500)}`); // bila tidak lolos, sertakan rincian cek deterministik (bukan hanya ringkasan)
+    // Segel render belum selesai ATAU RPC plugin habis waktu (30 dtk; laptop berat): coba lagi, jangan menggagalkan finalisasi karena kemacetan sesaat.
+    if (!/belum ada hasil render|segel|timed out|habis waktu/i.test(JSON.stringify(qa))) break;
     await sleep(15000);
   }
   if (qa?.action !== 'pass') { console.log(JSON.stringify({ ok: false, step: 'qa_submit_result', qa })); return 1; }
