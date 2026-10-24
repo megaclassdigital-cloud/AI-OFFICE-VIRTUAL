@@ -35,9 +35,9 @@ describe('asset-gate', () => {
     expect(manifestVerdict(null, ['a.png']).complete).toBe(false);
   });
 
-  it('holdMessage menyebut berkas dan cara melanjutkan (inbox + browser-login)', () => {
+  it('holdMessage menyebut berkas dan cara melanjutkan (inbox + Chrome pencarian)', () => {
     const t = holdMessage('EDU-9', [{ file: 'claude-logo.png', status: 'blocked', reason: 'captcha' }]);
-    expect(t).toMatch(/DITAHAN/); expect(t).toMatch(/claude-logo\.png/); expect(t).toMatch(/workspace\/inbox\/assets\/EDU-9/); expect(t).toMatch(/browser-login/);
+    expect(t).toMatch(/DITAHAN/); expect(t).toMatch(/claude-logo\.png/); expect(t).toMatch(/workspace\/inbox\/assets\/EDU-9/); expect(t).toMatch(/social-login/);
   });
 
   it('shouldRetryCapture: belum pernah, inbox berubah, atau lewat jeda', () => {
@@ -70,8 +70,8 @@ describe('step: hold aset', () => {
     expect(r.job.phase).toBe('running'); expect(r.job.stageStartedMs).toBe(T0 + 60_000);
     r = step(r.job, { stage: hold, output: out, nowMs: T0 + 120_000 });
     expect(r.actions).toEqual([]);
-    // lewat batas waktu tahap biasa tetap tidak memblokir selama hold
-    r = step(r.job, { stage: hold, output: out, nowMs: T0 + 10 * 60 * 60_000 });
+    // dalam batas tunggu (3 jam) hold tidak memblokir; lewat batas, kembali ke Designer tanpa gambar itu (tidak menunggu selamanya)
+    r = step(r.job, { stage: hold, output: out, nowMs: T0 + 2 * 60 * 60_000 });
     expect(r.job.phase).toBe('running');
   });
 
@@ -124,5 +124,17 @@ describe('pemakaian ulang logo merek di slide lain', () => {
     const used = [{ slide: 1, file: 'logo.png' }, { slide: 6, file: 'logo.png' }];
     expect(matchRequests(used, { requests: [{ slide: 1, file: 'logo.png', kind: 'brand' }] })).toEqual([]);
     expect(matchRequests(used, { requests: [{ slide: 1, file: 'logo.png', kind: 'product' }] })).toHaveLength(1);
+  });
+});
+
+import { brandProven } from '../scripts/asset-gate.mjs';
+describe('brandProven (merek majemuk)', () => {
+  it('cukup satu kata merek terbukti pada judul hasil', () => {
+    expect(brandProven({ brand: 'CNN Google', query: 'x' }, 'CNN logo and symbol, meaning, history, PNG')).toBe(true);
+    expect(brandProven({ brand: 'Google Meta', query: 'x' }, 'Meta logo official wordmark')).toBe(true);
+  });
+  it('judul tak terkait merek tetap ditolak', () => {
+    expect(brandProven({ brand: 'CNN Google', query: 'x' }, 'Pin en Brand logos')).toBe(false);
+    expect(brandProven({ brand: 'Figma', query: 'x' }, 'Pin en Brand logos')).toBe(false);
   });
 });

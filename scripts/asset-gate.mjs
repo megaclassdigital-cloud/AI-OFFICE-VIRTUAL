@@ -10,6 +10,14 @@ export const HOLD_RETRY_MS = 10 * 60_000;
 const OK_STATUS = new Set(['captured', 'owner-supplied']); // 'kept' tanpa bukti tidak lagi diterima
 
 /** Slot gambar yang dipakai desain: [{ slide, slot, file }] untuk path runs/<ID>/assets/<berkas>; path brand/ (aset tetap brand kit) diabaikan. */
+/** Judul hasil pencarian membuktikan logo milik merek. Merek majemuk ("CNN Google") cukup dibuktikan oleh SALAH SATU kata mereknya, sama seperti saat pengambilan (kueri per kata). */
+export function brandProven(a, title) {
+  const score = (brand) => scoreResult({ kind: 'brand', brand, query: a.query }, { t: title, murl: a.imageUrl ?? '', purl: '' });
+  if (score(a.brand) >= MIN_SCORE.brand) return true;
+  const words = String(a.brand ?? '').split(/\s+/).filter((w) => w.length > 1);
+  return words.length > 1 && words.some((w) => score(w) >= MIN_SCORE.brand);
+}
+
 export function imageSlotsUsed(design, templates, identifier) {
   const used = [];
   for (const s of design?.slides ?? []) {
@@ -101,7 +109,7 @@ export function checkAssets({ design, templates, manifest, identifier, carousel 
       if (a.kind === 'brand' && a.status === 'captured') {
         const t = String(a.title ?? '');
         if (!t) errors.push(`slide ${s.index}: logo "${file}" tanpa bukti judul hasil pencarian`);
-        else if (scoreResult({ kind: 'brand', brand: a.brand, query: a.query }, { t, murl: a.imageUrl ?? '', purl: '' }) < MIN_SCORE.brand) errors.push(`slide ${s.index}: logo "${file}" tidak terbukti milik merek "${a.brand ?? a.query}" (judul hasil: "${t.slice(0, 80)}")`);
+        else if (!brandProven(a, t)) errors.push(`slide ${s.index}: logo "${file}" tidak terbukti milik merek "${a.brand ?? a.query}" (judul hasil: "${t.slice(0, 80)}")`);
       }
       if (/logo|merek|brand/i.test(ideaOf.get(s.index) ?? '') && !['brand', 'product'].includes(a.kind)) errors.push(`slide ${s.index}: saran visual menyebut logo/merek, tetapi gambar "${file}" bertipe ${a.kind}; minta kind "brand" atau "product"`);
     }
