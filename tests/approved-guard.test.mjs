@@ -37,3 +37,25 @@ describe('approved-guard', () => {
     expect(guardApproved(s)).toEqual([]);
   });
 });
+
+import { restoreStageOutputs } from '../scripts/approved-guard.mjs';
+import { mkdtempSync as mk2, writeFileSync as wf2, readFileSync as rf2, existsSync as ex2 } from 'node:fs';
+import { tmpdir as td2 } from 'node:os';
+import path from 'node:path';
+describe('restoreStageOutputs', () => {
+  it('desain yang berubah setelah lolos gerbang dipulihkan dari .accepted; yang berubah disimpan', () => {
+    const d = mk2(path.join(td2(), 'rso-'));
+    wf2(path.join(d, 'carousel-design.json.accepted'), '{"a":1}'); wf2(path.join(d, 'carousel-design.json'), '{"a":2}');
+    wf2(path.join(d, 'carousel.json.accepted'), '{"b":1}'); wf2(path.join(d, 'carousel.json'), '{"b":1}');
+    expect(restoreStageOutputs(d)).toEqual(['carousel-design.json']);
+    expect(rf2(path.join(d, 'carousel-design.json'), 'utf8')).toBe('{"a":1}');
+    expect(rf2(path.join(d, 'carousel-design.json.setelah-tahap'), 'utf8')).toBe('{"a":2}');
+    expect(ex2(path.join(d, 'carousel.json.setelah-tahap'))).toBe(false);
+    expect(restoreStageOutputs(d)).toEqual([]);
+  });
+  it('salinan .accepted rusak: tidak menimpa', () => {
+    const d = mk2(path.join(td2(), 'rso-'));
+    wf2(path.join(d, 'carousel.json.accepted'), 'bukan json'); wf2(path.join(d, 'carousel.json'), '{"b":2}');
+    expect(restoreStageOutputs(d)).toEqual([]);
+  });
+});

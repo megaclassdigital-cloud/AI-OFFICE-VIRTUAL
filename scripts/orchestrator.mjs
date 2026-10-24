@@ -28,7 +28,7 @@ import { resolveRouting, buildRevisionBrief, routingDirFor, managerFile, cancelF
 import { prefetchRunning, prefetchDoneFor, requestsSig, shouldPrefetch, startPrefetch } from './asset-prefetch.mjs';
 import { autonomyTick } from './autonomy.mjs';
 import { isAutoBrief } from './autonomy-core.mjs';
-import { guardApproved } from './approved-guard.mjs';
+import { guardApproved, restoreStageOutputs } from './approved-guard.mjs';
 import { decideAutoRetry, agentsToHeal, holdFallbackDecision, fallbackFeedback, parseFinalizeReturn, pruneToSchema, needsSessionReset, decideAutoRecheck, decideAutoHandoff, supersededBlockedStage } from './sustain-core.mjs';
 import { staleFiles } from './recapture-stale-assets.mjs';
 import { normalizeSlots } from './normalize-design-slots.mjs';
@@ -699,6 +699,8 @@ async function applyActions(job, actions, facts) {
       markBusy('finalisasi', 490_000);
       const runFinalize = () => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'finalize-production.mjs'), job.identifier, '--run', runKeyOf(job)], { encoding: 'utf8', timeout: 480_000 });
       const lastOf = (r) => String(r.stdout || '').trim().split(String.fromCharCode(10)).map((x) => x.trim()).filter(Boolean).pop() ?? '';
+      // QA hanya menilai: bila naskah/desain berubah sesudah lolos gerbang tahapnya (EDU-124: nama gambar ditulis ulang jadi berkas yang tak ada), pulihkan dari salinan .accepted.
+      try { const rs = restoreStageOutputs(runDirOf(OUTPUTS, runKeyOf(job))); if (rs.length) log(job.identifier + ' penjaga tahap: ' + rs.join(', ') + ' berubah setelah lolos gerbang; dipulihkan dari .accepted'); } catch { /* penjaga gagal: finalisasi tetap menilai */ }
       let fin = runFinalize();
       // Segel render bisa belum selesai ditulis pada laptop lambat/habis tidur: ulangi SEKALI (render sudah ada, cukup menunggu segelnya) sebelum memblokir.
       if (fin.status !== 0 && /belum ada hasil render|segel/i.test(lastOf(fin))) { log(`${job.identifier} segel render belum siap; finalisasi diulang sekali`); fin = runFinalize(); }

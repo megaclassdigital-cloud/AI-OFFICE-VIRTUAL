@@ -36,3 +36,17 @@ export function guardApproved({ outputs, approvalsDir, skipContents = new Set() 
   }
   return restored;
 }
+
+/** Sebelum finalisasi: tahap QA hanya menilai, tidak boleh mengubah naskah/desain. Bila carousel.json / carousel-design.json menyimpang dari salinan `.accepted`
+ * (yang ditulis saat keluaran tahap lolos gerbang), pulihkan dari `.accepted` dan simpan yang berubah sebagai <nama>.setelah-tahap. Mengembalikan daftar berkas yang dipulihkan. */
+export function restoreStageOutputs(dir) {
+  const restored = [];
+  for (const f of FILES) {
+    const acc = path.join(dir, f + '.accepted'); const cur = path.join(dir, f);
+    if (!existsSync(acc) || !existsSync(cur)) continue;
+    if (readFileSync(acc, 'utf8') === readFileSync(cur, 'utf8')) continue;
+    if (!readJson(acc)) continue; // salinan accepted rusak: jangan timpa
+    copyFileSync(cur, cur + '.setelah-tahap'); copyFileSync(acc, cur); restored.push(f);
+  }
+  return restored;
+}
