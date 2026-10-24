@@ -154,3 +154,40 @@ export function fallbackFeedback(missing, minutes) {
     'Tulis ulang carousel-design.json TANPA gambar itu: pakai template yang tidak memakai slot gambar (angka besar, kutipan, poin, perbandingan, ajakan), atau aset tetap brand kit (logo EdukasiAI). ' +
     'Hapus entri itu dari asset-requests.json. Jangan mengganti dengan gambar lain yang tidak terverifikasi, dan jangan memakai placeholder.';
 }
+
+/** Batas sesi/pemakaian langganan Claude ("You've hit your session limit · resets 2pm (Asia/Jakarta)"): bukan gangguan sesaat; pekerjaan baru bisa jalan lagi setelah jam reset. */
+export const SESSION_LIMIT_RE = /hit your (?:\w+ )?limit|reached your (?:\w+ )?limit|session limit|usage limit|limit .{0,30}resets/i;
+export const isSessionLimit = (reason) => SESSION_LIMIT_RE.test(String(reason ?? ''));
+
+const zoneOffsetMs = (tz, ms) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
+};
+
+/** Kapan limit di-reset menurut pesan ("resets 2pm (Asia/Jakarta)"): kejadian jam dinding itu PERTAMA sesudah refMs (waktu gagal). null bila tak terbaca. */
+export function limitResetAtMs(reason, refMs) {
+  const m = /resets\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*(?:\(([^)]+)\))?/i.exec(String(reason ?? ''));
+  if (!m || !Number.isFinite(refMs)) return null;
+  let h = Number(m[1]) % 12; if (/pm/i.test(m[3])) h += 12;
+  const tz = m[4] || 'UTC'; const min = Number(m[2] ?? 0);
+  try {
+    const off = zoneOffsetMs(tz, refMs);
+    const base = Math.floor((refMs + off) / 86_400_000) * 86_400_000;
+    let at = base + (h * 60 + min) * 60_000 - off;
+    if (at <= refMs) at += 86_400_000;
+    return at;
+  } catch { return null; }
+}
+
+/** Lanjutkan job yang berhenti karena limit sesi, sesudah jam reset (+ jeda kecil). Tidak memakai jatah percobaan infrastruktur; maks 3x per job. */
+export function decideLimitResume({ job, nowMs, anotherActive, graceMs = 2 * MIN, fallbackWaitMs = 5 * HOUR }) {
+  if (!job || job.phase !== 'blocked') return { resume: false, code: 'bukan-terblokir' };
+  if (!isSessionLimit(job.blockReason)) return { resume: false, code: 'bukan-limit' };
+  if (anotherActive) return { resume: false, code: 'ada-job-aktif' };
+  if (!(job.stageIndex >= 0)) return { resume: false, code: 'belum-ada-tahap' };
+  if ((job.limitResumes ?? 0) >= 3) return { resume: false, code: 'jatah-habis' };
+  const ref = job.endedMs ?? nowMs;
+  const at = (limitResetAtMs(job.blockReason, ref) ?? ref + fallbackWaitMs) + graceMs;
+  if (nowMs < at) return { resume: false, code: 'menunggu-reset', resumeAtMs: at, waitMs: at - nowMs };
+  return { resume: true, code: 'lanjut-setelah-reset', resumeAtMs: at, attempt: (job.limitResumes ?? 0) + 1 };
+}

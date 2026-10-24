@@ -29,7 +29,7 @@ import { prefetchRunning, prefetchDoneFor, requestsSig, shouldPrefetch, startPre
 import { autonomyTick } from './autonomy.mjs';
 import { isAutoBrief } from './autonomy-core.mjs';
 import { guardApproved, restoreStageOutputs } from './approved-guard.mjs';
-import { decideAutoRetry, agentsToHeal, holdFallbackDecision, fallbackFeedback, parseFinalizeReturn, pruneToSchema, needsSessionReset, decideAutoRecheck, decideAutoHandoff, supersededBlockedStage } from './sustain-core.mjs';
+import { decideLimitResume, decideAutoRetry, agentsToHeal, holdFallbackDecision, fallbackFeedback, parseFinalizeReturn, pruneToSchema, needsSessionReset, decideAutoRecheck, decideAutoHandoff, supersededBlockedStage } from './sustain-core.mjs';
 import { staleFiles } from './recapture-stale-assets.mjs';
 import { normalizeSlots } from './normalize-design-slots.mjs';
 import { imageSlotsUsed, matchRequests, manifestVerdict, checkAssets, holdMessage, inboxSignature, shouldRetryCapture, readHold, writeHold } from './asset-gate.mjs';
@@ -916,8 +916,21 @@ async function sustainTick(state, net) {
     const blockedList = [...(state.history ?? [])].filter((x) => x.phase === 'blocked').sort((x, y) => (y.endedMs ?? 0) - (x.endedMs ?? 0));
     const entryNow = (c) => { try { return readJsonLoose(path.join(ROOT, 'workspace', 'failover-state.json'))?.[STAGE_AGENT[STAGES[c.stageIndex]]]?.entry ?? null; } catch { return null; } };
     const revive = (c) => { state.history = state.history.filter((x) => x.masterIssueId !== c.masterIssueId); delete c.endedMs; delete c.abandoned; c.phase = 'running'; c.stageStartedMs = now; c.stageRetries = 0; state.job = c; };
-    // a) gangguan infrastruktur (Process lost, fetch failed, kuota setelah failover berpindah, sesi lama, dst.): ulangi tahap itu, maks 2x per job
+    // a0) limit sesi/pemakaian Claude ("hit your session limit · resets 2pm"): tunggu jam reset, lalu lanjutkan otomatis (owner tidak perlu mengaktifkan apa pun); tidak memakai jatah percobaan infrastruktur
     for (const cand of blockedList) {
+      const d = decideLimitResume({ job: cand, nowMs: now, anotherActive: false });
+      if (!d.resume) continue;
+      const stageName = STAGES[cand.stageIndex];
+      revive(cand); cand.limitResumes = d.attempt;
+      const ag = agentByName(STAGE_AGENT[stageName]); if (ag) await j('/agents/' + ag.id + '/runtime-state/reset-session', jb('POST', {})).catch(() => {});
+      cand.stageIssueId = await createStage(cand, stageName);
+      await parkMaster(cand);
+      try { const bf = path.join(ROOT, 'workspace', 'agent', 'autonomy', 'breaker.json'); if (existsSync(bf)) writeFileSync(bf, JSON.stringify({ untilMs: null, resetAfterMs: now, reason: 'direset: limit sesi sudah lewat' }, null, 2)); } catch { /* pemutus tetap berlaku bila gagal */ }
+      log('pemulihan mandiri: ' + cand.identifier + ' berhenti karena limit sesi; jam reset sudah lewat, tahap ' + STAGE_AGENT[stageName] + ' dilanjutkan otomatis (ke-' + d.attempt + ')');
+      break;
+    }
+    // a) gangguan infrastruktur (Process lost, fetch failed, kuota setelah failover berpindah, sesi lama, dst.): ulangi tahap itu, maks 2x per job
+    if (!state.job) for (const cand of blockedList) {
       const d = decideAutoRetry({ job: cand, nowMs: now, paperclipOk: net?.hold !== true, anotherActive: false, agentEntryNow: entryNow(cand) });
       if (!d.retry) continue;
       const stageName = STAGES[cand.stageIndex];
