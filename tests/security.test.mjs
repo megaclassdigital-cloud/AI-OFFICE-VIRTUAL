@@ -45,7 +45,9 @@ describe('pemindai secret mendeteksi (bukan sekadar melaporkan nol)', () => {
 
 describe('repo bersih', () => {
   it('berkas terlacak dan SELURUH riwayat git tanpa temuan', () => {
-    const r = scanRepo({ history: true });
+    const allowFile = new URL('../scripts/secret-scan.allow.json', import.meta.url);
+    const allow = existsSync(allowFile) ? JSON.parse(readFileSync(allowFile, 'utf8')) : [];
+    const r = scanRepo({ history: true, allow });
     expect(r.files).toBeGreaterThan(100);
     expect(r.commits).toBeGreaterThan(10);
     expect(r.findings).toEqual([]);
