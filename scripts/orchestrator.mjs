@@ -28,6 +28,7 @@ import { resolveRouting, buildRevisionBrief, routingDirFor, managerFile, cancelF
 import { prefetchRunning, prefetchDoneFor, requestsSig, shouldPrefetch, startPrefetch } from './asset-prefetch.mjs';
 import { autonomyTick } from './autonomy.mjs';
 import { isAutoBrief } from './autonomy-core.mjs';
+import { guardApproved } from './approved-guard.mjs';
 import { decideAutoRetry, agentsToHeal, holdFallbackDecision, fallbackFeedback, parseFinalizeReturn, pruneToSchema, needsSessionReset, decideAutoRecheck, decideAutoHandoff, supersededBlockedStage } from './sustain-core.mjs';
 import { staleFiles } from './recapture-stale-assets.mjs';
 import { normalizeSlots } from './normalize-design-slots.mjs';
@@ -500,6 +501,14 @@ function tidyFiling(state) {
   for (const c of codes) writeContentHistory(OUTPUTS, c);
   const old = planTidy(OUTPUTS).filter((p) => { try { return Date.now() - statSync(p.from).mtimeMs > 10 * 60_000; } catch { return false; } });
   if (old.length) { applyTidy(old); log('perapian berkas: ' + old.length + ' sisa berkas agen dipindah ke _sisa-alat/'); }
+}
+let lastGuardMs = 0;
+// Paket yang sudah disetujui owner dijaga: bila berkas berubah setelah approval, pulihkan dari .accepted hanya jika hasilnya = hash yang disetujui.
+function guardApprovedPackages(state) {
+  if (Date.now() - lastGuardMs < 60_000) return;
+  lastGuardMs = Date.now();
+  const skip = new Set([state.job, ...(state.followers ?? [])].filter((x) => x?.phase === 'running').map((x) => x.identifier));
+  for (const r of guardApproved({ outputs: OUTPUTS, approvalsDir: path.join(ROOT, 'output', 'approvals'), skipContents: skip })) log('penjaga approval: ' + r.content + ' dipulihkan dari .accepted (' + r.files.join(', ') + ') agar hash sama dengan yang disetujui');
 }
 let connFails = 0; // galat koneksi beruntun ke Paperclip (untuk mundur bertahap dan log tidak membanjir)
 async function tidyBlocked(state) {
@@ -1018,6 +1027,7 @@ async function once() {
   const net = resumeHold({ bootMs: BOOT_MS, resumeUntilMs: state.resumeUntilMs ?? 0, nowMs: Date.now() }) ? { ...net0, hold: true } : net0;
   try { await tidyBlocked(state); } catch { /* pembersihan hanya kosmetik; jangan pernah mengganggu alur */ }
   try { tidyFiling(state); } catch { /* perapian berkas hanya kosmetik */ }
+  try { guardApprovedPackages(state); } catch { /* penjaga bersifat tambahan; jangan pernah mengganggu alur */ }
   try { await processRoutings(); } catch (e) { log('routing revisi galat: ' + String(e?.message ?? e).slice(0, 160)); }
   const review = settings.reviewPlans === true;
   try { await planAhead(state, net.hold, review); } catch (e) { log('perencanaan di muka galat: ' + String(e?.message ?? e).slice(0, 160)); }
