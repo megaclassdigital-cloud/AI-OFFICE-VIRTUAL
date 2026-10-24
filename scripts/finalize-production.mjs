@@ -199,6 +199,12 @@ async function main() {
     if (!/belum ada hasil render|segel|timed out|habis waktu/i.test(JSON.stringify(qa))) break;
     await sleep(15000);
   }
+  // Owner/kantor sudah memutuskan menyerahkan paket ke approval (override terikat hash): hitungan putaran plugin bisa tertinggal dari hitungan orkestrator
+  // (mis. QA menolak lewat jalur lain). Panggil ulang sampai jatah plugin habis (maks 3x): hasilnya pass atau needs_human -> quotaHandoff. Cek deterministik tidak dilewati.
+  for (let i = 0; ownerOverride && /^return_to_/.test(qa?.action ?? '') && qa?.quotaHandoff !== true && i < 3; i++) {
+    qa = await tool('qa_submit_result', { issueId: id, llm }, 'QA');
+    log(`qa_submit_result (override ${i + 1}): ${JSON.stringify(qa).slice(0, 400)}`);
+  }
   if (qa?.action !== 'pass' && qa?.quotaHandoff !== true) { console.log(JSON.stringify({ ok: false, step: 'qa_submit_result', qa })); return 1; }
   if (qa?.quotaHandoff === true) log('jatah revisi QA habis: paket diteruskan ke antrean approval owner dengan penanda dan daftar temuan');
   // 5. hand-off

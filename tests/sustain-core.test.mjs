@@ -85,7 +85,8 @@ describe('pemulihan mandiri: nilai ulang blokir gerbang dan serah ke owner', () 
   it('serah ke owner: hanya konten OTOMATIS yang berhenti di QA (jatah habis), sekali, dan dapat dimatikan', () => {
     expect(decideAutoHandoff({ job: qa(), auto: true, nowMs: NOW })).toMatchObject({ handoff: true });
     expect(decideAutoHandoff({ job: qa(), auto: false, nowMs: NOW }).code).toBe('bukan-otomatis'); // brief owner: owner yang memutuskan
-    expect(decideAutoHandoff({ job: qa({ autoHandoff: true }), auto: true, nowMs: NOW }).code).toBe('sudah');
+    expect(decideAutoHandoff({ job: qa({ autoHandoffs: 3 }), auto: true, nowMs: NOW }).code).toBe('sudah');
+    expect(decideAutoHandoff({ job: qa({ autoHandoff: true, autoHandoffs: 1 }), auto: true, nowMs: NOW }).handoff).toBe(true);
     expect(decideAutoHandoff({ job: qa({ stageIndex: 3 }), auto: true, nowMs: NOW }).code).toBe('bukan-qa');
     expect(decideAutoHandoff({ job: qa({ blockReason: 'tahap QA gagal: fetch failed' }), auto: true, nowMs: NOW }).code).toBe('bukan-jatah-qa');
     expect(decideAutoHandoff({ job: qa(), auto: true, nowMs: NOW, settings: { autoHandoffToOwner: false } }).code).toBe('dimatikan');

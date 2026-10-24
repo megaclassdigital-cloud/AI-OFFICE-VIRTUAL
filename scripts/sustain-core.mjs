@@ -126,7 +126,7 @@ export function decideAutoHandoff({ job, auto, nowMs, anotherActive, settings = 
   if (settings.autoHandoffToOwner === false) return { handoff: false, code: 'dimatikan' };
   if (!job || job.phase !== 'blocked' || job.stageIndex !== 4) return { handoff: false, code: 'bukan-qa' };
   if (!auto) return { handoff: false, code: 'bukan-otomatis' };
-  if (job.autoHandoff) return { handoff: false, code: 'sudah' };
+  if ((job.autoHandoffs ?? (job.autoHandoff ? 1 : 0)) >= 3) return { handoff: false, code: 'sudah' }; // maks 3x: finalisasi bisa gagal sesaat (hitungan putaran, jaringan)
   if (anotherActive) return { handoff: false, code: 'ada-job-aktif' };
   if (!/QA masih menolak|needs_human|putaran|jatah/i.test(String(job.blockReason ?? ''))) return { handoff: false, code: 'bukan-jatah-qa' };
   const ended = job.endedMs ?? 0;

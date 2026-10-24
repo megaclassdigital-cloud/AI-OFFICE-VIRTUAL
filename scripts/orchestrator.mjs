@@ -954,7 +954,7 @@ async function sustainTick(state, net) {
       const d = decideAutoHandoff({ job: cand, auto: isAutoBrief(cand.brief), nowMs: now, anotherActive: false, settings: cfg });
       if (!d.handoff) continue;
       try { writeOverride(runDirOf(OUTPUTS, runKeyOf(cand)), { note: 'Kantor otonom: QA menolak setelah jatah revisi habis; diserahkan ke antrean approval, owner yang memutuskan' }); } catch (e) { log('serah ke owner gagal: ' + String(e?.message ?? e).slice(0, 100)); continue; }
-      revive(cand); cand.autoHandoff = true;
+      revive(cand); cand.autoHandoff = true; cand.autoHandoffs = (cand.autoHandoffs ?? 0) + 1;
       log('pemulihan mandiri: ' + cand.identifier + ' berhenti di QA (jatah revisi habis); diserahkan ke antrean approval owner');
       break;
     }
