@@ -122,6 +122,7 @@ async function main() {
   // (membedakan jeda milik finalisasi dari jeda yang sengaja dibuat owner).
   const pauseMark = path.join(ROOT, 'workspace', 'finalize-qa-pause.json');
   if (wasQaStatus !== 'paused') { try { writeFileSync(pauseMark, JSON.stringify({ at: Date.now(), pid: process.pid, agentId: qaAgent.id })); } catch { /* pemulihan tanpa penanda tetap manual */ } await j(`/agents/${qaAgent.id}/pause`, jb({})); }
+  let handedOff = false; // true setelah handoff berhasil (issue master lalu milik Manager); selain itu issue master dikembalikan ke keadaan "parkir" di blok finally
   try {
   await fetch(`${API}/issues/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ assigneeAgentId: qaAgent.id, status: 'in_progress' }) });
   // 1. documents on the production issue
@@ -206,6 +207,7 @@ async function main() {
   if (ho.ok === true && ownerOverride) await fetch(`${API}/issues/${id}/comments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify({ body: overrideComment(ownerOverride) }), 'utf8') }).catch(() => {});
   log(`handoff_to_owner: ${JSON.stringify(ho).slice(0, 260)}`);
   if (ho.ok === true) {
+    handedOff = true;
     // Manager = pengelola: paket diserahkan ke Manager untuk laporan akhir; keputusan tetap di Owner (owner-decide).
     await fetch(`${API}/issues/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ assigneeAgentId: managerAgent.id }) });
     log('diserahkan ke Manager untuk laporan akhir');
@@ -213,6 +215,8 @@ async function main() {
   console.log(JSON.stringify({ ok: ho.ok === true, status: ho.status, contentHash: ho.contentHash, issue: prod, issueId: id }));
   return ho.ok === true ? 0 : 1;
   } finally {
+    // Finalisasi gagal/berhenti: issue master TIDAK boleh tertinggal ditugaskan ke QA berstatus in_progress/blocked (QA tampak "butuh manusia" di Pojok Bug). Kembalikan ke parkir (seperti parkMaster orkestrator).
+    if (!handedOff) await fetch(`${API}/issues/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ assigneeAgentId: null, status: 'backlog' }) }).catch(() => {});
     if (wasQaStatus !== 'paused') { await j(`/agents/${qaAgent.id}/resume`, jb({})).catch(() => {}); try { unlinkSync(pauseMark); } catch { /* sudah hilang */ } }
   }
 }

@@ -26,7 +26,7 @@ function thumbFor(p) {
     try {
       const r = await fetch(img(p)); if (!r.ok) throw new Error('http');
       const bmp = await createImageBitmap(await r.blob(), { resizeWidth: 360, resizeQuality: 'medium' });
-      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0); bmp.close();
       const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82)); c.width = c.height = 0;
       const u = URL.createObjectURL(blob); thumbUrls.push(u); return u;
     } catch { return img(p); } // cadangan: gambar penuh

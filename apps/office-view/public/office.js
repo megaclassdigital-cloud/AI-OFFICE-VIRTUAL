@@ -3,7 +3,9 @@
 import { createWorld, applyEvent, stepWorld, describeEvent, addOwner, roomAt, thoughtOf, publisherEvent, autonomyThought } from './world.js';
 
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+// Kanvas digambar oleh CPU (willReadFrequently => tanpa percepatan GPU): laptop ini punya dua GPU (Intel HD 620 + AMD R5 M435, driver 2020) dan proses GPU peramban
+// berulang kali crash/beralih (layar patah-patah + bunyi "GPU restart"). Adegan 2D sederhana ini tidak butuh GPU, dan tidak ada tekstur besar yang diunggah ke GPU.
+const ctx = cv.getContext('2d', { alpha: false, willReadFrequently: true });
 const W = 1920, H = 1080, SC = 3, FW = 16, FH = 32, UP = 4, ZMIN = 1, ZMAX = 5;
 const $ = (id) => document.getElementById(id);
 
@@ -24,7 +26,7 @@ function drawDesk(c, d, desk) {
 
 function drawStatic(layout, mode, S = 1) {
   const off = document.createElement('canvas'); off.width = W * S; off.height = H * S;
-  const c = off.getContext('2d');
+  const c = off.getContext('2d', { willReadFrequently: true }); // CPU, bukan tekstur GPU (S sampai 2: maks 3840x2160)
   c.scale(S, S);
   c.fillStyle = '#10141d'; c.fillRect(0, 0, W, H);
   // koridor
@@ -208,7 +210,7 @@ function applyCam(zoom = cam.zoom, cx = cam.cx, cy = cam.cy) {
 }
 function fitCanvas() {
   const r = cv.getBoundingClientRect(); const dpr = Math.min(1.5, window.devicePixelRatio || 1); // GPU laptop ini terintegrasi dan berbagi RAM: resolusi kanvas dibatasi
-  const cap = Math.min(1, 1920 / Math.max(1, r.width * dpr));
+  const cap = Math.min(1, 1440 / Math.max(1, r.width * dpr)); // lebar kanvas maks 1440 px (dulu 1920): lebih sedikit piksel untuk digambar CPU
   const w = Math.max(320, Math.round(r.width * dpr * cap)), h = Math.max(180, Math.round(r.height * dpr * cap));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   cam.k0 = cv.width / W; applyCam();
@@ -229,7 +231,7 @@ const zoomCenter = (factor) => { const r = cv.getBoundingClientRect(); zoomAt(r.
 function render() {
   const w = app.world; const L = app.layout;
   if (!w || !L) return;
-  const S = Math.min(3, Math.max(1, Math.ceil(cam.k - 0.01)));
+  const S = Math.min(2, Math.max(1, Math.ceil(cam.k - 0.01))); // dulu maks 3 (5760x3240 = 75 MB per mode); 2 cukup tajam dan 4x lebih kecil
   const key = app.mode + '@' + S;
   if (!app.bgCache.has(key)) { for (const k of [...app.bgCache.keys()]) if (!k.endsWith('@' + S) || !k.startsWith(app.mode)) app.bgCache.delete(k); app.bgCache.set(key, drawStatic(L, app.mode, S)); }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#141824'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -419,7 +421,7 @@ async function init() {
   app.sprites = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => new Promise((res) => {
     const im = new Image();
     // perbesar UPx tanpa smoothing (piksel tetap tegas); diperkecil saat digambar dengan smoothing tinggi
-    const up = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth * UP; c.height = im.naturalHeight * UP; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(im, 0, 0, c.width, c.height); res(c); } catch { res(null); } };
+    const up = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth * UP; c.height = im.naturalHeight * UP; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(im, 0, 0, c.width, c.height); res(c); } catch { res(null); } };
     im.onload = up; im.onerror = () => res(null); im.src = `/assets/characters/char_${i}.png`;
   })));
   fitCanvas(); new ResizeObserver(fitCanvas).observe(cv);

@@ -22,7 +22,7 @@ export async function main(argv) {
   const timeoutS = Number(get('--timeout', '600'));
   mkdirSync(PROFILE_DIR, { recursive: true });
   const ctx = await chromium.launchPersistentContext(PROFILE_DIR, {
-    channel: 'msedge', headless: false, locale: 'id-ID', viewport: null, args: ['--window-size=1200,900'],
+    channel: 'msedge', headless: false, locale: 'id-ID', viewport: null, args: ['--window-size=1200,900', '--disable-gpu'],
   });
   const page = ctx.pages()[0] ?? (await ctx.newPage());
   await page.goto(URLS[engine] ?? URLS.google, { waitUntil: 'domcontentloaded' });

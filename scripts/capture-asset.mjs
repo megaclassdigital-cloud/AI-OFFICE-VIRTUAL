@@ -378,7 +378,7 @@ export async function main(argv) {
         }
         // Profil Edge tersimpan (sesi hasil verifikasi OWNER via browser-login.mjs) dipakai bila ada; selain itu Chromium bawaan.
         if (existsSync(PROFILE_DIR) && !argv.includes('--no-profile')) {
-          context = await chromium.launchPersistentContext(PROFILE_DIR, { channel: 'msedge', headless: !argv.includes('--headed'), locale: 'id-ID', viewport: { width: 1400, height: 1000 } });
+          context = await chromium.launchPersistentContext(PROFILE_DIR, { channel: 'msedge', headless: !argv.includes('--headed'), locale: 'id-ID', viewport: { width: 1400, height: 1000 }, args: ['--disable-gpu'] });
         } else {
           browser = await chromium.launch({ headless: !argv.includes('--headed') });
           context = await browser.newContext({ locale: 'id-ID', viewport: { width: 1400, height: 1000 } });

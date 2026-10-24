@@ -166,7 +166,7 @@ describe('publisher (laptop)', () => {
   const env = () => ({ MIRROR_URL: 'https://monitor.example.app', MIRROR_INGEST_SECRET: 'rahasia' });
 
   it('hanya GET ke Office View lokal (tidak pernah menulis ke agen/Paperclip); unggahan hanya ke /api/ingest dengan rahasia', async () => {
-    const log = []; const pub = createPublisher({ persist: false, fetchImpl: mkFetch(log), env, gapMs: 0, readImage: () => PNG });
+    const log = []; const pub = createPublisher({ freemem: () => 4 * 1024 ** 3, persist: false, fetchImpl: mkFetch(log), env, gapMs: 0, readImage: () => PNG });
     const r = await pub.cycle();
     expect(r.failed).toBe(0); expect(r.uploaded).toBeGreaterThan(5);
     const local = log.filter((l) => l.url.startsWith('http://127.0.0.1:3190')); const remote = log.filter((l) => !l.url.startsWith('http://127.0.0.1:3190') && !l.url.includes('demand=1'));
@@ -175,7 +175,7 @@ describe('publisher (laptop)', () => {
     expect(remote.some((l) => l.url.includes('img%2Fruns%2FEDU-1%2Frender%2Fslide-01.png'))).toBe(true);
   });
   it('tidur bila tak ada pengunjung (siklus pertama memaksa penyegaran), bangun saat ada pengunjung; kuota habis => berhenti', async () => {
-    mkFetch.viewing = false; const log = []; const pub = createPublisher({ persist: false, fetchImpl: mkFetch(log), env, gapMs: 0, readImage: () => PNG });
+    mkFetch.viewing = false; const log = []; const pub = createPublisher({ freemem: () => 4 * 1024 ** 3, persist: false, fetchImpl: mkFetch(log), env, gapMs: 0, readImage: () => PNG });
     const r1 = await pub.cycle(); expect(r1.uploaded).toBeGreaterThan(0); // pertama kali: penyegaran paksa
     const n1 = log.filter((l) => l.method === 'POST').length;
     Object.keys(pub.state.last).forEach((k) => { if (k !== 'keepFresh') pub.state.last[k] = 0; }); pub.state.last.prod = {};
@@ -188,25 +188,25 @@ describe('publisher (laptop)', () => {
   it('isi yang diunggah sudah bersih: tanpa kutipan komentar, jalur lokal, dan UUID', async () => {
     const bodies = []; const f = mkFetch([]);
     const fetchImpl = async (url, init) => { if (init?.body && !Buffer.from(init.body).subarray(0, 4).equals(PNG.subarray(0, 4))) bodies.push(Buffer.from(init.body).toString('utf8')); return f(url, init); };
-    await createPublisher({ persist: false, fetchImpl, env, gapMs: 0, readImage: () => PNG }).cycle();
+    await createPublisher({ freemem: () => 4 * 1024 ** 3, persist: false, fetchImpl, env, gapMs: 0, readImage: () => PNG }).cycle();
     const all = bodies.join('\n');
     expect(all).not.toMatch(/RENCANA INTERNAL|AI-Memory|D:\\\\|9461f2e1-1ba6-4b23-b030-82558db43013/);
     expect(all).toMatch(/id-9461f2e1/);
   });
   it('siklus kedua tanpa perubahan tidak mengunggah ulang (hash sama); dry-run tidak memanggil jaringan luar', async () => {
-    const log = []; const pub = createPublisher({ persist: false, fetchImpl: mkFetch(log), env, gapMs: 0, readImage: () => PNG });
+    const log = []; const pub = createPublisher({ freemem: () => 4 * 1024 ** 3, persist: false, fetchImpl: mkFetch(log), env, gapMs: 0, readImage: () => PNG });
     await pub.cycle(); const n1 = log.filter((l) => l.method === 'POST').length;
     Object.keys(pub.state.last).forEach((k) => { pub.state.last[k] = 0; }); pub.state.last.prod = {};
     await pub.cycle(); const n2 = log.filter((l) => l.method === 'POST').length;
     expect(n2 - n1).toBeLessThanOrEqual(2); // hanya dokumen panas (meta/cap waktu) yang boleh berubah
-    const log2 = []; await createPublisher({ persist: false, fetchImpl: mkFetch(log2), env, gapMs: 0, dryRun: true, readImage: () => PNG }).cycle();
+    const log2 = []; await createPublisher({ freemem: () => 4 * 1024 ** 3, persist: false, fetchImpl: mkFetch(log2), env, gapMs: 0, dryRun: true, readImage: () => PNG }).cycle();
     expect(log2.some((l) => l.method === 'POST')).toBe(false);
   });
   it('RAM menipis => siklus dilewati tanpa permintaan apa pun; gagal unggah dicatat, tidak melempar', async () => {
-    const log = []; const r = await createPublisher({ persist: false, fetchImpl: mkFetch(log), env, freemem: () => 100 * 1024 * 1024 }).cycle();
+    const log = []; const r = await createPublisher({ freemem: () => 4 * 1024 ** 3, persist: false, fetchImpl: mkFetch(log), env, freemem: () => 100 * 1024 * 1024 }).cycle();
     expect(r.skipped).toBe('ram'); expect(log).toHaveLength(0);
     const bad = async (url) => (String(url).startsWith('http://127.0.0.1:3190') ? mkFetch([])(url) : { ok: false, status: 503, text: async () => 'x' });
-    const r2 = await createPublisher({ persist: false, fetchImpl: bad, env, gapMs: 0, readImage: () => PNG }).cycle();
+    const r2 = await createPublisher({ freemem: () => 4 * 1024 ** 3, persist: false, fetchImpl: bad, env, gapMs: 0, readImage: () => PNG }).cycle();
     expect(r2.failed).toBeGreaterThan(0);
   });
 });

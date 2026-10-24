@@ -50,7 +50,9 @@ export function findChrome(env = process.env, exists = existsSync) {
 export function chromeArgs({ dir, port, url, headless, offscreen = false }) {
   // offscreen: jendela di luar layar (tidak mengganggu owner) tetapi tetap dirender penuh (Chrome tidak diminta menghentikan render jendela yang tertutup).
   const off = offscreen && !headless ? ['--window-position=-32000,0', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] : [];
-  return [`--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, '--no-first-run', '--no-default-browser-check', '--window-size=1280,900', ...off, ...(headless ? ['--headless=new'] : []), url];
+  // --disable-gpu: Chrome otomatis (publikasi, pencarian gambar, analitik) berjalan tanpa percepatan GPU. Laptop ini memakai dua GPU (Intel HD 620 + AMD R5 M435, driver 2020):
+  // proses GPU Chrome yang crash/berpindah GPU membuat layar patah-patah dan terdengar seperti GPU restart. Render perangkat lunak cukup untuk mengisi formulir dan memotret halaman.
+  return [`--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, '--disable-gpu', '--disable-gpu-compositing', '--no-first-run', '--no-default-browser-check', '--window-size=1280,900', ...off, ...(headless ? ['--headless=new'] : []), url];
 }
 
 async function connect(port, timeoutMs = 30000) {

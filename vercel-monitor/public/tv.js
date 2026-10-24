@@ -16,6 +16,34 @@ function setKids(el, ...kids) { el.replaceChildren(...kids.flat(Infinity).filter
 const jget = (u) => fetch(u, { cache: 'no-store' }).then((r) => r.json());
 const img = (p) => `/api/inspect/image?path=${encodeURIComponent(p)}`;
 const dlUrl = (p) => `${img(p)}&download=1`;
+// Gambar KECIL (kartu, thumbnail, mini): PNG penuh 1080x1350 memakan ±5,8 MB memori grafis per gambar saat didekode; belasan sekaligus di GPU terintegrasi yang berbagi RAM
+// membuat driver grafik kehabisan memori (layar patah-patah lalu driver di-reset). Di sini PNG didekode SATU per satu langsung ke ±360 px (createImageBitmap resize), disimpan
+// sebagai JPEG kecil, dan hanya yang terlihat di layar yang dimuat. Tampilan utama slide tetap PNG penuh. Semua dilepas saat TV ditutup.
+const thumbUrls = []; const thumbCache = new Map(); let thumbChain = Promise.resolve();
+function thumbFor(p) {
+  if (thumbCache.has(p)) return thumbCache.get(p);
+  const job = (thumbChain = thumbChain.then(async () => {
+    try {
+      const r = await fetch(img(p)); if (!r.ok) throw new Error('http');
+      const bmp = await createImageBitmap(await r.blob(), { resizeWidth: 360, resizeQuality: 'medium' });
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0); bmp.close();
+      const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.82)); c.width = c.height = 0;
+      const u = URL.createObjectURL(blob); thumbUrls.push(u); return u;
+    } catch { return img(p); } // cadangan: gambar penuh
+  }));
+  thumbCache.set(p, job); return job;
+}
+const thumbIO = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { thumbIO.unobserve(e.target); thumbFor(e.target.dataset.p).then((u) => { e.target.src = u; }); } }, { rootMargin: '240px' }) : null;
+/** <img> kecil yang dimuat hanya saat terlihat. */
+function thumbImg(p, attrs = {}) {
+  const el = h('img', { ...attrs, 'data-p': p, decoding: 'async' });
+  const load = () => { if (el.getAttribute('src')) return; thumbIO?.unobserve(el); thumbFor(p).then((u) => { if (!el.getAttribute('src')) el.src = u; }); };
+  if (thumbIO) thumbIO.observe(el); else load();
+  // Cadangan bila pengamat tidak berjalan (jendela latar belakang/tidak dirender): muat bila elemen memang berada di sekitar layar.
+  setTimeout(() => { if (el.isConnected && !el.getAttribute('src')) { const r = el.getBoundingClientRect(); if (r.bottom > -240 && r.top < innerHeight + 240) load(); } }, 900);
+  return el;
+}
+function freeThumbs() { for (const u of thumbUrls.splice(0)) URL.revokeObjectURL(u); thumbCache.clear(); thumbChain = Promise.resolve(); }
 // Unduh SATU gambar per slide (bukan gabungan): tiap berkas diunduh terpisah dengan jeda singkat agar browser tidak memblokir.
 async function downloadAll(slides) { for (const s of slides) { const a = document.createElement('a'); a.href = dlUrl(s.image); a.download = ''; document.body.append(a); a.click(); a.remove(); await new Promise((r) => setTimeout(r, 450)); } }
 const TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['manager', '🧭 Manager'], ['researcher', '🔎 Researcher'], ['verifier', '🛡️ Verifier'], ['copywriter', '✍️ Copywriter'], ['designer', '🎨 Designer'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['otonom', '🤖 Otonom']];
@@ -38,7 +66,7 @@ const tvBtn = h('button', { type: 'button', id: 'bTV', title: 'Buka dashboard Pa
 document.querySelector('#bar .ctl')?.prepend(tvBtn);
 
 function open() { overlay.hidden = false; load(true); }
-function close() { overlay.hidden = true; }
+function close() { overlay.hidden = true; main.replaceChildren(); stages.replaceChildren(); st.sig = ''; st.bsig = ''; freeThumbs(); } // melepas gambar terdekode dari memori
 addEventListener('office:select', (e) => { if (e.detail?.type === 'board') open(); });
 addEventListener('keydown', (e) => {
   if (overlay.hidden) return;
@@ -181,7 +209,7 @@ function allContents() {
   if (!items.length) return empty('Belum ada konten.');
   return h('div', {}, st.stale ? h('div', { class: 'tv-warn' }, '⚠ Koneksi ke server/Paperclip bermasalah: menampilkan daftar terakhir yang tersimpan. Semua konten tetap ada; status bisa tertinggal sampai tersambung lagi.') : null, lead(`${items.length} konten. Klik kartu untuk membuka tayangannya.`),
     h('div', { class: 'tv-all' }, items.map((i) => h('button', { type: 'button', class: 'tv-item', onclick: () => { st.prod = i.prod; st.rev = ''; st.slide = 0; st.tab = 'show'; sel.value = i.prod; load(true); }, title: i.title },
-      i.cover ? h('div', { class: 'cv' }, h('img', { src: img(i.cover), alt: '', loading: 'lazy', decoding: 'async', fetchpriority: 'low' }), i.coverFrom ? h('span', { class: 'cvnote' }, `gambar ${i.coverFrom}`) : null) : h('div', { class: 'ph' }, 'belum ada gambar'),
+      i.cover ? h('div', { class: 'cv' }, thumbImg(i.cover, { alt: '' }), i.coverFrom ? h('span', { class: 'cvnote' }, `gambar ${i.coverFrom}`) : null) : h('div', { class: 'ph' }, 'belum ada gambar'),
       h('div', { class: 'meta' },
         h('div', { class: 'row' }, h('b', {}, i.label ?? i.prod), h('span', { class: `tv-chip ${i.status?.tone ?? ''}` }, statusText(i.status))),
         h('div', { class: 'ttl' }, i.title),
@@ -198,7 +226,7 @@ function show(d) {
     h('button', { type: 'button', class: 'nav', onclick: () => go(-1), 'aria-label': 'Slide sebelumnya' }, '‹'),
     h('a', { href: img(cur.image), target: '_blank', rel: 'noopener', title: 'Buka ukuran penuh' }, h('img', { src: img(cur.image), alt: `Slide ${cur.index}` })),
     h('button', { type: 'button', class: 'nav', onclick: () => go(1), 'aria-label': 'Slide berikutnya' }, '›'));
-  const thumbs = h('div', { class: 'tv-thumbs' }, slides.map((s, i) => h('button', { type: 'button', class: i === st.slide ? 'on' : '', onclick: () => { st.slide = i; render(); } }, h('img', { src: img(s.image), alt: `Slide ${s.index}`, loading: 'lazy', decoding: 'async' }))));
+  const thumbs = h('div', { class: 'tv-thumbs' }, slides.map((s, i) => h('button', { type: 'button', class: i === st.slide ? 'on' : '', onclick: () => { st.slide = i; render(); } }, thumbImg(s.image, { alt: `Slide ${s.index}` }))));
   const k = d.stats ?? {};
   const kpi = h('div', { class: 'tv-kpi' }, [['🎞️', k.slides, 'slide'], ['🔎', k.candidates, 'kandidat'], ['🛡️', `${k.verified}/${k.candidates}`, 'terverifikasi'], ['🔗', k.sources, 'sumber'], ['✅', k.qa, 'QA']].map(([i, v, l]) => h('div', {}, h('b', {}, `${i} ${v}`), h('small', {}, l))));
   const hasTags = d.caption && (d.hashtags ?? []).some((t) => d.caption.includes(t));
@@ -285,7 +313,7 @@ function copywriter(d) {
 function designer(d) {
   const x = d.design; if (!x) return empty();
   return h('div', {}, lead(`Designer memilih tampilan ${x.variants.join(', ')} untuk ${x.slides.length} slide (hanya dari template brand kit).`),
-    h('div', { class: 'tv-grid' }, x.slides.map((s) => card(s.image ? h('img', { class: 'tv-mini', src: img(s.image), alt: `Slide ${s.index}`, loading: 'lazy', decoding: 'async' }) : null,
+    h('div', { class: 'tv-grid' }, x.slides.map((s) => card(s.image ? thumbImg(s.image, { class: 'tv-mini', alt: `Slide ${s.index}` }) : null,
       h('b', {}, `${s.index}. ${s.template}`, s.image ? h('a', { class: 'dlx', href: dlUrl(s.image), download: '', title: 'Unduh gambar slide ini' }, ' ⬇') : null), h('p', { class: 'sub' }, s.variant + (s.icon ? ` · ikon ${s.icon}` : '')), s.emphasis.length ? h('p', { class: 'sub' }, 'Ditekankan: ' + s.emphasis.join(', ')) : null))));
 }
 function qaHistoryCards(d) {
