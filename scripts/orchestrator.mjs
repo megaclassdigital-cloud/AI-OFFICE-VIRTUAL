@@ -687,6 +687,9 @@ async function applyActions(job, actions, facts) {
     else if (act.type === 'rejectStage') {
       await j('/issues/' + job.stageIssueId + '/comments', jb('POST', { body: forwardSlashPaths('[Orkestrator] Keluaran belum lolos pemeriksaan: ' + act.errors.join('; ') + '. Perbaiki file keluaran, baca ulang, lalu panggil complete_stage lagi.') }));
       await j('/issues/' + job.stageIssueId, jb('PATCH', { status: 'in_progress' }));
+      // Komentar + status in_progress tidak selalu membangunkan agen yang sudah idle (terbukti EDU-124: tahap menggantung 16 menit tanpa run): bangunkan eksplisit.
+      const stageAgent = agentByName(STAGE_AGENT[STAGES[job.stageIndex]]);
+      if (stageAgent) await j('/agents/' + stageAgent.id + '/wakeup', jb('POST', { source: 'on_demand', reason: 'issue_commented', payload: { issueId: job.stageIssueId } })).catch(() => {});
       job.stageStartedMs = Date.now();
       log(job.identifier + ' tahap ' + STAGE_AGENT[STAGES[job.stageIndex]] + ' ditolak gerbang: ' + act.errors.join('; ').slice(0, 160));
     }
