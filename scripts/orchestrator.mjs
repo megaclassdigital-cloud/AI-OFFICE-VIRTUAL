@@ -8,7 +8,7 @@ import { checkDesign } from './check-design.mjs';
 import { checkDateWindow } from '../plugins/aao-approval-gate/src/url-check.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn as spawnChild } from 'node:child_process';
 import { writeHeartbeat, waitForPaperclip, isConnectionError, acquireLock, releaseLock } from './heartbeat.mjs';
 import { MAX_ACTIVE_JOBS, occupiedLanes, qaFeedbackText, sanitizeVerification, summarizeVerification, laneOf, decideAdvance, canPromote, LIMITS, normalizeOrderFileNames, isManagerRetryable, MAX_PENDING_PLANS, checkOrderStructure, extraContentsOf, renderAnalysisComment, runKeyOf, canPlanAhead, nextPlanned, activePending, STAGES, STAGE_AGENT, STAGE_OUTPUT, parseRevisionBrief, validateOrder, newJob, step, stageDescription, outputPath, artifactPath, checkQaResult, forwardSlashPaths, isNetworkError as isNetworkErr } from './orchestrator-core.mjs';
 import { normalizeResearch } from './normalize-research.mjs';
@@ -728,6 +728,8 @@ async function applyActions(job, actions, facts) {
       await comment(job.masterIssueId, act.text);
       notifyOwner('AI Agent Office: butuh gambar asli', 'Produksi ' + job.identifier + ' ditahan; lihat komentar atau TV.');
       log(job.identifier + ' DITAHAN menunggu aset gambar asli');
+      // Bantu owner: buka Chrome pencarian di layar (tab Google Images per gambar yang hilang) + folder inbox yang benar. Berjeda per konten; gagal tidak mengganggu alur.
+      try { spawnChild(process.execPath, [path.join(ROOT, 'scripts', 'asset-helper.mjs'), '--issue', runKeyOf(job)], { stdio: 'ignore', detached: true, windowsHide: true }).unref(); } catch { /* pembantu hanya kemudahan */ }
     }
     else if (act.type === 'block') { failure('blokir ' + job.identifier + ' ' + String(act.reason ?? '').slice(0, 80)); job.blockReason = String(act.reason ?? '').slice(0, 200); try { job.blockAgentEntry = readJsonLoose(path.join(ROOT, 'workspace', 'failover-state.json'))?.[STAGE_AGENT[STAGES[job.stageIndex]]]?.entry ?? null; } catch { /* tanpa catatan model */ } await comment(job.masterIssueId, `DIBLOKIR: ${act.reason}. Butuh keputusan owner.`); await parkMaster(job); log(`${job.identifier} DIBLOKIR: ${act.reason}`); }
   }
