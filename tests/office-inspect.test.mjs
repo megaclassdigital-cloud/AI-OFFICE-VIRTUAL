@@ -152,13 +152,13 @@ describe('endpoint Papan Tayang (board) dan production', () => {
   it('board: sampul, jumlah slide, dan status "menunggu approval" dari issue + handoff', async () => {
     const r = await call('/api/inspect/board');
     expect(r.code).toBe(200);
-    expect(r.body.items[0]).toMatchObject({ prod: 'EDU-9', title: 'Carousel uji', cover: 'runs/EDU-9/render/slide-01.png', slides: 1 });
+    expect(r.body.items[0]).toMatchObject({ prod: 'EDU-9', title: 'Tren', cover: 'runs/EDU-9/render/slide-01.png', slides: 1 });
     expect(r.body.items[0].status.key).toBe('menunggu_approval');
   });
   it('production: ringkasan per divisi dari berkas; id tidak valid ditolak', async () => {
     const r = await call('/api/inspect/production?prod=EDU-9');
     expect(r.code).toBe(200);
-    expect(r.body).toMatchObject({ title: 'Carousel uji', master: { id: 'm9', hasHandoff: true, contentHash: 'h123' } });
+    expect(r.body).toMatchObject({ title: 'Tren', master: { id: 'm9', hasHandoff: true, contentHash: 'h123' } });
     expect(r.body.copy.slides[0]).toMatchObject({ roleLabel: 'Pembuka', heading: 'H' });
     expect(r.body.research).toBeNull();
     expect((await call('/api/inspect/production?prod=../x')).code).toBe(400);

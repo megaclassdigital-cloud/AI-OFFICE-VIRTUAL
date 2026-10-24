@@ -36,7 +36,7 @@ describe('buildStatusText', () => {
     expect(buildStatusText({ ...base, net: { offline: true, since: now - 600_000 }, job: { identifier: 'EDU-27', phase: 'running', stageIndex: 1, stageStartedMs: now } })).toContain('TERPUTUS');
     expect(buildStatusText({ ...base, job: { identifier: 'EDU-27', phase: 'done', stageIndex: 4 } })).toContain('SELESAI');
     const b = buildStatusText({ ...base, job: { identifier: 'EDU-27', phase: 'blocked', stageIndex: 2 }, lastBlockLine: 'tahap Copywriter gagal: kuota' });
-    expect(b).toContain('DIBLOKIR di tahap Copywriter'); expect(b).toContain('kuota');
+    expect(b).toContain('butuh keputusan owner di tahap Copywriter'); expect(b).toContain('kuota');
     expect(buildStatusText({ ...base, job: null, queue: 2 })).toContain('Tidak ada produksi berjalan. Antrean brief: 2');
     expect(buildStatusText({ ...base, job: null, lastJob: { identifier: 'EDU-27', phase: 'done' } })).toContain('Produksi terakhir EDU-27 SELESAI');
   });

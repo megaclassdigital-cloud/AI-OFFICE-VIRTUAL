@@ -31,7 +31,7 @@ describe('stageStates', () => {
 describe('summarizeProduction (bahasa hasil kerja, bukan log)', () => {
   const sum = summarizeProduction({ prod: 'EDU-9', order: { title: 'Carousel tren AI', stages: { researcher: 'cari', qa: 'periksa' } }, research, verification, carousel, design, qa: { passed: false, llmReview: { textOk: true, designOk: true }, deterministicObserved: { slideCount: 2, pngCount: 2, canvas: '1080x1350', allSlidesPassed: true, minFontPx: 28, minContrast: 4.5 }, notes: ['catatan 1'] }, master: { id: 'm1', identifier: 'EDU-9', status: 'in_review' }, handoff: { contentHash: 'abc' }, renderFiles: render });
   it('judul, status, slide terurut, contact sheet, caption, sumber', () => {
-    expect(sum.title).toBe('Carousel tren AI'); expect(sum.status).toMatchObject({ key: 'menunggu_approval', label: 'MENUNGGU APPROVAL' });
+    expect(sum.title).toBe('Tren AI'); expect(sum.status).toMatchObject({ key: 'menunggu_approval', label: 'MENUNGGU APPROVAL' });
     expect(sum.slides.map((s) => s.image)).toEqual(['runs/EDU-9/render/slide-01.png', 'runs/EDU-9/render/slide-02.png']);
     expect(sum.contactSheet).toContain('contact-sheet.png'); expect(sum.caption).toBe('caption'); expect(sum.sources[0]).toMatchObject({ name: 'Anthropic', title: 'Anthropic Cyber Mission' });
   });

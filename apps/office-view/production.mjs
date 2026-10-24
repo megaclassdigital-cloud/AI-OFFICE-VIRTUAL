@@ -108,7 +108,7 @@ export function summarizeProduction({ prod, order, research, verification, carou
 
   return {
     prod,
-    title: cleanTitle(order?.title ?? carousel?.topic ?? prod),
+    title: cleanTitle(carousel?.topic ?? order?.title ?? prod),
     paperclipOk,
     status,
     stats: { slides: slidePngs.length, candidates: research?.candidates?.length ?? 0, verified, sources: (carousel?.sources ?? []).length, qa: handoff ? 'lolos' : qa ? (qa.passed ? 'lolos (agen)' : 'belum') : '—' },
