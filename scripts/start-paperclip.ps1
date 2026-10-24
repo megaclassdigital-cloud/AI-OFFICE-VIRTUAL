@@ -37,6 +37,31 @@ function Get-NodePath {
     return "$machine;$user"
 }
 
+function Get-PaperclipEntry {
+    # Entry point paket paperclipai yang sudah ada di cache npx. Memanggil `node <entry> run` langsung menghemat ~45 detik per boot
+    # (terukur 24 Okt 2026: `npx --yes paperclipai@ver --version` 56 dtk vs node langsung 12 dtk) dan tidak bergantung pada jaringan.
+    # Hanya versi yang cocok dengan pin yang dipakai; bila tidak ada, kembali ke npx (yang mengunduh).
+    $root = Join-Path $env:LOCALAPPDATA 'npm-cache\_npx'
+    if (-not (Test-Path $root)) { return $null }
+    foreach ($d in Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue) {
+        $pkg = Join-Path $d.FullName 'node_modules\paperclipai\package.json'
+        $entry = Join-Path $d.FullName 'node_modules\paperclipai\dist\index.js'
+        if ((Test-Path $pkg) -and (Test-Path $entry)) {
+            try { if ((Get-Content -LiteralPath $pkg -Raw | ConvertFrom-Json).version -eq $PaperclipVersion) { return $entry } } catch { }
+        }
+    }
+    return $null
+}
+
+function Get-RunCommand {
+    $entry = Get-PaperclipEntry
+    if ($entry) {
+        $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+        if ($node) { return "& '$($node -replace "'","''")' '$($entry -replace "'","''")' run" }
+    }
+    return "npx --yes paperclipai@$PaperclipVersion run"
+}
+
 function Test-PaperclipHealth {
     try {
         $h = Invoke-RestMethod -Uri $HealthUrl -TimeoutSec 5
@@ -74,7 +99,8 @@ function Repair-Plugins {
             for ($try = 1; $try -le 3; $try++) {
                 Write-Host "Plugin '$key' berstatus $($pl.status). Mengaktifkan ulang (percobaan $try)..."
                 Push-Location $env:TEMP
-                $out = (& npx --yes "paperclipai@$PaperclipVersion" plugin enable $key 2>&1 | ForEach-Object { "$_" }) -join ' '
+                $ent = Get-PaperclipEntry
+                $out = (& $(if ($ent) { 'node' } else { 'npx' }) @($(if ($ent) { @($ent) } else { @('--yes', "paperclipai@$PaperclipVersion") }) + @('plugin', 'enable', $key)) 2>&1 | ForEach-Object { "$_" }) -join ' '
                 Pop-Location
                 Start-Sleep -Seconds 12
                 $now = $null
@@ -157,15 +183,19 @@ $toolsBin = Join-Path $RepoRoot 'tools\npm-global'
 if (Test-Path $toolsBin) { $env:Path = "$toolsBin;$($env:Path)" }
 # Gemini CLI ACP cold start can exceed Paperclip default of 15s on this machine.
 $env:ACPX_GEMINI_ACP_STARTUP_TIMEOUT_MS = '120000'
+# Boot cepat tanpa jaringan: cek pembaruan Paperclip (fetch registry, lambat/menggantung saat jaringan belum siap) dan notifier npm dimatikan.
+$env:PAPERCLIP_UPDATE_CHECK = '0'
+$env:NO_UPDATE_NOTIFIER = '1'
+$env:npm_config_update_notifier = 'false'
 
 if ($Foreground) {
     Write-Host "Menjalankan Paperclip $PaperclipVersion di shell ini. Ctrl+C untuk berhenti."
-    & npx --yes "paperclipai@$PaperclipVersion" run
+    Invoke-Expression (Get-RunCommand)
     exit $LASTEXITCODE
 }
 
 Write-Host "Menjalankan Paperclip $PaperclipVersion secara detached..."
-$inner = "`$env:Path = '$($env:Path -replace "'","''")'; npx --yes paperclipai@$PaperclipVersion run"
+$inner = "`$env:Path = '$($env:Path -replace "'","''")'; $(Get-RunCommand)"
 
 Start-Process -FilePath 'powershell.exe' `
     -ArgumentList '-NoProfile', '-NonInteractive', '-Command', $inner `

@@ -74,9 +74,9 @@ const DEFS = [
   { key: 'orchestrator', label: 'Orkestrator', needsPaperclip: true, match: 'scripts/orchestrator.mjs', args: ['scripts/orchestrator.mjs', '--watch'] },
   { key: 'failover', label: 'Failover model', needsPaperclip: true, match: 'scripts/manager-failover.mjs', args: ['scripts/manager-failover.mjs', '--watch'] },
   // Admin Publikasi (ADR-0005): kode tanpa LLM; hanya membaca berkas approval, jadi tidak butuh Paperclip. Mode dry-run/live diatur di workspace/agent/autopost/settings.json.
-  { key: 'autopost', label: 'Admin Publikasi', needsPaperclip: false, match: 'scripts/autopost/worker.mjs', args: ['scripts/autopost/worker.mjs', '--watch'] },
+  { key: 'autopost', label: 'Admin Publikasi', needsPaperclip: false, deferBoot: true, match: 'scripts/autopost/worker.mjs', args: ['scripts/autopost/worker.mjs', '--watch'] },
   // Monitor kedua (Vercel): hanya dipasang bila MIRROR_URL dan MIRROR_INGEST_SECRET ada di .env. Hanya membaca, berprioritas rendah, dan menunda diri saat RAM menipis.
-  ...(mirrorConfigured() ? [{ key: 'mirror', label: 'Monitor Vercel', needsPaperclip: false, match: 'scripts/mirror-publisher.mjs', args: ['scripts/mirror-publisher.mjs', '--watch'] }] : []),
+  ...(mirrorConfigured() ? [{ key: 'mirror', label: 'Monitor Vercel', needsPaperclip: false, deferBoot: true, match: 'scripts/mirror-publisher.mjs', args: ['scripts/mirror-publisher.mjs', '--watch'] }] : []),
 ];
 const comp = new Map(DEFS.map((d) => [d.key, { def: d, child: null, pid: null, adopted: false, restarts: [], nextStartAt: 0, badSince: null, failed: false }]));
 let pcMisses = 0; let lastGoodPaperclip = null;
@@ -341,6 +341,8 @@ async function cycleInner() {
     if (h.state === 'ok' || h.state === 'mulai') c.badSince = null; else c.badSince ??= nowMs;
     if (stopping) continue;
     if (c.def.needsPaperclip && !pcOk) continue; // tunggu Paperclip sehat dulu
+    // Boot dingin: layanan sampingan (tanpa LLM) menunggu Paperclip sehat agar tidak berebut disk/RAM; batas 15 menit supaya tidak tertahan selamanya.
+    if (c.def.deferBoot && !c.startedAt && !pcOk && process.uptime() < 900) continue;
     if (!alive) {
       if (crashLoop(c.restarts, nowMs)) { if (!c.failed) { c.failed = true; log(`${c.def.label}: terlalu sering berhenti; pemulihan otomatis dihentikan (butuh perhatian)`); } continue; }
       if (nowMs < c.nextStartAt) continue;
