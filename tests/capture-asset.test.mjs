@@ -115,3 +115,17 @@ describe('buildQuery merek: nama merek yang dideklarasikan selalu ada di kueri',
     expect(buildQuery({ kind: 'brand', query: 'Anthropic Claude' })).toBe('Anthropic Claude logo official');
   });
 });
+
+import { queryVariants } from '../scripts/capture-asset.mjs';
+describe('queryVariants', () => {
+  it('merek majemuk dicoba per kata setelah kueri penuh (maks 3)', () => {
+    const v = queryVariants({ kind: 'brand', brand: 'CNN Google', query: 'CNN Google partnership AI' });
+    expect(v).toHaveLength(3);
+    expect(v[1]).toBe('CNN Google logo');
+    expect(v[2]).toBe('CNN logo');
+  });
+  it('merek tunggal: kueri penuh lalu "<merek> logo"; bukan merek: hanya satu', () => {
+    expect(queryVariants({ kind: 'brand', brand: 'Figma', query: 'Figma MCP integration AI agent' })).toEqual(['Figma MCP integration AI agent logo official', 'Figma logo']);
+    expect(queryVariants({ kind: 'photo', query: 'robot' })).toEqual(['robot']);
+  });
+});

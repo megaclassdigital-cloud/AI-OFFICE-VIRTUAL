@@ -134,7 +134,7 @@ function render() {
 function holdBanner(d) {
   if (!d?.hold?.missing?.length) return null;
   return h('div', { class: 'tv-warn' }, h('b', {}, `⏸ Ditahan: ${d.hold.missing.length} gambar asli belum terambil.`), ' ',
-    d.hold.missing.map((m) => m.file).join(', '), '. Desain sudah selesai; produksi lanjut sendiri setelah gambarnya ada. Selesaikan verifikasi Google (node scripts/browser-login.mjs) atau taruh gambar di workspace/inbox/assets/', d.runKey ?? d.prod, '/.');
+    d.hold.missing.map((m) => m.file).join(', '), '. Desain sudah selesai; produksi lanjut sendiri setelah gambarnya ada. Pencarian gambar dicoba ulang otomatis dan Chrome pencarian dibuka; atau taruh gambar di workspace/inbox/assets/', d.runKey ?? d.prod, '/.');
 }
 
 // Tab Publikasi: Admin Publikasi (kode, tanpa AI). Status dibaca dari /api/inspect/autopost; hitung mundur jeda dihitung di sini dari nextAllowedAt.

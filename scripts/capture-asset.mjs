@@ -39,6 +39,17 @@ export function buildQuery(req) {
   return q;
 }
 
+/** Kueri berurutan yang dicoba untuk satu permintaan: kueri penuh dulu; untuk logo merek lalu "<merek> logo" dan tiap kata merek majemuk ("CNN Google" -> CNN, Google). Maks 3. */
+export function queryVariants(req) {
+  const first = buildQuery(req);
+  if (req.kind !== 'brand') return [first];
+  const brand = String(req.brand ?? '').trim();
+  const out = [first];
+  const add = (q) => { if (q && !out.some((x) => x.toLowerCase() === q.toLowerCase())) out.push(q); };
+  if (brand) { add(`${brand} logo`); const words = brand.split(/\s+/).filter((w) => w.length > 1); if (words.length > 1) for (const w of words) add(`${w} logo`); }
+  return out.slice(0, 3);
+}
+
 export function inboxPath(issue, file, rootDir = root) {
   const dir = path.join(rootDir, 'workspace', 'inbox', 'assets', issue);
   const exact = path.join(dir, file);
@@ -294,14 +305,18 @@ export const ENGINES = { google: googleOne, bing: bingOne };
 
 /** Coba mesin satu per satu; mesin yang diblokir dilewati untuk aset berikutnya (state.blocked). */
 export async function captureOne(page, req, outFile, engines = ['google', 'bing'], state = { blocked: new Set() }) {
-  const q = buildQuery(req);
+  const variants = queryVariants(req);
+  const q = variants[0];
   const notes = [];
-  for (const name of engines) {
-    if (state.blocked.has(name)) { notes.push(`${name}: blocked`); continue; }
-    const r = await ENGINES[name](page, req, q, outFile).catch((e) => ({ status: 'missing', reason: `galat: ${e.message}` }));
-    if (r.status === 'captured') return { ...r, query: q, engine: name };
-    if (r.status === 'blocked') state.blocked.add(name);
-    notes.push(`${name}: ${r.reason}`);
+  for (const vq of variants) {
+    for (const name of engines) {
+      if (state.blocked.has(name)) { if (vq === q) notes.push(`${name}: blocked`); continue; }
+      const r = await ENGINES[name](page, req, vq, outFile).catch((e) => ({ status: 'missing', reason: `galat: ${e.message}` }));
+      if (r.status === 'captured') return { ...r, query: vq, engine: name };
+      if (r.status === 'blocked') state.blocked.add(name);
+      notes.push(`${name}${vq === q ? '' : ' [' + vq + ']'}: ${r.reason}`);
+    }
+    if (engines.every((n) => state.blocked.has(n))) break;
   }
   const allBlocked = engines.every((n) => state.blocked.has(n));
   return { status: allBlocked ? 'blocked' : 'missing', query: q, reason: notes.join(' | ') };
