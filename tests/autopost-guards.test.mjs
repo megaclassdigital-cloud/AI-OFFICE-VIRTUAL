@@ -95,10 +95,11 @@ describe('jeda dihitung dari waktu posting terakhir (keputusan owner)', () => {
     expect(gapMinutes({ cooldownHours: 5 }, 'tiktok')).toBe(300);
     expect(gapMinutes({ cooldownHours: 5, platforms: { tiktok: { minGapMinutes: 90 } } }, 'tiktok')).toBe(90);
   });
+  const G6 = { platforms: { instagram: { maxPerDay: 6 } } }; // kebijakan lama (jeda saja) untuk menguji hitungan jeda
   it('hitung mundur: sisa waktu, siap setelah jeda lewat, tanpa posting = siap', () => {
-    const c = cooldownStatus([posted(60)], 'instagram', {}, NOW);
+    const c = cooldownStatus([posted(60)], 'instagram', G6, NOW);
     expect(c.ready).toBe(false); expect(c.remainingMs).toBe(120 * 60_000); expect(c.nextAllowedAt).toBe(new Date(NOW + 120 * 60_000).toISOString());
-    expect(cooldownStatus([posted(181)], 'instagram', {}, NOW).ready).toBe(true);
+    expect(cooldownStatus([posted(181)], 'instagram', G6, NOW).ready).toBe(true);
     expect(cooldownStatus([], 'instagram', {}, NOW)).toMatchObject({ ready: true, remainingMs: 0, lastPostAt: null });
     expect(cooldownStatus([posted(10, 'tiktok')], 'instagram', {}, NOW).ready).toBe(true); // platform lain tidak memengaruhi
   });
@@ -144,5 +145,27 @@ describe('TikTok: judul dan bukti terkirim', () => {
     for (const l of ['Post now', 'Post anyway', 'Posting sekarang', 'Share now']) expect(() => assertClickAllowed(l, { dryRun: true })).toThrow(/DITOLAK/);
     expect(assertClickAllowed('Save draft', { dryRun: true })).toBe(true);
     expect(assertClickAllowed('Discard', { dryRun: true })).toBe(true);
+  });
+});
+
+describe('kebijakan 1 posting per hari + urgen (keputusan owner 24 Okt 2026)', () => {
+  const live = { platforms: { instagram: { live: true }, tiktok: { live: true } } };
+  const appr = { approved: true, hashMatches: true };
+  const day = (h) => Date.parse('2026-10-24T00:00:00+07:00') + h * 3_600_000; // jam WIB
+  const post = (h, platform = 'instagram') => ({ mode: 'live', platform, content: 'EDU-1', status: 'diposting', at: new Date(day(h)).toISOString() });
+  it('konten biasa: posting ke-2 di hari yang sama ditolak; hari berikutnya boleh', () => {
+    const r = canPostLive({ settings: live, platform: 'instagram', ledger: [post(9)], content: 'EDU-2', approval: appr, nowMs: day(18) });
+    expect(r.ok).toBe(false); expect(r.reasons.join(' ')).toMatch(/batas harian instagram tercapai \(1\/1/);
+    expect(canPostLive({ settings: live, platform: 'instagram', ledger: [post(9)], content: 'EDU-2', approval: appr, nowMs: day(24 + 1) }).ok).toBe(true);
+  });
+  it('urgen: boleh posting ke-2 setelah jeda 6 jam, tidak sebelum; tidak lebih dari 2 per hari', () => {
+    const s = { ...live, urgentContents: ['EDU-2'] };
+    expect(canPostLive({ settings: s, platform: 'instagram', ledger: [post(9)], content: 'EDU-2', approval: appr, nowMs: day(12) }).ok).toBe(false);
+    expect(canPostLive({ settings: s, platform: 'instagram', ledger: [post(9)], content: 'EDU-2', approval: appr, nowMs: day(15.5) }).ok).toBe(true);
+    expect(canPostLive({ settings: s, platform: 'instagram', ledger: [post(9), post(16)], content: 'EDU-2', approval: appr, nowMs: day(23) }).ok).toBe(false);
+  });
+  it('hitung mundur: batas harian tercapai -> siap lagi tengah malam WIB', () => {
+    const c = cooldownStatus([post(9)], 'instagram', live, day(12));
+    expect(c.ready).toBe(false); expect(c.nextAllowedAt).toBe(new Date(day(24)).toISOString());
   });
 });

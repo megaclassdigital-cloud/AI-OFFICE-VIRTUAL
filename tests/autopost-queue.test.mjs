@@ -47,7 +47,7 @@ describe('antrean autoposter dari approval owner', () => {
   it('nextToPost: tertua dulu, hanya platform live, menghormati jeda, ledger, dan hash', () => {
     const out = makeTmp(); makeContent(out, { content: 'EDU-1', at: '2026-10-16T07:00:00Z' }); makeContent(out, { content: 'EDU-2', at: '2026-10-16T08:00:00Z' });
     const { candidates } = approvedCandidates({ outputs: out, approvalsDir: path.join(out, 'approvals'), sinceMs: SINCE });
-    const live = { platforms: { instagram: { live: true }, tiktok: { live: false } } };
+    const live = { platforms: { instagram: { live: true, maxPerDay: 6 }, tiktok: { live: false } } };
     const r = nextToPost({ candidates, ledger: [], settings: live, nowMs: NOW });
     expect(r.pick).toMatchObject({ platform: 'instagram', candidate: { content: 'EDU-1' } });
     // setelah EDU-1 diposting 1 jam lalu: jeda 3 jam menahan EDU-2
@@ -66,7 +66,7 @@ describe('antrean autoposter dari approval owner', () => {
   });
   it('status memuat hitung mundur per platform dan jumlah konten lama yang diabaikan', () => {
     const posted = [{ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'diposting', at: new Date(NOW - 3600_000).toISOString() }];
-    const st = buildStatus({ settings: { autopostSince: '2026-10-16T06:00:00Z', platforms: { instagram: { live: true } } }, ledger: posted, candidates: [{ content: 'EDU-2' }], ignored: [{}, {}], blocked: [], nowMs: NOW });
+    const st = buildStatus({ settings: { autopostSince: '2026-10-16T06:00:00Z', platforms: { instagram: { live: true, maxPerDay: 6 } } }, ledger: posted, candidates: [{ content: 'EDU-2' }], ignored: [{}, {}], blocked: [], nowMs: NOW });
     expect(st.platforms.instagram).toMatchObject({ live: true, ready: false, remainingText: '2 jam', postedTotal: 1 });
     expect(st.platforms.tiktok.live).toBe(false); expect(st.approvedWaiting).toBe(1); expect(st.ignoredOld).toBe(2);
   });

@@ -10,9 +10,14 @@ export const DEFAULT_AUTOPOST_SETTINGS = Object.freeze({
   autopostSince: null,                    // ISO; null = tidak ada konten yang boleh diposting otomatis
   retryAfterMinutes: 30,                  // jeda coba ulang setelah GAGAL SEBELUM terkirim (tidak pernah untuk tidak_pasti)
   maxFailures: 3,                         // setelah sekian kegagalan, konten menunggu pemeriksaan owner
+  // Kebijakan owner 24 Okt 2026: 1 posting per hari per platform (hari kalender WIB); konten yang ditandai URGEN (urgentContents) boleh jadi posting ke-2,
+  // dengan jeda minimal urgentGapMinutes dari posting terakhir. Berita AI basi dalam ~48 jam; kualitas dan jam tinjau owner lebih penting daripada jumlah.
+  urgentContents: [],                     // id konten yang ditandai urgen (mis. ["EDU-130"]); lihat scripts/autopost/urgent.mjs
+  urgentMaxPerDay: 2,
+  urgentGapMinutes: 360,
   platforms: {
-    instagram: { live: false, maxPerDay: 6 },
-    tiktok: { live: false, maxPerDay: 6 },
+    instagram: { live: false, maxPerDay: 1 },
+    tiktok: { live: false, maxPerDay: 1 },
   },
 });
 
@@ -37,11 +42,16 @@ export const gapMinutes = (settings, platform) => {
 };
 
 /** Hitung mundur: kapan platform boleh memposting lagi, dihitung dari posting live TERAKHIR. */
-export function cooldownStatus(ledger, platform, settings, nowMs) {
-  const last = postingsToday(ledger, platform, nowMs).lastMs;
+export function cooldownStatus(ledger, platform, settings, nowMs, utcOffsetMinutes = 420) {
+  const t = postingsToday(ledger, platform, nowMs, utcOffsetMinutes);
+  const last = t.lastMs;
   const gap = gapMinutes(settings, platform) * 60_000;
   if (last == null) return { lastPostAt: null, nextAllowedAt: null, remainingMs: 0, ready: true };
-  const next = last + gap; const remaining = Math.max(0, next - nowMs);
+  let next = last + gap;
+  // batas harian tercapai: posting biasa baru boleh lagi mulai tengah malam WIB berikutnya
+  const cap = mergeAutopostSettings(settings).platforms[platform]?.maxPerDay ?? 1;
+  if (t.count >= cap) { const off = utcOffsetMinutes * 60_000; next = Math.max(next, (Math.floor((nowMs + off) / 86_400_000) + 1) * 86_400_000 - off); }
+  const remaining = Math.max(0, next - nowMs);
   return { lastPostAt: new Date(last).toISOString(), nextAllowedAt: new Date(next).toISOString(), remainingMs: remaining, ready: remaining === 0 };
 }
 
@@ -80,8 +90,10 @@ export function canPostLive({ settings, platform, ledger, content, approval, now
     if (wait > 0) reasons.push(`menunggu coba ulang setelah gagal (sisa ${formatRemaining(wait)})`);
   }
   const t = postingsToday(ledger, platform, nowMs, utcOffsetMinutes);
-  if (t.count >= (p.maxPerDay ?? 1)) reasons.push(`batas harian ${platform} tercapai (${t.count}/${p.maxPerDay})`);
-  const gap = gapMinutes(s, platform);
+  const urgent = (s.urgentContents ?? []).includes(content);
+  const cap = urgent ? Math.max(p.maxPerDay ?? 1, s.urgentMaxPerDay ?? 2) : (p.maxPerDay ?? 1);
+  if (t.count >= cap) reasons.push(`batas harian ${platform} tercapai (${t.count}/${cap}${urgent ? ', urgen' : ''}); konten biasa menunggu hari berikutnya`);
+  const gap = urgent && t.count > 0 ? Math.max(gapMinutes(s, platform), s.urgentGapMinutes ?? 360) : gapMinutes(s, platform);
   if (t.lastMs != null && nowMs - t.lastMs < gap * 60_000) reasons.push(`jeda ${Math.round(gap / 60 * 10) / 10} jam antar posting belum terpenuhi (sisa ${formatRemaining(t.lastMs + gap * 60_000 - nowMs)})`);
   return { ok: reasons.length === 0, reasons };
 }
