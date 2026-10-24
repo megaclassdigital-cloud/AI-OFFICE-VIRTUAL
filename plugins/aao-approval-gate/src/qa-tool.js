@@ -57,6 +57,16 @@ export async function submitQaResult(ctx, { issueId, companyId, llm, repoRoot, m
   const d = decide(stored, verdict, maxRounds);
   if (d.rounds.text !== stored.text || d.rounds.design !== stored.design) await ctx.state.set(roundsScope(issueId), d.rounds);
   // Catat vonis lolos TERIKAT pada hash isi paket; perubahan apa pun sesudahnya membatalkan vonis (dipakai handoff F1.10).
-  await ctx.state.set(verdictScope(issueId), d.action === 'pass' ? { action: 'pass', contentHash: contentHash.combined, at: new Date().toISOString() } : { action: d.action, contentHash: null });
-  return { ...d, deterministic: { passed: det.passed, routeTo: det.routeTo, summary: det.summary, slides: det.slides, global: det.global }, verdict };
+  // Jatah revisi QA habis (keputusan owner): paket TIDAK diblokir, tetapi diteruskan ke antrean approval dengan penanda jatah habis dan daftar temuan.
+  // Hanya hitungan putaran milik plugin yang bisa memicu ini (agent tidak dapat menyodorkannya); ikatan hash isi paket tetap berlaku.
+  const quotaHandoff = d.action === 'needs_human';
+  const failures = quotaHandoff
+    ? [...det.slides.filter((s) => !s.passed).map((s) => `slide ${s.index}: ${[...s.text, ...s.design, ...s.visual].join('; ')}`), ...[].concat(det.global.text, det.global.design, det.global.visual)].slice(0, 12).map((x) => String(x).slice(0, 300))
+    : [];
+  await ctx.state.set(verdictScope(issueId), d.action === 'pass'
+    ? { action: 'pass', contentHash: contentHash.combined, at: new Date().toISOString() }
+    : quotaHandoff
+      ? { action: 'pass', forcedByQuota: true, reason: d.reason, failures, contentHash: contentHash.combined, at: new Date().toISOString() }
+      : { action: d.action, contentHash: null });
+  return { ...d, quotaHandoff, failures, deterministic: { passed: det.passed, routeTo: det.routeTo, summary: det.summary, slides: det.slides, global: det.global }, verdict };
 }

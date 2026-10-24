@@ -120,14 +120,14 @@ function render() {
   for (const b of tabs.children) b.classList.toggle('on', b.dataset.tab === st.tab);
   const d = st.data;
   chip.textContent = statusText(d?.status); chip.className = `tv-chip ${d?.status?.tone ?? ''}`;
-  setKids(stages, ...(d?.stages ?? []).map((s) => h('div', { class: `stg ${s.state}`, title: s.label }, h('span', { class: 'dot' }), h('b', {}, s.agent), h('small', {}, s.state === 'done' && s.doneAt ? `selesai ${hhmm(s.doneAt)}` : s.state === 'running' ? 'sedang bekerja' : s.state === 'hold' ? 'menunggu gambar asli' : s.state === 'blocked' ? 'terblokir' : s.label))));
+  setKids(stages, ...(d?.stages ?? []).map((s) => h('div', { class: `stg ${s.state}`, title: s.label }, h('span', { class: 'dot' }), h('b', {}, s.agent), h('small', {}, s.state === 'done' && s.doneAt ? `selesai ${hhmm(s.doneAt)}` : s.state === 'running' ? 'sedang bekerja' : s.state === 'hold' ? 'menunggu gambar asli' : s.state === 'blocked' ? 'perlu keputusan' : s.label))));
   if (st.tab === 'all') { setKids(main, allContents()); return; }
   if (st.tab === 'publikasi') { setKids(main, publikasi()); loadPub(); return; }
   if (st.tab === 'otonom') { setKids(main, otonom()); loadAuto(); return; }
   if (!d) { setKids(main, empty(st.prod ? 'Memuat…' : 'Belum ada produksi yang bisa ditayangkan.')); return; }
   const view = { show, manager, researcher, verifier, copywriter, designer, qa }[st.tab];
   // replaceChildren(null) menulis teks "null": susun daftar anak tanpa nilai kosong.
-  setKids(main, ...[d.paperclipOk === false ? h('div', { class: 'tv-warn' }, '⚠ Paperclip tidak terhubung: status produksi mungkin belum akurat. Hasil kerja di bawah dibaca langsung dari berkas.') : null, holdBanner(d), d.status?.key === 'terblokir' ? h('div', { class: 'tv-warn' }, h('b', {}, '⛔ Produksi ini TERBLOKIR dan tidak berjalan.'), ' ', d.blockReason ?? 'alasan tidak tercatat', '. Butuh keputusan: lanjutkan (retry/rute revisi) atau tutup.') : null, d.slidesFrom ? h('div', { class: 'tv-warn' }, `ℹ Versi ini belum dirender. Slide yang tampil adalah milik ${d.slidesFrom}, bukan hasil terbaru.`) : null, view(d)].filter(Boolean));
+  setKids(main, ...[d.paperclipOk === false ? h('div', { class: 'tv-warn' }, '⚠ Paperclip tidak terhubung: status produksi mungkin belum akurat. Hasil kerja di bawah dibaca langsung dari berkas.') : null, holdBanner(d), d.status?.key === 'terblokir' ? h('div', { class: 'tv-warn' }, h('b', {}, '⛔ Produksi ini butuh keputusan owner dan tidak berjalan.'), ' ', d.blockReason ?? 'alasan tidak tercatat', '. Butuh keputusan: lanjutkan (retry/rute revisi) atau tutup.') : null, d.slidesFrom ? h('div', { class: 'tv-warn' }, `ℹ Versi ini belum dirender. Slide yang tampil adalah milik ${d.slidesFrom}, bukan hasil terbaru.`) : null, view(d)].filter(Boolean));
 }
 
 // Produksi ditahan menunggu gambar asli: tampilkan apa yang kurang dan cara melanjutkannya (bukan sekadar "sedang bekerja").
@@ -264,7 +264,7 @@ async function refreshModels() {
   if (!m || !m.chain) { body.replaceChildren(h('p', { class: 'sub' }, 'Pilihan model belum tersedia (Office View perlu --enable-owner dan PIN diatur).')); return; }
   const label = (id) => m.chain.find((e) => e.id === id)?.label ?? id ?? 'tidak dikenal';
   const hh = (ms) => new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
-  const blocked = Object.entries(m.blocked ?? {}).map(([id, until]) => `${label(id)} diblokir sampai ${hh(until)}`);
+  const blocked = Object.entries(m.blocked ?? {}).map(([id, until]) => `${label(id)} dijeda sampai ${hh(until)}`);
   const sel = h('select', { class: 'owner-stage', 'aria-label': 'Pilih model Manager' },
     h('option', { value: 'auto' }, 'Otomatis (pindah sendiri saat limit/login habis)'),
     m.chain.map((e) => h('option', { value: e.id }, `Kunci ke: ${e.label}`)));

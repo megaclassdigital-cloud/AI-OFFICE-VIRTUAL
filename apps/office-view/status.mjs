@@ -42,14 +42,14 @@ export function buildStatusText(f) {
   if (!j) {
     lines.push('🏭 Tidak ada produksi berjalan.' + (f.queue ? ` Antrean brief: ${f.queue}.` : ''));
     if (f.lastJob?.phase === 'done') lines.push(`✔ Produksi terakhir ${f.lastJob.identifier} SELESAI: paket menunggu keputusanmu (tab Approval, klik kotak approval di meja Manager).`);
-    else if (f.lastJob?.phase === 'blocked') lines.push(`⚠ Produksi terakhir ${f.lastJob.identifier} terblokir; lihat log orkestrator atau tanyakan "manager:".`);
+    else if (f.lastJob?.phase === 'blocked') lines.push(`⚠ Produksi terakhir ${f.lastJob.identifier} butuh keputusan owner; lihat log orkestrator atau tanyakan "manager:".`);
   } else {
     const idx = j.stageIndex;
     const stageName = idx >= 0 ? STAGE_AGENT[STAGES[idx]] : null;
     if (j.phase === 'planning') lines.push(`🏭 Produksi ${j.identifier}: Manager sedang menyusun work order.`);
     else if (j.phase === 'running') lines.push(`🏭 Produksi ${j.identifier} · tahap ${idx + 1}/${STAGES.length} ${stageName}${j.stageStartedMs ? ` · berjalan ${dur(f.nowMs - j.stageStartedMs)} (sejak ${hhmm(j.stageStartedMs)})` : ''}`);
     else if (j.phase === 'done') lines.push(`🏭 Produksi ${j.identifier}: SELESAI. Paket menunggu keputusanmu.`);
-    else if (j.phase === 'blocked') lines.push(`🏭 Produksi ${j.identifier}: DIBLOKIR di tahap ${stageName ?? 'perencanaan'}.${f.lastBlockLine ? ' ' + f.lastBlockLine : ''}`);
+    else if (j.phase === 'blocked') lines.push(`🏭 Produksi ${j.identifier}: butuh keputusan owner di tahap ${stageName ?? 'perencanaan'}.${f.lastBlockLine ? ' ' + f.lastBlockLine : ''}`);
     if (j.phase !== 'planning') {
       const done = j.phase === 'done' ? STAGES.length : Math.max(0, idx);
       const doneNames = STAGES.slice(0, done).map((s) => STAGE_AGENT[s]);

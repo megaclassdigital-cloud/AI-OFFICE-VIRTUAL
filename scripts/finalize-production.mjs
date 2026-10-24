@@ -199,7 +199,8 @@ async function main() {
     if (!/belum ada hasil render|segel|timed out|habis waktu/i.test(JSON.stringify(qa))) break;
     await sleep(15000);
   }
-  if (qa?.action !== 'pass') { console.log(JSON.stringify({ ok: false, step: 'qa_submit_result', qa })); return 1; }
+  if (qa?.action !== 'pass' && qa?.quotaHandoff !== true) { console.log(JSON.stringify({ ok: false, step: 'qa_submit_result', qa })); return 1; }
+  if (qa?.quotaHandoff === true) log('jatah revisi QA habis: paket diteruskan ke antrean approval owner dengan penanda dan daftar temuan');
   // 5. hand-off
   // Selama render/QA berjalan (bisa puluhan detik), pemulihan eksekusi Paperclip dapat memblokir issue karena penerimanya (QA) sengaja dipause: pastikan in_progress tepat sebelum handoff.
   await fetch(`${API}/issues/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ assigneeAgentId: qaAgent.id, status: 'in_progress' }) });

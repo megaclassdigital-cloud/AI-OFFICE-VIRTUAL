@@ -20,7 +20,7 @@ const STATUS = {
   perlu_revisi: { label: 'PERLU REVISI', tone: 'bad' },
   berjalan: { label: 'SEDANG DIPRODUKSI', tone: 'run' },
   menunggu_aset: { label: 'MENUNGGU GAMBAR ASLI', tone: 'warn' },
-  terblokir: { label: 'TERBLOKIR', tone: 'bad' },
+  terblokir: { label: 'PERLU KEPUTUSAN', tone: 'bad' },
   draf: { label: 'DRAF', tone: 'mut' },
   tidak_diketahui: { label: 'STATUS TIDAK DIKETAHUI', tone: 'mut' },
 };

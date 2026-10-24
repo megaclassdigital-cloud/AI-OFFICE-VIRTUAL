@@ -110,6 +110,26 @@ describe('handoff_to_owner', () => {
     expect(f.written.handoff).toBeUndefined();
   });
 
+  it('jatah revisi QA habis: tidak diblokir, diteruskan ke owner dengan penanda dan temuan; ubah isi sesudahnya tetap ditolak', async () => {
+    const bad = clone(docs0);
+    bad.carousel.slides[1].body = 'Sebanyak 87 persen perusahaan sudah memakainya.';
+    bad.carousel.slides[1].emphasis = [];
+    const f = fakeCtx(bad);
+    const t = makeAgentTools(f.ctx);
+    expect((await t.qa_submit_result({ issueId: ISSUE, ...OK }, run)).data.action).toBe('return_to_copywriter');
+    expect((await t.qa_submit_result({ issueId: ISSUE, ...OK }, run)).data.action).toBe('return_to_copywriter');
+    const last = (await t.qa_submit_result({ issueId: ISSUE, ...OK }, run)).data;
+    expect(last).toMatchObject({ action: 'needs_human', quotaHandoff: true });
+    expect(f.issue.status).not.toBe('blocked');
+    const r = await t.handoff_to_owner({ issueId: ISSUE }, run);
+    expect(r.data).toMatchObject({ ok: true, status: 'in_review' });
+    expect(f.written.handoff.body).toMatch(/jatah revisi QA sudah habis/);
+    expect(f.calls.some((c) => c[0] === 'comment' && /Jatah revisi QA sudah habis/.test(c[2]))).toBe(true);
+    bad.carousel.caption += ' (diubah)';
+    const f2 = await t.handoff_to_owner({ issueId: ISSUE }, run);
+    expect(f2.data.error).toMatch(/isi paket berubah|transisi/);
+  });
+
   it('isi paket diubah SETELAH QA lolos: handoff ditolak', async () => {
     const docs = clone(docs0);
     const f = fakeCtx(docs);

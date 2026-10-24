@@ -136,7 +136,7 @@ function drawThought(c, ch, placed = []) {
   lines.forEach((l, i) => c.fillText(l, x + 11, y - h + 6 + lh * i + lh / 2));
   c.restore();
 }
-const BOARD_LABEL = { menunggu_approval: ['MENUNGGU', '#f59e0b'], disetujui: ['DISETUJUI', '#22c55e'], perlu_revisi: ['REVISI', '#ef4444'], live: ['● LIVE', '#16a34a'], berjalan: ['PRODUKSI', '#3b82f6'], terblokir: ['TERBLOKIR', '#ef4444'], draf: ['DRAF', '#64748b'] };
+const BOARD_LABEL = { menunggu_approval: ['MENUNGGU', '#f59e0b'], disetujui: ['DISETUJUI', '#22c55e'], perlu_revisi: ['REVISI', '#ef4444'], live: ['● LIVE', '#16a34a'], berjalan: ['PRODUKSI', '#3b82f6'], terblokir: ['PERLU KEPUTUSAN', '#ef4444'], draf: ['DRAF', '#64748b'] };
 function boardImg(path) {
   let e = app.boardImgs.get(path);
   if (!e) { const im = new Image(); e = { im, ok: false }; im.onload = () => { e.ok = true; }; im.src = '/api/inspect/image?path=' + encodeURIComponent(path); app.boardImgs.set(path, e); }

@@ -106,7 +106,7 @@ describe('tool qa_submit_result', () => {
     expect(issue.status).toBe('in_progress');
   });
 
-  it('AC1.4 end-to-end: teks gagal 3 kali -> copywriter, copywriter, needs_human + issue blocked; penghitung tersimpan di plugin', async () => {
+  it('AC1.4 end-to-end: teks gagal 3 kali -> copywriter, copywriter, needs_human (jatah habis: tidak diblokir, diteruskan ke owner); penghitung tersimpan di plugin', async () => {
     const bad = clone(docs0);
     bad.carousel.slides[1].body = 'Sebanyak 87 persen perusahaan sudah memakainya.';
     bad.carousel.slides[1].emphasis = [];
@@ -115,9 +115,9 @@ describe('tool qa_submit_result', () => {
     const actions = [];
     for (let i = 0; i < 3; i++) actions.push((await t.qa_submit_result({ issueId: ISSUE, llm: { textOk: true, designOk: true } }, run)).data.action);
     expect(actions).toEqual(['return_to_copywriter', 'return_to_copywriter', 'needs_human']);
-    expect(issue.status).toBe('blocked');
+    expect(issue.status).not.toBe('blocked');
     expect(state.get(`${ISSUE}/aao-qa/rounds`)).toEqual({ text: 2, design: 0 });
-    expect(state.get(`${ISSUE}/aao-qa/verdict`)).toMatchObject({ action: 'needs_human', contentHash: null });
+    expect(state.get(`${ISSUE}/aao-qa/verdict`)).toMatchObject({ action: 'pass', forcedByQuota: true });
     expect(calls.filter((c) => c[0] === 'comment')).toHaveLength(3);
     expect(calls.find((c) => c[0] === 'comment')[2]).toMatch(/slide 2: .*angka "87"/);
   });

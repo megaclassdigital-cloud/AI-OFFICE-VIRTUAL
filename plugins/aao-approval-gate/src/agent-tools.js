@@ -135,10 +135,10 @@ export function makeAgentTools(ctx) {
       const detLines = r.deterministic.slides.filter((s) => !s.passed).map((s) => `- slide ${s.index}: ${[...s.text, ...s.design, ...s.visual].join('; ')}`);
       const body = [`QA: ${r.action} — ${r.reason}`, ...detLines, ...r.deterministic.global.text.concat(r.deterministic.global.design, r.deterministic.global.visual).map((e) => `- ${e}`), ...notes].join(String.fromCharCode(10));
       await ctx.issues.createComment(issueId, body.slice(0, MAX_COMMENT), run.companyId, { authorAgentId: run.agentId });
-      if (r.action === 'needs_human' && canTransition('agent', issue.status, 'blocked')) {
+      if (r.action === 'needs_human' && !r.quotaHandoff && canTransition('agent', issue.status, 'blocked')) {
         await ctx.issues.update(issueId, { status: 'blocked' }, run.companyId);
       }
-      return { action: r.action, reason: r.reason, rounds: r.rounds, routeTo: r.deterministic.routeTo, passedDeterministic: r.deterministic.passed };
+      return { action: r.action, reason: r.reason, rounds: r.rounds, routeTo: r.deterministic.routeTo, passedDeterministic: r.deterministic.passed, quotaHandoff: r.quotaHandoff === true };
     }),
     // Handoff ke owner (F1.10): hanya bila QA lolos DAN isi paket tidak berubah sejak itu. Agent tidak dapat menyetel approved.
     handoff_to_owner: wrap(async (p, run) => {
@@ -153,7 +153,7 @@ export function makeAgentTools(ctx) {
         if (e instanceof QaInputError) throw new ToolError(e.message);
         throw e;
       });
-      if (!cur.report.passed) throw new ToolError('cek deterministik gagal pada kondisi paket saat ini');
+      if (!cur.report.passed && verdict.forcedByQuota !== true) throw new ToolError('cek deterministik gagal pada kondisi paket saat ini');
       if (cur.contentHash.combined !== verdict.contentHash) throw new ToolError('isi paket berubah sejak QA lolos; ulangi QA');
       const sheet = await readFile(path.join(cur.renderDir, 'contact-sheet.png')).catch(() => null);
       if (!sheet) throw new ToolError('contact-sheet.png tidak ditemukan; render ulang');
@@ -164,10 +164,12 @@ export function makeAgentTools(ctx) {
         `- Hash isi paket (sha256): ${cur.contentHash.combined}`, `- Hash teks: ${cur.contentHash.text}`, '',
         '## Berkas', `- Folder: ${cur.renderDir}`, `- contact-sheet.png (sha256 ${sheetHash})`,
         ...cur.contentHash.files.map((f) => `- ${f.path} (sha256 ${f.sha256})`), '',
-        '## Status', 'QA otomatis lolos. Keputusan approve/reject hanya milik owner.',
+        '## Status', ...(verdict.forcedByQuota === true
+          ? ['PERHATIAN: jatah revisi QA sudah habis, paket diteruskan apa adanya untuk keputusan owner.', `Alasan: ${verdict.reason}`, ...(verdict.failures ?? []).map((f) => `- ${f}`), 'Keputusan approve/reject hanya milik owner.']
+          : ['QA otomatis lolos. Keputusan approve/reject hanya milik owner.']),
       ];
       await ctx.issues.documents.upsert({ issueId, key: 'handoff', body: lines.join(String.fromCharCode(10)), companyId: run.companyId, title: 'Handoff ke owner', format: 'markdown' });
-      await ctx.issues.createComment(issueId, `Paket lolos QA dan menunggu keputusan owner. Hash isi: ${cur.contentHash.combined}. Rincian ada di dokumen "handoff".`, run.companyId, { authorAgentId: run.agentId });
+      await ctx.issues.createComment(issueId, `${verdict.forcedByQuota === true ? 'Jatah revisi QA sudah habis; paket diteruskan ke owner dengan temuan yang belum teratasi (lihat dokumen "handoff"). ' : 'Paket lolos QA dan '}menunggu keputusan owner. Hash isi: ${cur.contentHash.combined}. Rincian ada di dokumen "handoff".`, run.companyId, { authorAgentId: run.agentId });
       await ctx.issues.update(issueId, { status: 'in_review' }, run.companyId);
       return { status: 'in_review', contentHash: cur.contentHash.combined, contactSheetSha256: sheetHash, files: cur.contentHash.files.length };
     }),
@@ -193,10 +195,21 @@ export function makeAgentTools(ctx) {
       if (PLUGIN_OWNED_KEYS.has(key)) throw new ToolError(`dokumen "${key}" hanya ditulis oleh tool plugin (handoff_to_owner)`);
       const body = text(p.body, 'body', MAX_DOC);
       await ownIssue(issueId, run);
+      let baseRevisionId = p.baseRevisionId;
+      if (!baseRevisionId && typeof ctx.issues.documents.get === 'function') {
+        try {
+          const existing = await ctx.issues.documents.get(issueId, key, run.companyId);
+          if (existing?.latestRevisionId) baseRevisionId = existing.latestRevisionId;
+        } catch {}
+      }
       const d = await ctx.issues.documents.upsert({
         issueId, key, body, companyId: run.companyId,
         title: typeof p.title === 'string' ? p.title.slice(0, 200) : key,
         format: 'markdown',
+        baseRevisionId: p.baseRevisionId,
+        revisionId: p.baseRevisionId,
+        base_revision_id: p.baseRevisionId,
+        revision: p.baseRevisionId,
       });
       return { key, documentId: d?.id ?? null, length: body.length };
     }),
