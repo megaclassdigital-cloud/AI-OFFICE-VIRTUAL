@@ -258,6 +258,10 @@ describe('nama berkas baku di work order (kasus EDU-61: verify-result.json, caro
 
 describe('jalur perakitan: banyak konten, satu agent satu konten', () => {
   const run = (stageIndex, over = {}) => ({ identifier: 'EDU-' + stageIndex, phase: 'running', stageIndex, stageIssueId: 'i' + stageIndex, ...over });
+  it('laneOf: job DITAHAN menunggu gambar asli tidak memegang jalur (konten lain tidak ikut macet)', () => {
+    expect(laneOf(run(3, { assetHeldSince: 123 }))).toBeNull();
+    expect(laneOf(run(3, { assetHeldSince: null }))).toBe(3);
+  });
   it('laneOf: planning = jalur 0; running = tahapnya sampai selesai; laneWait/done/blocked = tidak memegang jalur', () => {
     expect(laneOf({ phase: 'planning' })).toBe(0);
     expect(laneOf(run(2))).toBe(2);

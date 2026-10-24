@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { writeHeartbeat, waitForPaperclip, isConnectionError, acquireLock, releaseLock } from './heartbeat.mjs';
-import { qaFeedbackText, sanitizeVerification, summarizeVerification, laneOf, decideAdvance, canPromote, LIMITS, normalizeOrderFileNames, isManagerRetryable, MAX_PENDING_PLANS, checkOrderStructure, extraContentsOf, renderAnalysisComment, runKeyOf, canPlanAhead, nextPlanned, activePending, STAGES, STAGE_AGENT, STAGE_OUTPUT, parseRevisionBrief, validateOrder, newJob, step, stageDescription, outputPath, artifactPath, checkQaResult, forwardSlashPaths, isNetworkError as isNetworkErr } from './orchestrator-core.mjs';
+import { MAX_ACTIVE_JOBS, occupiedLanes, qaFeedbackText, sanitizeVerification, summarizeVerification, laneOf, decideAdvance, canPromote, LIMITS, normalizeOrderFileNames, isManagerRetryable, MAX_PENDING_PLANS, checkOrderStructure, extraContentsOf, renderAnalysisComment, runKeyOf, canPlanAhead, nextPlanned, activePending, STAGES, STAGE_AGENT, STAGE_OUTPUT, parseRevisionBrief, validateOrder, newJob, step, stageDescription, outputPath, artifactPath, checkQaResult, forwardSlashPaths, isNetworkError as isNetworkErr } from './orchestrator-core.mjs';
 import { normalizeResearch } from './normalize-research.mjs';
 import { probe, decide, writeNetworkState, readNetworkState } from './netcheck.mjs';
 import { notifyOwner } from './notify.mjs';
@@ -949,9 +949,13 @@ async function applyCommands(state) {
     const f = path.join(CMD_DIR, n); const c = readJsonLoose(f);
     try { unlinkSync(f); } catch { /* sudah hilang */ }
     if (!c || !/^EDU-[0-9]+$/.test(c.id ?? '') || !['recheck', 'retry', 'accept-owner', 'route'].includes(c.type)) continue;
-    if (state.job && !isFinished(state.job)) { try { writeFileSync(f, JSON.stringify(c)); } catch { /* dicoba lagi putaran berikutnya */ } continue; } // masih ada job aktif: tunda
     const blocked = [...(state.history ?? [])].filter((x) => x.identifier === c.id && x.phase === 'blocked').sort((x, y) => (y.endedMs ?? 0) - (x.endedMs ?? 0))[0];
     if (!blocked || blocked.stageIndex < 0) { log('perintah ' + c.type + ' ' + c.id + ': tidak ada job terblokir pada suatu tahap'); continue; }
+    // Perintah boleh berjalan PARALEL dengan job aktif selama kapasitas (MAX_ACTIVE_JOBS) dan jalur tahap tujuannya bebas; selain itu ditunda ke putaran berikutnya.
+    const liveNow = [state.job, ...(state.followers ?? [])].filter((x) => x && !isFinished(x));
+    const targetLane = c.type === 'route' ? STAGES.indexOf(c.to) : blocked.stageIndex;
+    if (liveNow.length >= MAX_ACTIVE_JOBS || occupiedLanes(liveNow).has(targetLane)) { try { writeFileSync(f, JSON.stringify(c)); } catch { /* dicoba lagi putaran berikutnya */ } continue; }
+    const place = (j) => { if (!state.job || isFinished(state.job)) state.job = j; else state.followers.push(j); };
     if (c.type === 'accept-owner' && STAGES[blocked.stageIndex] !== 'qa') { log('perintah accept-owner ' + c.id + ': hanya untuk job terblokir pada tahap QA'); continue; }
     if (c.type === 'route') {
       // Rutekan job TERBLOKIR kembali ke satu departemen dengan catatan (diantrekan supaya tidak balapan dengan putaran orkestrator yang memegang state).
@@ -961,11 +965,11 @@ async function applyCommands(state) {
       state.history = state.history.filter((x) => x.masterIssueId !== blocked.masterIssueId);
       delete blocked.endedMs; delete blocked.abandoned;
       blocked.qaLoops = (blocked.qaLoops ?? 0) + 1; blocked.phase = 'running'; blocked.stageRetries = 0; blocked.stageAttempts = 1; blocked.assetHoldNotified = false;
-      blocked.stageIndex = STAGES.indexOf(c.to); blocked.stageStartedMs = Date.now();
+      blocked.stageIndex = STAGES.indexOf(c.to); blocked.stageStartedMs = Date.now(); blocked.assetHeldSince = null; blocked.holdFallbacks = 0;
       archiveRunFiles(runKeyOf(blocked), STAGES.slice(STAGES.indexOf(c.to)), 'qa-putaran-' + blocked.qaLoops + '-' + c.to, false);
       blocked.stageIssueId = await createStage(blocked, c.to, qaFeedbackText(notes, c.to, blocked.qaLoops, false));
       await parkMaster(blocked);
-      state.job = blocked;
+      place(blocked);
       log('perintah route ' + c.id + ' diterapkan: dirutekan ke ' + STAGE_AGENT[c.to] + ' dengan catatan (putaran ' + blocked.qaLoops + ')');
       continue;
     }
@@ -982,7 +986,7 @@ async function applyCommands(state) {
       blocked.stageIssueId = await createStage(blocked, STAGES[blocked.stageIndex]);
       await parkMaster(blocked);
     }
-    state.job = blocked;
+    place(blocked);
     log('perintah ' + c.type + ' ' + c.id + ' diterapkan pada tahap ' + STAGE_AGENT[STAGES[blocked.stageIndex]]);
   }
 }

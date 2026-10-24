@@ -261,6 +261,8 @@ export const MAX_ACTIVE_JOBS = 3;
 export const laneOf = (job) => {
   if (!job || ['done', 'blocked'].includes(job.phase)) return null;
   if (job.phase === 'planning') return 0;
+  // Job yang DITAHAN menunggu gambar asli tidak memakai agent-nya (yang bekerja pengambil gambar/owner): jalurnya dilepas supaya konten lain tidak ikut macet.
+  if (job.phase === 'running' && job.assetHeldSince) return null;
   if (job.phase === 'running' && !job.laneWait && job.stageIssueId) return job.stageIndex;
   return null;
 };
