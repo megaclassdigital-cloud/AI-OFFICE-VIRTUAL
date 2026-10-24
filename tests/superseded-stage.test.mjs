@@ -12,3 +12,10 @@ describe('supersededBlockedStage: issue tahap lama yang diblokir tidak boleh men
     expect(supersededBlockedStage({ title: null, status: 'blocked', id: 'x' })).toBe(false);
   });
 });
+
+describe('supersededBlockedStage: issue tahap yatim', () => {
+  const orphan = { title: 'EDU-124 · Designer', status: 'blocked', id: 'yatim', liveStageIds: new Set(), runningProds: new Set(), knownStageIds: new Set(['dirujuk']) };
+  it('tidak dirujuk job mana pun => dibatalkan', () => { expect(supersededBlockedStage(orphan)).toBe(true); });
+  it('dirujuk job (mis. riwayat terblokir) => tidak disentuh', () => { expect(supersededBlockedStage({ ...orphan, id: 'dirujuk' })).toBe(false); });
+  it('tanpa knownStageIds perilaku lama', () => { expect(supersededBlockedStage({ ...orphan, knownStageIds: undefined })).toBe(false); });
+});

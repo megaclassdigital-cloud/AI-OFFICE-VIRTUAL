@@ -508,13 +508,14 @@ async function tidyBlocked(state) {
   const liveStageIds = new Set([state.job, ...(state.followers ?? [])].filter((x) => x?.phase === 'running' && x.stageIssueId).map((x) => x.stageIssueId));
   const doneProds = new Set([...(state.history ?? []), ...(state.job ? [state.job] : [])].filter((x) => x.phase === 'done').map((x) => x.identifier));
   const runningProds = new Set([state.job, ...(state.followers ?? [])].filter((x) => x?.phase === 'running').map((x) => x.identifier));
+  const knownStageIds = new Set([state.job, ...(state.followers ?? []), ...(state.history ?? [])].filter(Boolean).flatMap((x) => [x.stageIssueId, x.masterIssueId]).filter(Boolean));
   const issues = await j(`/companies/${company.id}/issues`);
   let restored = 0; let cancelled = 0;
   for (const i of issues) {
     const m = String(i.title).match(/^(EDU-[0-9]+) · [A-Za-z]+/);
     if (!m || i.status !== 'blocked' || liveStageIds.has(i.id)) continue;
     // Issue tahap lama yang sudah digantikan issue tahap baru produksi yang sedang berjalan: batalkan (tanpa memeriksa komentar) supaya QA/agen lain tidak terjebak di Pojok Bug.
-    if (supersededBlockedStage({ title: i.title, status: i.status, id: i.id, liveStageIds, runningProds })) { await j('/issues/' + i.id, jb('PATCH', { status: 'cancelled', assigneeAgentId: null })).catch(() => {}); cancelled += 1; continue; }
+    if (supersededBlockedStage({ title: i.title, status: i.status, id: i.id, liveStageIds, runningProds, knownStageIds })) { await j('/issues/' + i.id, jb('PATCH', { status: 'cancelled', assigneeAgentId: null })).catch(() => {}); cancelled += 1; continue; }
     // Blokir yang SENGAJA dari agen (mis. disposisi QA "fail") tidak boleh dibalik: hanya blokir akibat pemulihan otomatis Paperclip yang dipulihkan.
     // Pengecualian: produksi yang SUDAH SELESAI. Komentar terakhir agen di situ hanyalah laporan selesai tahapnya (bukan blokir sengaja); blokir datang belakangan dari
     // pemulihan Paperclip (mis. setelah laptop tidur) dan membuat agen terjebak di Pojok Bug, jadi tetap dikembalikan ke in_review.

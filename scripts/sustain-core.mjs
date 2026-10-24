@@ -139,9 +139,12 @@ export function decideAutoHandoff({ job, auto, nowMs, anotherActive, settings = 
  * Issue tahap yang diblokir Paperclip ("original assignee is not invokable") padahal produksinya SEDANG berjalan dengan issue tahap yang lebih baru: issue lama itu sudah
  * DIGANTIKAN dan hanya membuat agen (mis. QA) tampak "butuh manusia" di Pojok Bug. Aman dibatalkan walau komentar terakhirnya milik agen. Murni.
  */
-export function supersededBlockedStage({ title, status, id, liveStageIds, runningProds }) {
+export function supersededBlockedStage({ title, status, id, liveStageIds, runningProds, knownStageIds }) {
   const m = /^(EDU-[0-9]+) · [A-Za-z]+/.exec(String(title ?? ''));
-  return !!m && status === 'blocked' && !(liveStageIds?.has(id)) && !!runningProds?.has(m[1]);
+  if (!m || status !== 'blocked' || liveStageIds?.has(id)) return false;
+  if (runningProds?.has(m[1])) return true;
+  // Yatim: tidak dirujuk job mana pun (aktif, pengikut, maupun riwayat) sehingga tak ada yang akan melanjutkannya.
+  return !!knownStageIds && !knownStageIds.has(id);
 }
 
 /** Umpan balik untuk Designer saat gambar tak tersedia. */
