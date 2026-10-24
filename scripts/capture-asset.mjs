@@ -311,7 +311,9 @@ export async function captureOne(page, req, outFile, engines = ['google', 'bing'
   for (const vq of variants) {
     for (const name of engines) {
       if (state.blocked.has(name)) { if (vq === q) notes.push(`${name}: blocked`); continue; }
-      const r = await ENGINES[name](page, req, vq, outFile).catch((e) => ({ status: 'missing', reason: `galat: ${e.message}` }));
+      const word = req.kind === 'brand' ? String(req.brand ?? '').split(/\s+/).find((w) => w.length > 1 && vq.toLowerCase() === `${w} logo`.toLowerCase() && w.toLowerCase() !== String(req.brand).trim().toLowerCase()) : null;
+      const vreq = word ? { ...req, brand: word } : req; // merek majemuk: penilaian hasil memakai kata merek yang sedang dicari, bukan gabungannya
+      const r = await ENGINES[name](page, vreq, vq, outFile).catch((e) => ({ status: 'missing', reason: `galat: ${e.message}` }));
       if (r.status === 'captured') return { ...r, query: vq, engine: name };
       if (r.status === 'blocked') state.blocked.add(name);
       notes.push(`${name}${vq === q ? '' : ' [' + vq + ']'}: ${r.reason}`);
