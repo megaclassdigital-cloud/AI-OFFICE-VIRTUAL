@@ -952,15 +952,21 @@ async function sustainTick(state, net) {
     }
     // c) konten OTOMATIS berhenti di QA karena jatah revisi habis: serahkan ke antrean approval owner (owner tetap memutuskan)
     if (!state.job) for (const cand of blockedList) {
-      const d = decideAutoHandoff({ job: cand, auto: isAutoBrief(cand.brief), nowMs: now, anotherActive: false, settings: cfg });
+      const d = decideAutoHandoff({ job: cand, nowMs: now, anotherActive: false, settings: cfg });
       if (!d.handoff) continue;
       try { writeOverride(runDirOf(OUTPUTS, runKeyOf(cand)), { note: 'Kantor otonom: QA menolak setelah jatah revisi habis; diserahkan ke antrean approval, owner yang memutuskan' }); } catch (e) {
         // QA sebenarnya lolos (finalisasi saja yang gagal sesaat): tidak perlu override, cukup finalisasi diulang. Selain itu hitung percobaan agar tidak berulang tiap siklus.
         if (!/tidak menolak/.test(String(e?.message ?? e))) { cand.autoHandoffs = (cand.autoHandoffs ?? 0) + 1; log('serah ke owner gagal: ' + String(e?.message ?? e).slice(0, 100)); continue; }
       }
-      revive(cand); cand.autoHandoff = true; cand.autoHandoffs = (cand.autoHandoffs ?? 0) + 1;
+      revive(cand); cand.autoHandoffs = (cand.autoHandoffs ?? 0) + 1;
       log('pemulihan mandiri: ' + cand.identifier + ' berhenti di QA (jatah revisi habis); diserahkan ke antrean approval owner');
       break;
+    }
+    // d) konten OTOMATIS yang gagal sebelum ada work order (Manager habis waktu/limit): tidak ada hasil yang bisa diputuskan owner, jadi dibatalkan, bukan digantung sebagai "perlu keputusan".
+    for (const cand of blockedList) {
+      if (cand.stageIndex >= 0 || !isAutoBrief(cand.brief) || now - (cand.endedMs ?? now) < 6 * 3600000) continue;
+      cand.phase = 'cancelled'; cand.cancelReason = 'tanpa work order; brief otomatis dibatalkan (tidak ada hasil untuk diputuskan owner)';
+      log('pemulihan mandiri: ' + cand.identifier + ' brief otomatis gagal di Manager (tanpa work order) dibatalkan, tidak digantung');
     }
   }
 }

@@ -83,15 +83,15 @@ describe('pemulihan mandiri: nilai ulang blokir gerbang dan serah ke owner', () 
   });
   const qa = (over = {}) => ({ phase: 'blocked', stageIndex: 4, blockReason: 'QA masih menolak setelah 2 putaran revisi (x); butuh keputusan owner', endedMs: NOW - 5 * MIN, ...over });
   it('serah ke owner: hanya konten OTOMATIS yang berhenti di QA (jatah habis), sekali, dan dapat dimatikan', () => {
-    expect(decideAutoHandoff({ job: qa(), auto: true, nowMs: NOW })).toMatchObject({ handoff: true });
-    expect(decideAutoHandoff({ job: qa(), auto: false, nowMs: NOW }).handoff).toBe(true); // brief owner juga: tidak boleh menggantung di 'perlu keputusan'
-    expect(decideAutoHandoff({ job: qa({ blockReason: 'finalisasi QA gagal: {"ok":false}' }), auto: false, nowMs: NOW }).handoff).toBe(true);
-    expect(decideAutoHandoff({ job: qa({ endedMs: NOW - 13 * 3_600_000 }), auto: true, nowMs: NOW }).handoff).toBe(true);
-    expect(decideAutoHandoff({ job: qa({ autoHandoffs: 3 }), auto: true, nowMs: NOW }).code).toBe('sudah');
-    expect(decideAutoHandoff({ job: qa({ autoHandoff: true, autoHandoffs: 1 }), auto: true, nowMs: NOW }).handoff).toBe(true);
-    expect(decideAutoHandoff({ job: qa({ stageIndex: 3 }), auto: true, nowMs: NOW }).code).toBe('bukan-qa');
-    expect(decideAutoHandoff({ job: qa({ blockReason: 'tahap QA gagal: fetch failed' }), auto: true, nowMs: NOW }).code).toBe('bukan-jatah-qa');
-    expect(decideAutoHandoff({ job: qa(), auto: true, nowMs: NOW, settings: { autoHandoffToOwner: false } }).code).toBe('dimatikan');
-    expect(decideAutoHandoff({ job: qa(), auto: true, nowMs: NOW, anotherActive: true }).code).toBe('ada-job-aktif');
+    expect(decideAutoHandoff({ job: qa(), nowMs: NOW })).toMatchObject({ handoff: true });
+    expect(decideAutoHandoff({ job: qa(), nowMs: NOW }).handoff).toBe(true); // brief owner juga: tidak boleh menggantung di 'perlu keputusan'
+    expect(decideAutoHandoff({ job: qa({ blockReason: 'finalisasi QA gagal: {"ok":false}' }), nowMs: NOW }).handoff).toBe(true);
+    expect(decideAutoHandoff({ job: qa({ endedMs: NOW - 13 * 3_600_000 }), nowMs: NOW }).handoff).toBe(true);
+    expect(decideAutoHandoff({ job: qa({ autoHandoffs: 3 }), nowMs: NOW }).code).toBe('sudah');
+    expect(decideAutoHandoff({ job: qa({ autoHandoff: true, autoHandoffs: 1 }), nowMs: NOW }).handoff).toBe(true);
+    expect(decideAutoHandoff({ job: qa({ stageIndex: 3 }), nowMs: NOW }).code).toBe('bukan-qa');
+    expect(decideAutoHandoff({ job: qa({ blockReason: 'tahap QA gagal: fetch failed' }), nowMs: NOW }).code).toBe('bukan-jatah-qa');
+    expect(decideAutoHandoff({ job: qa(), nowMs: NOW, settings: { autoHandoffToOwner: false } }).code).toBe('dimatikan');
+    expect(decideAutoHandoff({ job: qa(), nowMs: NOW, anotherActive: true }).code).toBe('ada-job-aktif');
   });
 });

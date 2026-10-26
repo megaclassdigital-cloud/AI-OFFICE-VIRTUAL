@@ -122,7 +122,7 @@ export function decideAutoRecheck({ job, nowMs, anotherActive, settings = {} }) 
  * Konten OTOMATIS yang berhenti di QA (jatah revisi habis / needs_human): serahkan ke antrean approval owner (owner tetap memutuskan; keputusan owner 17 Okt 2026),
  * sekali per job. Brief owner tidak pernah diserahkan otomatis. Dikendalikan settings.autoHandoffToOwner (bawaan true).
  */
-export function decideAutoHandoff({ job, auto, nowMs, anotherActive, settings = {} }) {
+export function decideAutoHandoff({ job, nowMs, anotherActive, settings = {} }) {
   if (settings.autoHandoffToOwner === false) return { handoff: false, code: 'dimatikan' };
   if (!job || job.phase !== 'blocked' || job.stageIndex !== 4) return { handoff: false, code: 'bukan-qa' };
   // Keputusan owner 26 Okt 2026: konten yang berhenti di QA TIDAK boleh menggantung di "perlu keputusan"; semua (juga brief owner) langsung ke antrean approval, owner tetap yang memutuskan.

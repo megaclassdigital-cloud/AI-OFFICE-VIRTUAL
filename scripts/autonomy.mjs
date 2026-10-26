@@ -110,4 +110,3 @@ export function autonomyTick({ state, nowMs = Date.now(), paused = false, offlin
 }
 
 export { AUTO_MARKER };
-export const autonomyStatus = () => readJsonSafe(F.status, null);

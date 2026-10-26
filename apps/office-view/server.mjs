@@ -114,7 +114,6 @@ export function startPolling(ms = POLL_MS) {
   };
   tick();
 }
-export const stopPolling = () => clearTimeout(timer);
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   server.listen(PORT, '127.0.0.1', () => {

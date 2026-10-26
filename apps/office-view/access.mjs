@@ -32,7 +32,6 @@ export const sessionCookie = (role, secret, nowMs, { secure = false } = {}) => {
   const exp = nowMs + TTL_MS[role];
   return `${COOKIE}=${encodeURIComponent(signSession(role, exp, secret))}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(TTL_MS[role] / 1000)}${secure ? '; Secure' : ''}`;
 };
-export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`;
 
 const PROXY_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'forwarded', 'cf-connecting-ip', 'cf-ray', 'x-real-ip', 'true-client-ip'];
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
