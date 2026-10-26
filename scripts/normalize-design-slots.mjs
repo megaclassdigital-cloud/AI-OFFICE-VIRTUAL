@@ -29,6 +29,31 @@ export function normalizeSlots(design, templates) {
   return { design: out, renames };
 }
 
+/**
+ * Murni. Kata tekanan (emphasis) hanyalah gaya: bila kata itu tidak ada persis di slot teks mana pun, render ditolak dan satu putaran Designer penuh terbuang.
+ * Rapikan mekanis: huruf besar/kecil dicocokkan ke teks asli; yang tetap tidak ditemukan dibuang. Teks slide TIDAK diubah.
+ * Mengembalikan { design, fixes:[{slide, from, to|null}] }.
+ */
+export function pruneEmphasis(design, templates) {
+  const defs = templates?.templates ?? templates ?? {};
+  const fixes = [];
+  const out = { ...design, slides: (design?.slides ?? []).map((sl) => {
+    if (!Array.isArray(sl.emphasis) || !sl.emphasis.length) return sl;
+    const tpl = defs[sl.template];
+    const texts = Object.entries(sl.slots ?? {}).filter(([k]) => !tpl?.slots?.[k]?.type).map(([, v]) => String(v));
+    const keep = [];
+    for (const w of sl.emphasis) {
+      if (texts.some((t) => t.includes(w))) { keep.push(w); continue; }
+      let found = null;
+      for (const t of texts) { const i = t.toLowerCase().indexOf(String(w).toLowerCase()); if (i >= 0) { found = t.slice(i, i + String(w).length); break; } }
+      fixes.push({ slide: sl.index, from: w, to: found });
+      if (found && !keep.includes(found)) keep.push(found);
+    }
+    return fixes.some((f) => f.slide === sl.index) ? { ...sl, emphasis: keep } : sl;
+  }) };
+  return { design: out, fixes };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const id = process.argv.slice(2).find((x) => /^EDU-[0-9]+/.test(x));
   if (!id) { console.error('Pakai: node scripts/normalize-design-slots.mjs EDU-n [--dry]'); process.exit(1); }

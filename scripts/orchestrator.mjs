@@ -31,7 +31,7 @@ import { isAutoBrief } from './autonomy-core.mjs';
 import { guardApproved, restoreStageOutputs } from './approved-guard.mjs';
 import { decideLimitResume, decideAutoRetry, agentsToHeal, holdFallbackDecision, fallbackFeedback, parseFinalizeReturn, pruneToSchema, needsSessionReset, decideAutoRecheck, decideAutoHandoff, supersededBlockedStage } from './sustain-core.mjs';
 import { staleFiles } from './recapture-stale-assets.mjs';
-import { normalizeSlots } from './normalize-design-slots.mjs';
+import { normalizeSlots, pruneEmphasis } from './normalize-design-slots.mjs';
 import { imageSlotsUsed, matchRequests, manifestVerdict, checkAssets, holdMessage, inboxSignature, shouldRetryCapture, readHold, writeHold } from './asset-gate.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -184,6 +184,7 @@ function checkOutput(job, stageName) {
   if (stageName === 'designer') {
     // Salah ketik nama slot yang MIRIP ("sources" untuk "source") dirapikan mekanis (nilai tidak diubah) sebelum gerbang: hemat satu putaran Designer penuh.
     try { const nr = normalizeSlots(data, TEMPLATES); if (nr.renames.length) { data = nr.design; writeFileSync(p, JSON.stringify(data, null, 2) + '\n', 'utf8'); log(job.identifier + ' desain dirapikan otomatis: ' + nr.renames.map((x) => 'slide ' + x.slide + ' ' + x.from + '->' + x.to).join('; ')); } } catch { /* gerbang validasi tetap berjalan */ }
+    try { const pe = pruneEmphasis(data, TEMPLATES); if (pe.fixes.length) { data = pe.design; writeFileSync(p, JSON.stringify(data, null, 2) + '\n', 'utf8'); log(job.identifier + ' kata tekanan dirapikan otomatis: ' + pe.fixes.slice(0, 6).map((x) => 'slide ' + x.slide + ' "' + x.from + '" -> ' + (x.to ? '"' + x.to + '"' : 'dibuang')).join('; ')); } } catch { /* gerbang render tetap memeriksa */ }
     // PATOKAN DESAIN: penyimpangan dari acuan tunggal ditolak di gerbang Designer (lebih murah daripada baru ketahuan di QA).
     try {
       const car = JSON.parse(readFileSync(artifactPathFor(runKeyOf(job), 'copywriter'), 'utf8').replace(/^\uFEFF/, ''));
@@ -953,7 +954,10 @@ async function sustainTick(state, net) {
     if (!state.job) for (const cand of blockedList) {
       const d = decideAutoHandoff({ job: cand, auto: isAutoBrief(cand.brief), nowMs: now, anotherActive: false, settings: cfg });
       if (!d.handoff) continue;
-      try { writeOverride(runDirOf(OUTPUTS, runKeyOf(cand)), { note: 'Kantor otonom: QA menolak setelah jatah revisi habis; diserahkan ke antrean approval, owner yang memutuskan' }); } catch (e) { log('serah ke owner gagal: ' + String(e?.message ?? e).slice(0, 100)); continue; }
+      try { writeOverride(runDirOf(OUTPUTS, runKeyOf(cand)), { note: 'Kantor otonom: QA menolak setelah jatah revisi habis; diserahkan ke antrean approval, owner yang memutuskan' }); } catch (e) {
+        // QA sebenarnya lolos (finalisasi saja yang gagal sesaat): tidak perlu override, cukup finalisasi diulang. Selain itu hitung percobaan agar tidak berulang tiap siklus.
+        if (!/tidak menolak/.test(String(e?.message ?? e))) { cand.autoHandoffs = (cand.autoHandoffs ?? 0) + 1; log('serah ke owner gagal: ' + String(e?.message ?? e).slice(0, 100)); continue; }
+      }
       revive(cand); cand.autoHandoff = true; cand.autoHandoffs = (cand.autoHandoffs ?? 0) + 1;
       log('pemulihan mandiri: ' + cand.identifier + ' berhenti di QA (jatah revisi habis); diserahkan ke antrean approval owner');
       break;

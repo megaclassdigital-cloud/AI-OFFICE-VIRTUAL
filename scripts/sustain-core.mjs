@@ -125,12 +125,12 @@ export function decideAutoRecheck({ job, nowMs, anotherActive, settings = {} }) 
 export function decideAutoHandoff({ job, auto, nowMs, anotherActive, settings = {} }) {
   if (settings.autoHandoffToOwner === false) return { handoff: false, code: 'dimatikan' };
   if (!job || job.phase !== 'blocked' || job.stageIndex !== 4) return { handoff: false, code: 'bukan-qa' };
-  if (!auto) return { handoff: false, code: 'bukan-otomatis' };
+  // Keputusan owner 26 Okt 2026: konten yang berhenti di QA TIDAK boleh menggantung di "perlu keputusan"; semua (juga brief owner) langsung ke antrean approval, owner tetap yang memutuskan.
   if ((job.autoHandoffs ?? (job.autoHandoff ? 1 : 0)) >= 3) return { handoff: false, code: 'sudah' }; // maks 3x: finalisasi bisa gagal sesaat (hitungan putaran, jaringan)
   if (anotherActive) return { handoff: false, code: 'ada-job-aktif' };
-  if (!/QA masih menolak|needs_human|putaran|jatah/i.test(String(job.blockReason ?? ''))) return { handoff: false, code: 'bukan-jatah-qa' };
+  if (!/QA masih menolak|needs_human|putaran|jatah|finalisasi QA gagal/i.test(String(job.blockReason ?? ''))) return { handoff: false, code: 'bukan-jatah-qa' };
   const ended = job.endedMs ?? 0;
-  if (!ended || nowMs - ended > 12 * HOUR) return { handoff: false, code: 'terlalu-lama' };
+  if (!ended || nowMs - ended > 7 * 24 * HOUR) return { handoff: false, code: 'terlalu-lama' };
   if (nowMs - ended < 1 * MIN) return { handoff: false, code: 'tunggu' };
   return { handoff: true, code: 'serahkan-ke-owner' };
 }

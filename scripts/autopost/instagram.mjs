@@ -40,7 +40,10 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
 
     step = 'buka New post';
     const icon = page.locator('svg[aria-label="New post"]');
-    if (!(await icon.count())) throw new StepError(step, 'ikon "New post" tidak ada di sidebar (akun belum Professional/antarmuka berubah)');
+    // Laptop lambat: sidebar Instagram sering belum dirender 3,5 dtk setelah load (gagal acak yang sembuh sendiri di percobaan berikutnya). Tunggu sampai 25 dtk, lalu muat ulang sekali.
+    let iconSeen = await icon.first().waitFor({ state: 'attached', timeout: 25000 }).then(() => true, () => false);
+    if (!iconSeen) { await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {}); await page.waitForTimeout(4000); iconSeen = await icon.first().waitFor({ state: 'attached', timeout: 25000 }).then(() => true, () => false); }
+    if (!iconSeen) throw new StepError(step, 'ikon "New post" tidak ada di sidebar (akun belum Professional/antarmuka berubah)');
     await click(icon, 'New post'); await page.waitForTimeout(1500);
     step = 'pilih Post';
     const postItem = page.getByRole('link', { name: /^Post$/ }).or(page.getByRole('menuitem', { name: /^Post$/ })).or(page.locator('a:has(svg[aria-label="Post"])'));

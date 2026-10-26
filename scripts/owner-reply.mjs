@@ -60,3 +60,25 @@ export function classifyControl(text) {
   if (RESUME_RE.test(t)) return 'resume';
   return null;
 }
+
+const Q_RE = /(\?\s*$|^(apakah|apa|udah|sudah|kenapa|mengapa|gimana|bagaimana|berapa|kapan|siapa|bisa|boleh)\b|\b(mau|ingin) tanya\b)/i;
+const BRIEF_VERB_RE = /\b(buat(?:kan|in)?|bikin(?:kan)?|produksi(?:kan)?|cari(?:kan)?|bahas|angkat|tulis(?:kan)?|garap)\b/i;
+const BRIEF_NOUN_RE = /\b(konten|carousel|brief|topik|topiknya|berita|trend|tren|slide|postingan|post)\b/i;
+const TOPIC_RE = /\btopik(?:nya)?\s+(?:tentang|soal|mengenai)\b/i;
+const SUGGEST_RE = /\b(sarankan|saran|usul(?:kan)?|masukan|catatan|sebaiknya|alangkah baiknya|jangan lupa|boleh juga)\b/i;
+
+/**
+ * Maksud pesan chat owner ke Manager (murni, tanpa LLM; LLM tidak boleh menebak ini):
+ *  'brief'          permintaan konten baru ("buatkan konten tentang X", "topiknya tentang X") -> ditulis ke inbox sebagai brief, orkestrator yang memulai
+ *  'brief-question' pertanyaan tentang brief/konten ("udah dibuat brief belum?") -> dijawab dari status nyata
+ *  'suggestion'     saran/masukan/catatan -> ke Manager sebagai SARAN (bukan perintah memulai apa pun)
+ *  'other'          selain itu (juga awalan "manager:") -> chat biasa ke Manager
+ */
+export function classifyChatIntent(text) {
+  const t = String(text ?? '').trim();
+  if (!t || /^manager\s*:/i.test(t)) return 'other';
+  if (Q_RE.test(t)) return BRIEF_NOUN_RE.test(t) ? 'brief-question' : 'other';
+  if ((BRIEF_VERB_RE.test(t) && BRIEF_NOUN_RE.test(t)) || TOPIC_RE.test(t)) return 'brief';
+  if (SUGGEST_RE.test(t)) return 'suggestion';
+  return 'other';
+}

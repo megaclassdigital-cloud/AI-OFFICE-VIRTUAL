@@ -26,7 +26,7 @@ export const ROLE_TO_TEMPLATE = { hook: 'cover', point: 'point', stat: 'stat', q
 export const ROLE_TEMPLATES = {
   hook: ['cover', 'hero-cover'],
   point: ['point', 'hero-explain', 'compare-cards', 'flow', 'icon-list'],
-  stat: ['stat'],
+  stat: ['stat', 'hero-explain'],
   quote: ['quote'],
   comparison: ['comparison', 'compare-cards'],
   cta: ['cta', 'hero-cta'],

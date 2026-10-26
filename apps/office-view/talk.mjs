@@ -5,7 +5,7 @@ import { readdir, readFile, stat, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { isStatusQuestion, buildStatusText, lastActivityFromLog, isResearchQuestion, buildResearchText, buildBriefAck } from './status.mjs';
 import { STAGES, STAGE_AGENT } from '../../scripts/orchestrator-core.mjs';
-import { decidePlanAction, planReplyText, classifyControl, isBareContinue } from '../../scripts/owner-reply.mjs';
+import { decidePlanAction, planReplyText, classifyControl, isBareContinue, classifyChatIntent } from '../../scripts/owner-reply.mjs';
 import { readOutbox } from '../../scripts/manager-outbox.mjs';
 
 const MAX_TEXT = 4000;
@@ -219,6 +219,22 @@ export function createTalk({ base, port, managerName = 'Manager', companyMatch =
         if (!issueId && outputRoot && isBareContinue(msg)) { json(res, 200, { kind: 'plan', answer: await handleControl('resume') }); return true; }
         // Pertanyaan tentang hasil riset (kandidat, untuk berapa konten) juga dijawab dari berkas nyata, bukan oleh LLM Manager.
         if (!issueId && outputRoot && isResearchQuestion(msg)) { json(res, 200, { kind: 'status', answer: buildResearchText(await gatherResearch()) }); return true; }
+        // Maksud pesan ditentukan KODE, bukan LLM Manager: permintaan konten -> brief ke inbox (orkestrator memulai); pertanyaan tentang brief -> jawaban status nyata; saran -> Manager sebagai SARAN.
+        let intent = 'other';
+        if (!issueId && outputRoot && inboxRoot) {
+          intent = classifyChatIntent(msg);
+          if (intent === 'brief-question') { json(res, 200, { kind: 'status', answer: 'Brief dibuat otomatis dari pesan yang berisi permintaan konten (mis. "buatkan konten tentang ...") atau lewat tombol Brief; Manager tidak membuat brief sendiri dari obrolan. Keadaan sekarang: ' + buildStatusText(await gatherStatus()) }); return true; }
+          if (intent === 'brief') {
+            if (msg.length > MAX_TEXT) { json(res, 400, { error: `pesan 1-${MAX_TEXT} karakter` }); return true; }
+            let st = null; try { st = JSON.parse((await readFile(stateFile, 'utf8')).replace(/^﻿/, '')); } catch { /* belum ada state */ }
+            let inboxAhead = 0; try { inboxAhead = (await readdir(inboxRoot)).filter((n) => /\.(md|txt|json)$/i.test(n)).length; } catch { /* inbox belum ada */ }
+            await mkdir(inboxRoot, { recursive: true });
+            await writeFile(path.join(inboxRoot, `${now()}-chat-brief.md`), msg, 'utf8');
+            last = now();
+            json(res, 200, { kind: 'plan', answer: 'Pesan ini saya perlakukan sebagai BRIEF konten baru (bukan obrolan). ' + buildBriefAck({ job: st?.job ?? null, pending: (st?.pending ?? []).map((p) => ({ identifier: p.identifier, ready: !!p.ready })), inboxAhead }) });
+            return true;
+          }
+        }
         msg = msg.replace(/^manager\s*:\s*/i, '');
         if (!msg || msg.length > MAX_TEXT) { json(res, 400, { error: `pesan 1-${MAX_TEXT} karakter` }); return true; }
         last = now();
@@ -230,8 +246,10 @@ export function createTalk({ base, port, managerName = 'Manager', companyMatch =
           return true;
         }
         const issue = await post(`/companies/${t.companyId}/issues`, {
-          title: `Arahan owner: ${msg.replace(/\s+/g, ' ').slice(0, 60)}`,
-          description: msg, status: 'todo', projectId: t.projectId, assigneeAgentId: t.managerId,
+          title: `${intent === 'suggestion' ? 'Saran owner' : 'Arahan owner'}: ${msg.replace(/\s+/g, ' ').slice(0, 60)}`,
+          description: intent === 'suggestion' ? `[SARAN OWNER, BUKAN brief produksi. Jangan membuat brief, work order, atau issue anak dari pesan ini. Catat, balas singkat, lalu berhenti.]
+
+${msg}` : msg, status: 'todo', projectId: t.projectId, assigneeAgentId: t.managerId,
         });
         issues.add(issue.id);
         json(res, 200, { issueId: issue.id, identifier: issue.identifier, kind: 'issue' });

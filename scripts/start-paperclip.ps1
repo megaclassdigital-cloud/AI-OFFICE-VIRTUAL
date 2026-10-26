@@ -100,7 +100,8 @@ function Repair-Plugins {
                 Write-Host "Plugin '$key' berstatus $($pl.status). Mengaktifkan ulang (percobaan $try)..."
                 Push-Location $env:TEMP
                 $ent = Get-PaperclipEntry
-                $out = (& $(if ($ent) { 'node' } else { 'npx' }) @($(if ($ent) { @($ent) } else { @('--yes', "paperclipai@$PaperclipVersion") }) + @('plugin', 'enable', $key)) 2>&1 | ForEach-Object { "$_" }) -join ' '
+                if ($ent) { $exe = 'node'; $cliArgs = @($ent, 'plugin', 'enable', $key) } else { $exe = 'npx'; $cliArgs = @('--yes', "paperclipai@$PaperclipVersion", 'plugin', 'enable', $key) }
+                $out = (& $exe $cliArgs 2>&1 | ForEach-Object { "$_" }) -join ' '
                 Pop-Location
                 Start-Sleep -Seconds 12
                 $now = $null
