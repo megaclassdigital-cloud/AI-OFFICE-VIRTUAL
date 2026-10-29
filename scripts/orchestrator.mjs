@@ -32,6 +32,7 @@ import { guardApproved, restoreStageOutputs } from './approved-guard.mjs';
 import { decideLimitResume, decideAutoRetry, agentsToHeal, holdFallbackDecision, fallbackFeedback, parseFinalizeReturn, pruneToSchema, needsSessionReset, decideAutoRecheck, decideAutoHandoff, supersededBlockedStage } from './sustain-core.mjs';
 import { staleFiles } from './recapture-stale-assets.mjs';
 import { normalizeSlots, pruneEmphasis } from './normalize-design-slots.mjs';
+import { trimVisualIdeas } from './normalize-copy.mjs';
 import { imageSlotsUsed, matchRequests, manifestVerdict, checkAssets, holdMessage, inboxSignature, shouldRetryCapture, readHold, writeHold } from './asset-gate.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -176,6 +177,13 @@ function checkOutput(job, stageName) {
       if (pr.changes.length) { sv.data = pr.data; sv.changes.push(...[...new Set(pr.changes.map((c) => c.replace(/\/[0-9]+\//g, '/*/')))].slice(0, 6)); }
     } catch { /* skema tak terbaca: gerbang validasi biasa tetap berjalan */ }
     if (sv.changes.length) { data = sv.data; try { writeFileSync(p, JSON.stringify(data, null, 2) + '\n', 'utf8'); } catch { /* gerbang tetap memakai data yang sudah dirapikan */ } log(`${job.identifier} verification-result dirapikan otomatis: ${sv.changes.slice(0, 4).join('; ')}`); }
+  }
+  if (stageName === 'copywriter') {
+    // visualIdea hanyalah saran untuk Designer: dipangkas mekanis ke 160 karakter, bukan alasan menolak seluruh carousel (sebelumnya memblokir EDU-256).
+    try {
+      const tv = trimVisualIdeas(data);
+      if (tv.fixes.length) { data = tv.data; writeFileSync(p, JSON.stringify(data, null, 2) + '\n', 'utf8'); log(job.identifier + ' saran visual dipangkas otomatis (maks 160 karakter): ' + tv.fixes.join(', ')); }
+    } catch { /* gerbang skema biasa tetap berjalan */ }
   }
   if (spec.schema) {
     const r = validate(spec.schema, data);
