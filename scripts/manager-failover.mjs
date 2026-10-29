@@ -47,6 +47,19 @@ export function blockDurationMs(errText) {
   }
   return 3 * HOUR_MS;
 }
+/**
+ * Limit langganan (Claude/Codex) berlaku untuk SEMUA model akun itu, bukan satu entri. Tanpa ini, rantai "claude -> claude-haiku" mencoba entri kedua yang pasti gagal juga,
+ * dan agent berputar di penyedia yang sama (Manager tanpa work order, 27-29 Okt 2026). Pesan yang menyebut model tertentu (Sonnet/Opus) hanya memblokir entri itu.
+ * Mengembalikan id entri yang harus diblokir bersama `cur`.
+ */
+const ACCOUNT_WIDE_RE = /weekly limit|usage limit|hit your (?:\w+ )?limit|reached your (?:\w+ )?limit|limit reached|5-hour limit|not logged in|login required|authentication required/i;
+const MODEL_SPECIFIC_RE = /\b(sonnet|opus|haiku)\b[^.]{0,30}limit/i;
+export function blockFamilyIds(chain, cur, errText) {
+  const t = String(errText ?? '');
+  const sub = ['claude_local', 'codex_local'].includes(cur.adapterType);
+  if (!sub || !ACCOUNT_WIDE_RE.test(t) || MODEL_SPECIFIC_RE.test(t)) return [cur.id];
+  return chain.filter((e) => e.adapterType === cur.adapterType).map((e) => e.id);
+}
 export const isBlocked = (blocked, id, nowMs) => (blocked?.[id] ?? 0) > nowMs;
 export const pruneBlocked = (blocked = {}, nowMs) => Object.fromEntries(Object.entries(blocked).filter(([, until]) => until > nowMs));
 const providerOf = (e) => e.provider ?? e.id;
@@ -175,14 +188,18 @@ async function main() {
     if (st.pinned) {
       const pinnedIdx = chain.findIndex((e) => e.id === st.pinned);
       if (pinnedIdx < 0) { writeState(name, { ...st, pinned: null }); log(`${name}: kunci model "${st.pinned}" tidak dikenal; kunci dilepas`); }
-      else {
+      else if (!isBlocked(st.blocked, st.pinned, nowMs)) {
         if (idx !== pinnedIdx && !busy) await apply(name, chain[pinnedIdx], 'terkunci oleh owner');
         const lastRun = allRuns.filter((r) => r.status !== 'cancelled')[0];
-        if (lastRun && ['failed', 'error', 'timed_out'].includes(lastRun.status) && Date.parse(lastRun.startedAt ?? 0) > (st.pinWarnedMs ?? 0) && isFailoverError(`${lastRun.error ?? ''} ${lastRun.errorCode ?? ''}`)) {
-          writeState(name, { ...readState(name), pinWarnedMs: Date.now() });
-          log(`${name}: model terkunci "${chain[pinnedIdx].label}" gagal (${String(lastRun.error).slice(0, 100)}). Tidak berpindah otomatis; pilih model lain atau "Otomatis" di TV (tab Manager).`);
-        }
-        return;
+        if (lastRun && ['failed', 'error', 'timed_out'].includes(lastRun.status) && Date.parse(lastRun.startedAt ?? 0) > (st.pinWarnedMs ?? 0) && isFailoverError(`${lastRun.error ?? ''} ${lastRun.errorCode ?? ''}`) && !isNetworkError(`${lastRun.error ?? ''}`)) {
+          // Kunci owner = model PILIHAN, bukan satu-satunya. Bila kuota/login habis, blokir sementara dan biarkan rantai mengambil alih; kunci berlaku lagi otomatis begitu blokir berakhir.
+          const errText = `${lastRun.error ?? ''} ${lastRun.errorCode ?? ''}`;
+          const until = nowMs + blockDurationMs(errText);
+          const blocked = { ...st.blocked }; for (const id of blockFamilyIds(chain, chain[pinnedIdx], errText)) blocked[id] = until;
+          writeState(name, { ...readState(name), blocked, pinWarnedMs: nowMs });
+          log(`${name}: model terkunci "${chain[pinnedIdx].label}" gagal (${String(lastRun.error).slice(0, 100)}); dilewati sementara, rantai cadangan mengambil alih, kunci kembali otomatis saat pulih.`);
+          st = { ...st, blocked };
+        } else return;
       }
     }
     // Hari baru: blokir dihapus dan kembali ke prioritas utama.
@@ -214,7 +231,8 @@ async function main() {
     if (isNetworkError(errText) || isOffline(readNetworkState(path.join(ROOT, 'workspace', 'network-state.json')))) return;
     if (!isFailoverError(errText)) return; // galat tugas biasa / galat sementara: bukan urusan failover
     // Gagal karena kuota/login: blokir entri ini, lalu pilih yang lain menurut prioritas (ChatGPT <-> Claude bergantian, Gemini cadangan terakhir).
-    st.blocked = { ...st.blocked, [cur.id]: nowMs + blockDurationMs(errText) };
+    st.blocked = { ...st.blocked };
+    for (const id of blockFamilyIds(chain, cur, errText)) st.blocked[id] = nowMs + blockDurationMs(errText);
     writeState(name, st);
     const t = pickEntry({ chain, blocked: st.blocked, nowMs, exclude: cur.id, activeProviders, exclusive });
     if (!t) return log(`SEMUA model ${name} habis/gagal; butuh owner (login ulang atau tunggu kuota)`);
