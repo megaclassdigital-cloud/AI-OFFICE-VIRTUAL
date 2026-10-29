@@ -46,10 +46,10 @@ function thumbImg(p, attrs = {}) {
 function freeThumbs() { for (const u of thumbUrls.splice(0)) URL.revokeObjectURL(u); thumbCache.clear(); thumbChain = Promise.resolve(); }
 // Unduh SATU gambar per slide (bukan gabungan): tiap berkas diunduh terpisah dengan jeda singkat agar browser tidak memblokir.
 async function downloadAll(slides) { for (const s of slides) { const a = document.createElement('a'); a.href = dlUrl(s.image); a.download = ''; document.body.append(a); a.click(); a.remove(); await new Promise((r) => setTimeout(r, 450)); } }
-const TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['manager', '🧭 Manager'], ['researcher', '🔎 Researcher'], ['verifier', '🛡️ Verifier'], ['copywriter', '✍️ Copywriter'], ['designer', '🎨 Designer'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['otonom', '🤖 Otonom']];
+const TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['manager', '🧭 Manager'], ['researcher', '🔎 Researcher'], ['verifier', '🛡️ Verifier'], ['copywriter', '✍️ Copywriter'], ['designer', '🎨 Designer'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['otonom', '🤖 Otonom'], ['token', '🔢 Token']];
 
 // Tab yang memakai dokumen produksi (besar); 'Semua Konten', Publikasi, dan Otonom hanya butuh papan/status ringan.
-const NEEDS_PROD = (tab) => !['all', 'publikasi', 'otonom'].includes(tab);
+const NEEDS_PROD = (tab) => !['all', 'publikasi', 'otonom', 'token'].includes(tab);
 const st = { prod: null, rev: '', tab: 'all', data: null, slide: 0, sig: '', board: [] };
 const sel = h('select', { id: 'tvProd', 'aria-label': 'Pilih produksi', onchange: () => { st.prod = sel.value; st.rev = ''; st.slide = 0; load(true); } });
 const revSel = h('select', { id: 'tvRev', 'aria-label': 'Pilih versi', hidden: true, onchange: () => { st.rev = revSel.value; st.slide = 0; load(true); } });
@@ -124,6 +124,7 @@ function render() {
   if (st.tab === 'all') { setKids(main, allContents()); return; }
   if (st.tab === 'publikasi') { setKids(main, publikasi()); loadPub(); return; }
   if (st.tab === 'otonom') { setKids(main, otonom()); loadAuto(); return; }
+  if (st.tab === 'token') { setKids(main, tokenTab()); loadUsage(); return; }
   if (!d) { setKids(main, empty(st.prod ? 'Memuat…' : 'Belum ada produksi yang bisa ditayangkan.')); return; }
   const view = { show, manager, researcher, verifier, copywriter, designer, qa }[st.tab];
   // replaceChildren(null) menulis teks "null": susun daftar anak tanpa nilai kosong.
@@ -202,6 +203,36 @@ function otonom() {
     card(h('h4', {}, 'Brief otomatis terakhir'), (d.recent ?? []).length ? h('ul', {}, d.recent.map((e) => h('li', {}, `${tgl(e.atMs)} · ${e.file}${e.withInsights ? '' : ' (tanpa profil audiens)'}`))) : h('p', { class: 'sub' }, 'Belum ada.')));
 }
 setInterval(() => { if (!overlay.hidden && st.tab === 'otonom') { st.autoAt = 0; loadAuto(); } }, 15000);
+
+// Tab Token: pemakaian token SEMUA divisi sejak run pertama (dihitung kode dari data run Paperclip), plus temuan pemborosan berbasis bukti. Baca-saja.
+async function loadUsage() {
+  if (st.usageAt && Date.now() - st.usageAt < 20000) return;
+  st.usageAt = Date.now();
+  try { st.usage = await jget('/api/inspect/usage'); } catch { st.usage = { error: true }; }
+  if (st.tab === 'token' && !overlay.hidden) setKids(main, tokenTab());
+}
+const nf = (n) => Math.round(n ?? 0).toLocaleString('id-ID');
+const short = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' jt' : n >= 1e3 ? Math.round(n / 1e3) + ' rb' : String(Math.round(n ?? 0)));
+function bars(rows, labelOf, valOf, max) { return h('div', { class: 'tv-bars' }, rows.map((r) => h('div', { class: 'tv-bar-row', style: 'display:flex;align-items:center;gap:8px;margin:3px 0' }, h('span', { style: 'width:110px;flex:none' }, labelOf(r)), h('span', { style: `height:10px;border-radius:5px;background:#6aa9ff;width:${Math.max(2, Math.round((valOf(r) / (max || 1)) * 100))}%;max-width:55%` }), h('span', { class: 'sub' }, short(valOf(r)))))); }
+function tokenTab() {
+  const d = st.usage; if (!d) return empty('Memuat…');
+  if (d.error) return empty('Tidak bisa menghitung pemakaian token. Pastikan Paperclip hidup.');
+  if (!d.divisions?.length) return empty('Belum ada run yang tercatat.');
+  return h('div', {}, lead('Token dihitung dari run PERTAMA yang pernah tercatat, bukan hanya sejak hari ini. "Terbuang" = token di run yang gagal. Run langganan tertentu bisa melaporkan 0 token (tidak terukur).'),
+    ...d.divisions.map((v) => {
+      const t = v.total; const maxA = Math.max(...v.byAgent.map((a) => a.total), 1); const days = v.byDay.slice(-14); const maxD = Math.max(...days.map((x) => x.total), 1);
+      return h('div', {},
+        h('h3', {}, `${v.division} · ${nf(t.total)} token`),
+        h('div', { class: 'tv-grid' },
+          card(h('h4', {}, 'Total'), h('p', {}, `Masuk ${nf(t.input)} · keluar ${nf(t.output)}`), h('p', { class: 'sub' }, `Cache dibaca ${nf(t.cached)} · ${t.runs} run · ${v.first?.slice(0, 10)} s/d ${v.last?.slice(0, 10)}`), h('p', { class: 'sub' }, `Terbuang di run gagal: ${nf(t.wastedTokens)} (${Math.round((t.wastedTokens / (t.total || 1)) * 100)}%)`)),
+          card(h('h4', {}, 'Per agent'), bars(v.byAgent, (a) => a.key, (a) => a.total, maxA)),
+          card(h('h4', {}, 'Per model'), bars(v.byModel, (m) => m.key.replace(/^google\//, '').replace(/^opencode\//, ''), (m) => m.total, Math.max(...v.byModel.map((m) => m.total), 1))),
+          card(h('h4', {}, '14 hari terakhir'), bars(days, (x) => x.key.slice(5), (x) => x.total, maxD))),
+        card(h('h4', {}, 'Konten paling boros'), (v.byContent ?? []).length ? h('ul', {}, v.byContent.slice(0, 8).map((c) => h('li', {}, `${c.key} · ${nf(c.total)} token · ${c.runs} run${c.failed ? ` · ${c.failed} gagal` : ''}`))) : h('p', { class: 'sub' }, 'Belum terpetakan.')),
+        card(h('h4', {}, 'Yang terasa boros'), (v.findings ?? []).length ? h('ul', {}, v.findings.map((f) => h('li', {}, h('b', {}, `[${f.severity}] `), `${f.finding}. ${f.evidence}. Saran: ${f.suggestion}.`))) : h('p', { class: 'sub' }, 'Tidak ada temuan.')));
+    }));
+}
+setInterval(() => { if (!overlay.hidden && st.tab === 'token') { st.usageAt = 0; loadUsage(); } }, 60000);
 
 // Daftar SEMUA konten (tidak ada yang disembunyikan), terbaru dibuat di atas, lengkap dengan tanggal dibuat dan status.
 function allContents() {

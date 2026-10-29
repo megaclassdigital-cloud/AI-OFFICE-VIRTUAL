@@ -4,6 +4,7 @@ import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { activityTimeline } from './status.mjs';
 import { summarizeProduction, productionStatus, cleanTitle, applyLive } from './production.mjs';
+import { buildUsageReport } from '../../scripts/usage-report.mjs';
 import { CONTENT_RE, RUN_KEY_RE, runDirOf, runKeyFor, latestRunKey, listRevisions, masterIdentifierOf, labelOf, revisionOf } from '../../scripts/run-registry.mjs';
 
 const TEXT_EXT = new Set(['.json', '.md', '.txt']);
@@ -130,6 +131,12 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
   }
 
   /** Papan Kantor Otonom (baca-saja): status keputusan, brief otomatis terakhir, dan profil audiens dari analitik akun. */
+  // Pemakaian token seluruh divisi sejak run pertama. Agregasi mahal (ratusan run), jadi di-cache 2 menit.
+  let usageMemo = null; let usageAt = 0;
+  async function usageView() {
+    if (!usageMemo || now() - usageAt > 120_000) { usageMemo = await buildUsageReport(base + '/api'); usageAt = now(); }
+    return { status: 200, body: usageMemo };
+  }
   async function autonomyView() {
     const dir = path.join(outputRoot, 'autonomy');
     const status = await readJsonSafe(path.join(dir, 'status.json'));
@@ -313,6 +320,7 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
       else if (p === '/api/inspect/approvals') r = await approvalsView();
       else if (p === '/api/inspect/autopost') r = await autopostView();
       else if (p === '/api/inspect/autonomy') r = await autonomyView();
+      else if (p === '/api/inspect/usage') r = await usageView();
       else if (p === '/api/inspect/issue') r = await issueView(q('id'));
       else if (p === '/api/inspect/files') r = await filesView(q('prod'), q('rev'));
       else if (p === '/api/inspect/board') r = await boardView(Math.min(50, Math.max(0, parseInt(q('limit'), 10) || 0)));

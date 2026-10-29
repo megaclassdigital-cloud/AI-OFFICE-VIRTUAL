@@ -60,6 +60,11 @@ export function blockFamilyIds(chain, cur, errText) {
   if (!sub || !ACCOUNT_WIDE_RE.test(t) || MODEL_SPECIFIC_RE.test(t)) return [cur.id];
   return chain.filter((e) => e.adapterType === cur.adapterType).map((e) => e.id);
 }
+/**
+ * Penjaga run liar untuk adapter Claude: tokens satu run tumbuh kuadratik terhadap jumlah giliran (konteks dikirim ulang tiap giliran). Batas di atas p90 giliran run SUKSES
+ * (diukur dari log 4-29 Okt 2026: Researcher p90 96/maks 111, Verifier 48/63, QA 44/52, Copywriter 28/39, Manager 15/31), jadi hanya memotong putaran tak berujung.
+ */
+export const MAX_TURNS = { Researcher: 110, Verifier: 70, QA: 58, Copywriter: 45, Manager: 35 };
 export const isBlocked = (blocked, id, nowMs) => (blocked?.[id] ?? 0) > nowMs;
 export const pruneBlocked = (blocked = {}, nowMs) => Object.fromEntries(Object.entries(blocked).filter(([, until]) => until > nowMs));
 const providerOf = (e) => e.provider ?? e.id;
@@ -133,7 +138,7 @@ async function main() {
     const agent = await agentOf(name);
     const live = (await j(`/companies/${company.id}/heartbeat-runs?limit=60`)).filter((r) => r.agentId === agent.id);
     if (isBusy(live) && !a.includes('--force')) { log(`ditunda: ${name} sedang menjalankan run, tidak ganti model ke ${entry.label}`); return false; }
-    const base = { cwd: path.join(ROOT, 'workspace', 'agent'), timeoutSec: 1500, nonInteractivePermissions: 'deny' };
+    const base = { cwd: path.join(ROOT, 'workspace', 'agent'), timeoutSec: 1500, nonInteractivePermissions: 'deny', ...(entry.adapterType === 'claude_local' && MAX_TURNS[name] ? { maxTurnsPerRun: MAX_TURNS[name] } : { maxTurnsPerRun: null }) };
     const env = { ...(entry.adapterConfig.env ?? {}) };
     const de = dotenv();
     for (const spec of entry.envFromDotenv ?? []) { const [k, src = k] = spec.split('='); if (!de.has(src)) throw new Error(`${src} tidak ada di .env`); env[k] = de.get(src); }
