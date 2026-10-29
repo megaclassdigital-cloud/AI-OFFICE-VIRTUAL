@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { blockFamilyIds, pickEntry, returnTarget } from '../scripts/manager-failover.mjs';
+import { blockFamilyIds, pickEntry, returnTarget, lockIsLive } from '../scripts/manager-failover.mjs';
 
 const chain = [
   { id: 'chatgpt', adapterType: 'codex_local' },
@@ -44,5 +44,19 @@ describe('semua agent punya cadangan', () => {
       expect(ch.length, name).toBeGreaterThanOrEqual(3);
       expect(new Set(ch.map((e) => e.id)).size, name).toBe(ch.length);
     }
+  });
+});
+
+describe('lockIsLive (PID Windows dipakai ulang)', () => {
+  const alive = () => true; const now = 1_000_000;
+  it('kunci basi: PID hidup tetapi detak lama atau milik PID lain -> tidak hidup', () => {
+    expect(lockIsLive({ lockPid: 12900, hbPid: 12900, hbAtMs: now - 3 * 3600_000, nowMs: now, alive })).toBe(false);
+    expect(lockIsLive({ lockPid: 12900, hbPid: 777, hbAtMs: now - 1000, nowMs: now, alive })).toBe(false);
+  });
+  it('watcher sungguhan: PID hidup, detak segar, PID sama -> hidup', () => {
+    expect(lockIsLive({ lockPid: 12900, hbPid: 12900, hbAtMs: now - 30_000, nowMs: now, alive })).toBe(true);
+  });
+  it('PID mati -> tidak hidup', () => {
+    expect(lockIsLive({ lockPid: 12900, hbPid: 12900, hbAtMs: now - 1000, nowMs: now, alive: () => false })).toBe(false);
   });
 });

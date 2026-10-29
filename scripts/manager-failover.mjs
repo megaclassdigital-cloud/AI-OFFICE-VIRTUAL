@@ -28,6 +28,14 @@ export function lockHeld(pid, alive = (p) => { try { process.kill(p, 0); return 
   return Number.isInteger(pid) && pid > 0 && pid !== process.pid && alive(pid);
 }
 
+/**
+ * Kunci watcher dianggap hidup hanya bila PID-nya hidup DAN detaknya segar dan milik PID yang sama. Windows memakai ulang PID, jadi "PID hidup" saja membuat kunci basi
+ * (PID 12900 milik proses lain) memblokir watcher baru selamanya dan membuatnya crash saat keluar (29 Okt 2026).
+ */
+export function lockIsLive({ lockPid, hbPid, hbAtMs, nowMs, alive, staleMs = 120_000 }) {
+  return lockHeld(lockPid, alive) && hbPid === lockPid && Number.isFinite(hbAtMs) && nowMs - hbAtMs < staleMs;
+}
+
 export function shouldReset({ currentIdx, lastSwitchMs, nowMs }) {
   return currentIdx > 0 && dayKey(nowMs) !== dayKey(lastSwitchMs);
 }
@@ -298,7 +306,8 @@ async function main() {
   } else if (a.includes('--watch')) {
     const ms = Number(arg('--interval', 30)) * 1000;
     const lockFile = path.join(ROOT, 'workspace', 'failover.lock');
-    if (existsSync(lockFile) && lockHeld(Number(readFileSync(lockFile, 'utf8')))) { console.error('watcher lain sudah berjalan; keluar'); process.exit(3); }
+    const hb = readJsonSafe(path.join(ROOT, 'workspace', 'heartbeats', 'failover.json'), {});
+    if (existsSync(lockFile) && lockIsLive({ lockPid: Number(readFileSync(lockFile, 'utf8')), hbPid: hb.pid, hbAtMs: hb.at, nowMs: Date.now(), alive: undefined })) { console.error('watcher lain sudah berjalan; keluar'); process.exitCode = 3; return; }
     mkdirSync(path.dirname(lockFile), { recursive: true });
     writeFileSync(lockFile, String(process.pid));
     log(`watch dimulai untuk: ${names.join(', ')}`);
