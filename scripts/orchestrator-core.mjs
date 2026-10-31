@@ -3,7 +3,7 @@
 
 export const STAGES = ['researcher', 'verifier', 'copywriter', 'designer', 'qa'];
 export const STAGE_AGENT = { researcher: 'Researcher', verifier: 'Verifier', copywriter: 'Copywriter', designer: 'Designer', qa: 'QA' };
-export const LIMITS = Object.freeze({ planningTimeoutMs: 20 * 60_000, stageTimeoutMs: 30 * 60_000, maxPlanRetries: 2, maxStageRetries: 1, maxStageAttempts: 3, maxNetRetries: 20, maxText: 4000, maxResearchLoops: 2, maxQaLoops: 2, minVerified: 3 });
+export const LIMITS = Object.freeze({ planningTimeoutMs: 20 * 60_000, stageTimeoutMs: 30 * 60_000, maxPlanRetries: 2, maxStageRetries: 1, maxStageAttempts: 3, maxNetRetries: 20, maxSelfBlockRetries: 2, maxText: 4000, maxResearchLoops: 2, maxQaLoops: 2, minVerified: 3 });
 
 /** Galat jaringan (permintaan agent tidak sampai ke penyedia): ditangani sebagai "tunggu online", bukan kegagalan tahap. */
 export const isNetworkError = (text) => /cannot connect to api|unable to connect|socket connection was closed|econnreset|enotfound|etimedout|eai_again|fetch failed|getaddrinfo|network|typo in the url|connection (was )?(refused|reset)/i.test(String(text ?? ''));
@@ -406,6 +406,12 @@ export function step(job, facts) {
       const oldIssueId = j.stageIssueId;
       j.stageAttempts = (j.stageAttempts ?? 1) + 1; j.stageStartedMs = facts.nowMs; j.stageIssueId = null;
       actions.push({ type: 'retryStage', stage: stageName, reason: String(st.error).slice(0, 100), oldIssueId });
+    } else if (st.status === 'blocked' && !st.failed && stageName !== 'qa' && (j.selfBlocks ?? 0) < LIMITS.maxSelfBlockRetries) {
+      // Agent menyerah sendiri ("tidak punya akses berita", "tidak bisa membuka halaman") biasanya salah baca galat alat sementara (jaringan/plugin/RAM), bukan hambatan sungguhan:
+      // EDU-295 diblokir sehari penuh karena Researcher menulis "knowledge cutoff Februari 2025". Coba ulang dengan tahap baru dulu; baru setelah itu serahkan ke owner.
+      const oldIssueId = j.stageIssueId;
+      j.selfBlocks = (j.selfBlocks ?? 0) + 1; j.stageStartedMs = facts.nowMs; j.stageIssueId = null;
+      actions.push({ type: 'retryStage', stage: stageName, reason: `agen menandai tahap terhalang; dicoba ulang otomatis (${j.selfBlocks} dari ${LIMITS.maxSelfBlockRetries})`, oldIssueId });
     } else if (st.status === 'blocked' || st.failed) {
       block(`tahap ${STAGE_AGENT[stageName]} ${st.failed ? 'gagal' : 'terhalang'}${st.error ? `: ${String(st.error).slice(0, 120)}` : ''}`);
     } else if (facts.nowMs - j.stageStartedMs > LIMITS.stageTimeoutMs) {
