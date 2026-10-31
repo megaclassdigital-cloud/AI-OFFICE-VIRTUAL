@@ -219,7 +219,8 @@ async function main() {
     await fetch(`${API}/issues/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ assigneeAgentId: managerAgent.id }) });
     log('diserahkan ke Manager untuk laporan akhir');
   }
-  console.log(JSON.stringify({ ok: ho.ok === true, status: ho.status, contentHash: ho.contentHash, issue: prod, issueId: id }));
+  // Alasan penolakan handoff ikut dicetak: orkestrator hanya membaca baris terakhir stdout, jadi tanpa ini blokir tampak tanpa sebab ("ok":false saja).
+  console.log(JSON.stringify({ ok: ho.ok === true, step: ho.ok === true ? undefined : 'handoff_to_owner', status: ho.status, contentHash: ho.contentHash, ...(ho.ok === true ? {} : { error: String(ho.error ?? ho.reason ?? (ho.errors ? JSON.stringify(ho.errors) : '')).slice(0, 220) }), issue: prod, issueId: id }));
   return ho.ok === true ? 0 : 1;
   } finally {
     // Finalisasi gagal/berhenti: issue master TIDAK boleh tertinggal ditugaskan ke QA berstatus in_progress/blocked (QA tampak "butuh manusia" di Pojok Bug). Kembalikan ke parkir (seperti parkMaster orkestrator).
