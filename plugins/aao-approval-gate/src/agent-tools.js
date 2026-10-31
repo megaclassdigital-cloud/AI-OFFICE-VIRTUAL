@@ -168,7 +168,10 @@ export function makeAgentTools(ctx) {
           ? ['PERHATIAN: jatah revisi QA sudah habis, paket diteruskan apa adanya untuk keputusan owner.', `Alasan: ${verdict.reason}`, ...(verdict.failures ?? []).map((f) => `- ${f}`), 'Keputusan approve/reject hanya milik owner.']
           : ['QA otomatis lolos. Keputusan approve/reject hanya milik owner.']),
       ];
-      await ctx.issues.documents.upsert({ issueId, key: 'handoff', body: lines.join(String.fromCharCode(10)), companyId: run.companyId, title: 'Handoff ke owner', format: 'markdown' });
+      // Dokumen handoff dari paket sebelumnya (revisi) harus diperbarui dengan baseRevisionId, kalau tidak Paperclip menolaknya.
+      let handoffRev;
+      try { handoffRev = (await ctx.issues.documents.get(issueId, 'handoff', run.companyId))?.latestRevisionId; } catch { /* belum ada dokumen */ }
+      await ctx.issues.documents.upsert({ issueId, key: 'handoff', body: lines.join(String.fromCharCode(10)), companyId: run.companyId, title: 'Handoff ke owner', format: 'markdown', ...(handoffRev ? { baseRevisionId: handoffRev } : {}) });
       await ctx.issues.createComment(issueId, `${verdict.forcedByQuota === true ? 'Jatah revisi QA sudah habis; paket diteruskan ke owner dengan temuan yang belum teratasi (lihat dokumen "handoff"). ' : 'Paket lolos QA dan '}menunggu keputusan owner. Hash isi: ${cur.contentHash.combined}. Rincian ada di dokumen "handoff".`, run.companyId, { authorAgentId: run.agentId });
       await ctx.issues.update(issueId, { status: 'in_review' }, run.companyId);
       return { status: 'in_review', contentHash: cur.contentHash.combined, contactSheetSha256: sheetHash, files: cur.contentHash.files.length };

@@ -210,6 +210,9 @@ async function main() {
   // 5. hand-off
   // Selama render/QA berjalan (bisa puluhan detik), pemulihan eksekusi Paperclip dapat memblokir issue karena penerimanya (QA) sengaja dipause: pastikan in_progress tepat sebelum handoff.
   await fetch(`${API}/issues/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ assigneeAgentId: qaAgent.id, status: 'in_progress' }) });
+  // Dokumen handoff dari paket sebelumnya (mis. versi asli sebelum revisi) membuat Paperclip menolak pembaruan tanpa baseRevisionId (kasus EDU-276).
+  // handoff_to_owner selalu menulis ulang dokumen ini dari paket yang sekarang, jadi yang lama dibuang dulu.
+  await fetch(`${API}/issues/${id}/documents/handoff`, { method: 'DELETE' }).catch(() => {});
   const ho = await tool('handoff_to_owner', { issueId: id }, 'QA');
   if (ho.ok === true && ownerOverride) await fetch(`${API}/issues/${id}/comments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify({ body: overrideComment(ownerOverride) }), 'utf8') }).catch(() => {});
   log(`handoff_to_owner: ${JSON.stringify(ho).slice(0, 260)}`);
