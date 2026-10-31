@@ -1021,7 +1021,7 @@ async function applyCommands(state) {
       blocked.stageStartedMs = Date.now();
     }
     if (c.type === 'retry') {
-      blocked.stageStartedMs = Date.now(); blocked.stageRetries = 0;
+      blocked.stageStartedMs = Date.now(); blocked.stageRetries = 0; blocked.selfBlocks = 0;
       blocked.stageIssueId = await createStage(blocked, STAGES[blocked.stageIndex]);
       await parkMaster(blocked);
     }
