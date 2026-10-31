@@ -21,7 +21,7 @@ describe('pemulihan mandiri: coba ulang tahap terblokir', () => {
     expect(decideAutoRetry({ job: blocked(), ...ok, paperclipOk: false }).code).toBe('paperclip-belum-sehat');
     expect(decideAutoRetry({ job: blocked(), ...ok, anotherActive: true }).code).toBe('ada-job-aktif');
     expect(decideAutoRetry({ job: blocked({ stageIndex: -1 }), ...ok }).code).toBe('belum-ada-tahap');
-    expect(decideAutoRetry({ job: blocked({ endedMs: NOW - 4 * 3_600_000 }), ...ok }).code).toBe('terlalu-lama');
+    expect(decideAutoRetry({ job: blocked({ endedMs: NOW - 7 * 3_600_000 }), ...ok }).code).toBe('terlalu-lama');
     expect(decideAutoRetry({ job: blocked({ endedMs: NOW - MIN }), ...ok })).toMatchObject({ retry: false, code: 'tunggu-pulih' });
     expect(decideAutoRetry({ job: { phase: 'done' }, ...ok }).code).toBe('bukan-terblokir');
     expect(decideAutoRetry({ job: undefined, ...ok }).retry).toBe(false);

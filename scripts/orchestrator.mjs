@@ -924,14 +924,17 @@ async function sustainTick(state, net) {
     }
   }
   // 2) pemulihan mandiri untuk job TERBLOKIR (tanpa sesi Claude): semua yang layak ditinjau, terbaru dulu, satu tindakan per putaran.
-  if (!state.job && (state.followers ?? []).length === 0) {
+  // Berjalan selama masih ada kapasitas (bukan hanya saat sistem kosong): konten terblokir tidak boleh menunggu sampai semua konten lain selesai.
+  const liveNow = () => [state.job, ...(state.followers ?? [])].filter((x) => x && !isFinished(x));
+  if (hasCapacity(liveNow())) {
+    const canRevive = (c) => hasCapacity(liveNow()) && !occupiedLanes(liveNow()).has(c.stageIndex);
     const blockedList = [...(state.history ?? [])].filter((x) => x.phase === 'blocked').sort((x, y) => (y.endedMs ?? 0) - (x.endedMs ?? 0));
     const entryNow = (c) => { try { return readJsonLoose(path.join(ROOT, 'workspace', 'failover-state.json'))?.[STAGE_AGENT[STAGES[c.stageIndex]]]?.entry ?? null; } catch { return null; } };
-    const revive = (c) => { state.history = state.history.filter((x) => x.masterIssueId !== c.masterIssueId); delete c.endedMs; delete c.abandoned; c.phase = 'running'; c.stageStartedMs = now; c.stageRetries = 0; state.job = c; };
+    const revive = (c) => { state.history = state.history.filter((x) => x.masterIssueId !== c.masterIssueId); delete c.endedMs; delete c.abandoned; c.phase = 'running'; c.stageStartedMs = now; c.stageRetries = 0; if (!state.job || isFinished(state.job)) state.job = c; else state.followers.push(c); };
     // a0) limit sesi/pemakaian Claude ("hit your session limit · resets 2pm"): tunggu jam reset, lalu lanjutkan otomatis (owner tidak perlu mengaktifkan apa pun); tidak memakai jatah percobaan infrastruktur
     for (const cand of blockedList) {
       const d = decideLimitResume({ job: cand, nowMs: now, anotherActive: false });
-      if (!d.resume) continue;
+      if (!d.resume || !canRevive(cand)) continue;
       const stageName = STAGES[cand.stageIndex];
       revive(cand); cand.limitResumes = d.attempt;
       const ag = agentByName(STAGE_AGENT[stageName]); if (ag) await j('/agents/' + ag.id + '/runtime-state/reset-session', jb('POST', {})).catch(() => {});
@@ -942,29 +945,38 @@ async function sustainTick(state, net) {
       break;
     }
     // a) gangguan infrastruktur (Process lost, fetch failed, kuota setelah failover berpindah, sesi lama, dst.): ulangi tahap itu, maks 2x per job
-    if (!state.job) for (const cand of blockedList) {
+    for (const cand of blockedList) {
       const d = decideAutoRetry({ job: cand, nowMs: now, paperclipOk: net?.hold !== true, anotherActive: false, agentEntryNow: entryNow(cand) });
-      if (!d.retry) continue;
-      const stageName = STAGES[cand.stageIndex];
+      if (!d.retry || !canRevive(cand)) continue;
+      // blokir gerbang keluaran lebih murah dinilai ulang tanpa agen (cabang b di bawah) sebelum mengulang agennya
+      if (decideAutoRecheck({ job: cand, nowMs: now, anotherActive: false }).recheck) continue;
+      let stageName = STAGES[cand.stageIndex];
+      // QA diulang pada paket yang desainnya tidak ada (kasus EDU-281) hanya membuang run QA: kembalikan ke Designer.
+      let stageFeedback;
+      if (stageName === 'qa' && !existsSync(path.join(runDirOf(OUTPUTS, runKeyOf(cand)), 'carousel-design.json'))) {
+        if (occupiedLanes(liveNow()).has(STAGES.indexOf('designer'))) continue; // jalur Designer sedang dipakai: coba lagi di putaran berikutnya
+        stageName = 'designer'; cand.stageIndex = STAGES.indexOf('designer');
+        stageFeedback = 'Naskah carousel.json sudah final, tetapi carousel-design.json dan hasil render tidak ada di folder run. Susun carousel-design.json baru dari carousel.json terbaru memakai template brand kit, lalu render. Jangan mengubah naskah.';
+      }
       revive(cand); cand.autoRetries = d.attempt; failure('coba-ulang mandiri ' + cand.identifier);
       if (needsSessionReset(cand.blockReason)) { const ag = agentByName(STAGE_AGENT[stageName]); if (ag) await j('/agents/' + ag.id + '/runtime-state/reset-session', jb('POST', {})).catch(() => {}); }
-      cand.stageIssueId = await createStage(cand, stageName);
+      cand.stageIssueId = await createStage(cand, stageName, stageFeedback);
       await parkMaster(cand);
-      log('pemulihan mandiri: ' + cand.identifier + ' terblokir karena gangguan infrastruktur (' + String(cand.blockReason ?? '').slice(0, 80) + '); tahap ' + STAGE_AGENT[stageName] + ' diulang otomatis (ke-' + d.attempt + ')');
+      log('pemulihan mandiri: ' + cand.identifier + ' terblokir (bukan penolakan QA) (' + String(cand.blockReason ?? '').slice(0, 80) + '); tahap ' + STAGE_AGENT[stageName] + ' diulang otomatis (ke-' + d.attempt + ')');
       break;
     }
     // b) blokir GERBANG keluaran: perbaikan mekanis di kode (nama slot, catatan aset basi, kolom cek Verifier) kini ada di gerbang, jadi menilai ulang keluaran yang ada (tanpa mengulang agen)
-    if (!state.job) for (const cand of blockedList) {
+    for (const cand of blockedList) {
       const d = decideAutoRecheck({ job: cand, nowMs: now, anotherActive: false });
-      if (!d.recheck) continue;
+      if (!d.recheck || !canRevive(cand)) continue;
       revive(cand); cand.autoRechecks = d.attempt;
       log('pemulihan mandiri: ' + cand.identifier + ' terblokir di gerbang (' + String(cand.blockReason ?? '').slice(0, 80) + '); keluaran dinilai ulang tanpa mengulang agen (ke-' + d.attempt + ')');
       break;
     }
     // c) konten OTOMATIS berhenti di QA karena jatah revisi habis: serahkan ke antrean approval owner (owner tetap memutuskan)
-    if (!state.job) for (const cand of blockedList) {
+    for (const cand of blockedList) {
       const d = decideAutoHandoff({ job: cand, nowMs: now, anotherActive: false, settings: cfg });
-      if (!d.handoff) continue;
+      if (!d.handoff || !canRevive(cand)) continue;
       try { writeOverride(runDirOf(OUTPUTS, runKeyOf(cand)), { note: 'Kantor otonom: QA menolak setelah jatah revisi habis; diserahkan ke antrean approval, owner yang memutuskan' }); } catch (e) {
         // QA sebenarnya lolos (finalisasi saja yang gagal sesaat): tidak perlu override, cukup finalisasi diulang. Selain itu hitung percobaan agar tidak berulang tiap siklus.
         if (!/tidak menolak/.test(String(e?.message ?? e))) { cand.autoHandoffs = (cand.autoHandoffs ?? 0) + 1; log('serah ke owner gagal: ' + String(e?.message ?? e).slice(0, 100)); continue; }

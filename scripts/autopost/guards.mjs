@@ -8,7 +8,7 @@ export const DEFAULT_AUTOPOST_SETTINGS = Object.freeze({
   paused: false,                          // kill switch global: true = tidak ada posting sama sekali
   cooldownHours: 3,                       // jeda antar posting per platform, dari posting terakhir
   autopostSince: null,                    // ISO; null = tidak ada konten yang boleh diposting otomatis
-  retryAfterMinutes: 30,                  // jeda coba ulang setelah GAGAL SEBELUM terkirim (tidak pernah untuk tidak_pasti)
+  retryAfterMinutes: 10,                  // jeda coba ulang setelah GAGAL SEBELUM terkirim (tidak pernah untuk tidak_pasti)
   maxFailures: 3,                         // setelah sekian kegagalan, konten menunggu pemeriksaan owner
   // Kebijakan owner 24 Okt 2026: 1 posting per hari per platform (hari kalender WIB); konten yang ditandai URGEN (urgentContents) boleh jadi posting ke-2,
   // dengan jeda minimal urgentGapMinutes dari posting terakhir. Berita AI basi dalam ~48 jam; kualitas dan jam tinjau owner lebih penting daripada jumlah.

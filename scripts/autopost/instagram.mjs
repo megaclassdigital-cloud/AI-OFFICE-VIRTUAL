@@ -37,7 +37,16 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
     await page.waitForLoadState('domcontentloaded'); await page.waitForTimeout(3500);
     if (/\/accounts\/login|\/challenge/.test(page.url())) throw new StepError(step, `Instagram meminta login/verifikasi ulang (${page.url().replace(/\?.*/, '')}); jalankan social-login.mjs`);
     // Pop-up "Turn on Notifications" bisa muncul KAPAN SAJA (juga sesudah halaman terlihat siap) dan menutupi klik berikutnya (EDU-243: klik menu Post habis waktu). Tutup sebelum setiap klik penting.
-    const dismissNotNow = async () => { for (let i = 0; i < 2; i++) { const b = page.getByRole('button', { name: /^Not Now$/i }); if (!(await b.count())) break; await click(b.first(), 'Not Now'); await page.waitForTimeout(600); } };
+    // Dicari lewat TEKS yang terlihat (bukan role=button: di dialog ini "Not Now" bukan elemen berperan button, sehingga pencarian lama tidak pernah menemukannya). Cadangan: Escape.
+    const dismissNotNow = async () => {
+      for (let i = 0; i < 3; i++) {
+        const popup = page.getByText(/Turn on Notifications/i).first();
+        if (!(await popup.isVisible().catch(() => false))) break;
+        const nn = page.getByText(/^\s*Not Now\s*$/i).first();
+        if (await nn.isVisible().catch(() => false)) await click(nn, 'Not Now'); else await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForTimeout(800);
+      }
+    };
     await dismissNotNow();
 
     step = 'buka New post';

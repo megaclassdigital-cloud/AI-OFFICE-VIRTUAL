@@ -5,14 +5,17 @@ const MIN = 60_000; const HOUR = 60 * MIN;
 
 /** Penyebab gangguan infrastruktur (layak dicoba ulang). Penolakan mutu/QA/validasi TIDAK termasuk. */
 export const INFRA_RE = /Process lost|fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|socket hang up|timed out|timeout|Adapter failed|adapter_failed|claude_auth_required|rate.?limit|\b(?:429|502|503|504)\b|overloaded|plugin|tool tidak terdaftar|jaringan|network|child pid|exceeded your current quota|quota/i;
-export const isInfraBlock = (reason) => INFRA_RE.test(String(reason ?? '')) || SESSION_RESET_RE.test(String(reason ?? ''));
+/** Penolakan mutu oleh QA (setelah putaran revisi): bukan kegagalan teknis, jadi tidak diulang otomatis. */
+export const QA_REJECT_RE = /QA (?:masih )?menolak|ditolak QA/i;
+export const isQaRejection = (reason) => QA_REJECT_RE.test(String(reason ?? ''));
+export const isInfraBlock =(reason) => INFRA_RE.test(String(reason ?? '')) || SESSION_RESET_RE.test(String(reason ?? ''));
 /** Sesi model lama tidak bisa dilanjutkan (mis. opencode: "Requests ending with a model turn are not supported"): ulang TANPA reset sesi akan gagal terus. */
 export const SESSION_RESET_RE = /ending with a model turn|cannot resume|session (?:not found|expired|invalid)|invalid session/i;
 export const needsSessionReset = (reason) => SESSION_RESET_RE.test(String(reason ?? ''));
 
 export const SUSTAIN_DEFAULTS = Object.freeze({
   autoRetryMax: 2,              // percobaan ulang otomatis per job
-  autoRetryWindowHours: 3,      // hanya untuk blokir yang baru terjadi
+  autoRetryWindowHours: 6,      // hanya untuk blokir yang baru terjadi
   autoRetryAfterMinutes: 3,     // beri Paperclip/plugin waktu pulih dulu
   healEveryMinutes: 3,          // sapuan status error agen
   healActiveErrorMinutes: 15,   // agen yang dipegang tahap aktif: error harus lebih tua dari ini sebelum dipulihkan
@@ -31,7 +34,9 @@ export function decideAutoRetry({ job, nowMs, paperclipOk, anotherActive, settin
   if (!paperclipOk) return { retry: false, code: 'paperclip-belum-sehat' };
   if (anotherActive) return { retry: false, code: 'ada-job-aktif' };
   if (!(job.stageIndex >= 0)) return { retry: false, code: 'belum-ada-tahap' };
-  if (!isInfraBlock(job.blockReason)) return { retry: false, code: 'bukan-infrastruktur', reason: job.blockReason ?? null };
+  // Semua kegagalan SELAIN penolakan QA dicoba ulang otomatis (maks autoRetryMax): batas waktu tahap, finalisasi/handoff, keluaran agen yang tetap ditolak gerbang, dst.
+  // Penolakan QA tetap milik owner (revisi/approval), bukan diulang diam-diam.
+  if (isQaRejection(job.blockReason)) return { retry: false, code: 'bukan-infrastruktur', reason: job.blockReason ?? null };
   const quotaBlock = /quota|exceeded your current/i.test(String(job.blockReason ?? ''));
   const modelChanged = !!(job.blockAgentEntry && agentEntryNow && agentEntryNow !== job.blockAgentEntry);
   if ((job.autoRetries ?? 0) >= s.autoRetryMax && !(quotaBlock && modelChanged)) return { retry: false, code: 'jatah-habis' };

@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { packageContentHash } from '../../plugins/aao-approval-gate/src/content-hash.js';
 import { CONTENT_RE, contentOf, runDirOf, runKeyForMaster } from '../run-registry.mjs';
-import { canPostLive, cooldownStatus, formatRemaining, mergeAutopostSettings } from './guards.mjs';
+import { canPostLive, cooldownStatus, formatRemaining, ledgerBlocks, mergeAutopostSettings } from './guards.mjs';
 
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8').replace(/^﻿/, '')); } catch { return null; } };
 
@@ -53,18 +53,27 @@ export function approvedCandidates({ outputs, approvalsDir, sinceMs }) {
 }
 
 /**
- * Pilih SATU posting berikutnya: untuk tiap platform dengan live=true, konten approved tertua yang lolos semua pagar (canPostLive).
+ * Pilih SATU posting berikutnya. Satu konten = satu PAKET untuk semua platform live: platform diproses berurutan (Instagram dulu, lalu TikTok), platform berikutnya baru
+ * jalan setelah yang di depannya untuk konten yang SAMA tercatat diposting (atau jatah gagalnya habis dan menunggu owner). Konten berikutnya tidak boleh mendahului
+ * paket yang sedang berjalan, jadi Instagram dan TikTok selalu membawa konten yang sama. Konten yang bermasalah pada dirinya sendiri (hash isi berubah) dilewati
+ * supaya tidak menyumbat antrean.
  * Mengembalikan { pick: {platform, candidate} | null, blocked: [{platform, content, reasons}] }.
  */
 export function nextToPost({ candidates, ledger, settings, nowMs, platforms }) {
   const s = mergeAutopostSettings(settings); const blocked = [];
-  for (const platform of platforms ?? Object.keys(s.platforms)) {
-    if (s.platforms[platform]?.live !== true) continue;
-    for (const c of candidates) {
-      const r = canPostLive({ settings: s, platform, ledger, content: c.content, approval: { approved: true, hashMatches: c.hashMatches }, nowMs });
-      if (r.ok) return { pick: { platform, candidate: c }, blocked };
-      blocked.push({ platform, content: c.content, reasons: r.reasons });
-    }
+  const live = (platforms ?? Object.keys(s.platforms)).filter((p) => s.platforms[p]?.live === true);
+  const failCount = (content, platform) => (ledger ?? []).filter((e) => e.mode === 'live' && e.content === content && e.platform === platform && e.status === 'gagal').length;
+  const check = (c, platform) => canPostLive({ settings: s, platform, ledger, content: c.content, approval: { approved: true, hashMatches: c.hashMatches }, nowMs });
+  for (const c of candidates) {
+    if (c.hashMatches !== true) { for (const platform of live) blocked.push({ platform, content: c.content, reasons: check(c, platform).reasons }); continue; }
+    const pending = live.filter((p) => !ledgerBlocks(ledger, c.content, p) && failCount(c.content, p) < s.maxFailures);
+    for (const p of live) if (!pending.includes(p) && !ledgerBlocks(ledger, c.content, p)) blocked.push({ platform: p, content: c.content, reasons: check(c, p).reasons }); // jatah gagal habis: owner perlu memeriksa
+    if (!pending.length) continue; // paket selesai (atau menunggu owner): konten berikutnya
+    const platform = pending[0]; // platform berikutnya hanya setelah yang di depannya selesai
+    const r = check(c, platform);
+    if (r.ok) return { pick: { platform, candidate: c }, blocked };
+    blocked.push({ platform, content: c.content, reasons: r.reasons });
+    return { pick: null, blocked }; // paket ini sedang berjalan (menunggu jeda/coba ulang): konten berikutnya menunggu
   }
   return { pick: null, blocked };
 }
