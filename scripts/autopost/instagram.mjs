@@ -15,7 +15,7 @@ export const FAILURE_RE = /(couldn.t be shared|could not be shared|something wen
 
 /** Alat bersama: klik berpagar, tombol dialog, tangkapan elemen dialog. */
 function makeKit({ page, evidenceDir, dryRun, log }) {
-  const click = async (loc, label, { allowFinal = false } = {}) => { assertClickAllowed(label, { dryRun, allowFinal }); log(`klik: ${label}`); await loc.first().click({ timeout: 15000 }); };
+  const click = async (loc, label, { allowFinal = false, timeout = 15000 } = {}) => { assertClickAllowed(label, { dryRun, allowFinal }); log(`klik: ${label}`); await loc.first().click({ timeout }); };
   const dialogButtons = () => page.evaluate((sel) => [...document.querySelectorAll(`${sel} button, ${sel} [role=button]`)].map((e) => (e.getAttribute('aria-label') || e.innerText || '').trim().replace(/\s+/g, ' ')).filter(Boolean), DIALOG);
   const shot = async (name) => { const d = page.locator(DIALOG).last(); if (await d.count()) await d.screenshot({ path: path.join(evidenceDir, `${name}.png`) }).catch(() => {}); };
   const needButton = async (step, re, what, ms = 15000) => { const b = page.locator(DIALOG).getByRole('button', { name: re }); try { await b.first().waitFor({ state: 'visible', timeout: ms }); } catch { throw new StepError(step, `tombol "${what}" tidak muncul (dialog berisi: ${(await dialogButtons()).slice(0, 8).join(' | ') || 'kosong'})`); } return b; };
@@ -40,10 +40,9 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
     // Dicari lewat TEKS yang terlihat (bukan role=button: di dialog ini "Not Now" bukan elemen berperan button, sehingga pencarian lama tidak pernah menemukannya). Cadangan: Escape.
     const dismissNotNow = async () => {
       for (let i = 0; i < 3; i++) {
-        const popup = page.getByText(/Turn on Notifications/i).first();
-        if (!(await popup.isVisible().catch(() => false))) break;
         const nn = page.getByText(/^\s*Not Now\s*$/i).first();
-        if (await nn.isVisible().catch(() => false)) await click(nn, 'Not Now'); else await page.keyboard.press('Escape').catch(() => {});
+        if (!(await nn.isVisible().catch(() => false))) break;
+        await click(nn, 'Not Now', { timeout: 4000 }).catch(() => page.keyboard.press('Escape').catch(() => {}));
         await page.waitForTimeout(800);
       }
     };
@@ -56,7 +55,12 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
     if (!iconSeen) { await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {}); await page.waitForTimeout(4000); iconSeen = await icon.first().waitFor({ state: 'attached', timeout: 25000 }).then(() => true, () => false); }
     if (!iconSeen) throw new StepError(step, 'ikon "New post" tidak ada di sidebar (akun belum Professional/antarmuka berubah)');
     await dismissNotNow();
-    await click(icon, 'New post'); await page.waitForTimeout(1500);
+    // Pop-up bisa muncul TEPAT saat klik berlangsung (EDU-243: 3 gagal berturut-turut, klik tertutup). Coba singkat, tutup pop-up, ulangi.
+    for (let attempt = 1; ; attempt++) {
+      try { await click(icon, 'New post', { timeout: 6000 }); break; }
+      catch (e) { if (attempt >= 4) throw e; await dismissNotNow(); await page.waitForTimeout(800); }
+    }
+    await page.waitForTimeout(1500);
     await dismissNotNow();
     step = 'pilih Post';
     const postItem = page.getByRole('link', { name: /^Post$/ }).or(page.getByRole('menuitem', { name: /^Post$/ })).or(page.locator('a:has(svg[aria-label="Post"])'));

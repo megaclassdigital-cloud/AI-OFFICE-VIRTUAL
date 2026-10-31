@@ -977,6 +977,15 @@ async function sustainTick(state, net) {
     for (const cand of blockedList) {
       const d = decideAutoHandoff({ job: cand, nowMs: now, anotherActive: false, settings: cfg });
       if (!d.handoff || !canRevive(cand)) continue;
+      // Paket tanpa carousel-design.json tidak bisa diserahkan ke owner (finalisasi ENOENT berulang, kasus EDU-281): kembalikan ke Designer.
+      if (!existsSync(path.join(runDirOf(OUTPUTS, runKeyOf(cand)), 'carousel-design.json'))) {
+        if (occupiedLanes(liveNow()).has(STAGES.indexOf('designer'))) continue;
+        cand.stageIndex = STAGES.indexOf('designer'); revive(cand);
+        cand.stageIssueId = await createStage(cand, 'designer', 'Naskah carousel.json sudah final, tetapi carousel-design.json dan hasil render tidak ada di folder run. Susun carousel-design.json baru dari carousel.json terbaru memakai template brand kit, lalu render. Jangan mengubah naskah.');
+        await parkMaster(cand);
+        log('pemulihan mandiri: ' + cand.identifier + ' tanpa carousel-design.json; dikembalikan ke Designer, bukan diserahkan ke owner');
+        break;
+      }
       try { writeOverride(runDirOf(OUTPUTS, runKeyOf(cand)), { note: 'Kantor otonom: QA menolak setelah jatah revisi habis; diserahkan ke antrean approval, owner yang memutuskan' }); } catch (e) {
         // QA sebenarnya lolos (finalisasi saja yang gagal sesaat): tidak perlu override, cukup finalisasi diulang. Selain itu hitung percobaan agar tidak berulang tiap siklus.
         if (!/tidak menolak/.test(String(e?.message ?? e))) { cand.autoHandoffs = (cand.autoHandoffs ?? 0) + 1; log('serah ke owner gagal: ' + String(e?.message ?? e).slice(0, 100)); continue; }
