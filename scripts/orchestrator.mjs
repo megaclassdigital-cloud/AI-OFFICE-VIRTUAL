@@ -33,6 +33,7 @@ import { decideLimitResume, decideAutoRetry, agentsToHeal, holdFallbackDecision,
 import { staleFiles } from './recapture-stale-assets.mjs';
 import { normalizeSlots, pruneEmphasis } from './normalize-design-slots.mjs';
 import { trimVisualIdeas } from './normalize-copy.mjs';
+import { pluginHold } from './infra-hold.mjs';
 import { imageSlotsUsed, matchRequests, manifestVerdict, checkAssets, holdMessage, inboxSignature, shouldRetryCapture, readHold, writeHold } from './asset-gate.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1066,7 +1067,13 @@ async function once() {
   try { await applyCommands(state); } catch (e) { log('perintah antrean galat: ' + String(e?.message ?? e).slice(0, 160)); }
   const net0 = await checkNetwork(state.job);
   // Penahan setelah proses dinyalakan / bangun dari tidur: dianggap seperti offline (jam tahap beku, tidak ada tahap baru) selama beberapa menit pertama.
-  const net = resumeHold({ bootMs: BOOT_MS, resumeUntilMs: state.resumeUntilMs ?? 0, nowMs: Date.now() }) ? { ...net0, hold: true } : net0;
+  let net = resumeHold({ bootMs: BOOT_MS, resumeUntilMs: state.resumeUntilMs ?? 0, nowMs: Date.now() }) ? { ...net0, hold: true } : net0;
+  // Plugin approval-gate mati (sering di boot RAM-tipis): tahan tahap baru, karena run agent yang dimulai sekarang pasti gagal di finalisasi dan membakar token.
+  try {
+    const ph = pluginHold(readJsonLoose(path.join(ROOT, 'workspace', 'launcher-status.json')));
+    if (ph.hold) { net = { ...net, hold: true }; if (state.pluginHoldLogged !== true) { state.pluginHoldLogged = true; log('DITAHAN: ' + ph.why); } }
+    else if (state.pluginHoldLogged) { delete state.pluginHoldLogged; log('plugin approval-gate siap: tahap baru dilanjutkan'); }
+  } catch { /* status launcher hanya informasi; jangan pernah mengganggu alur */ }
   try { await tidyBlocked(state); } catch { /* pembersihan hanya kosmetik; jangan pernah mengganggu alur */ }
   try { tidyFiling(state); } catch { /* perapian berkas hanya kosmetik */ }
   try { guardApprovedPackages(state); } catch { /* penjaga bersifat tambahan; jangan pernah mengganggu alur */ }
@@ -1222,13 +1229,20 @@ if (a.includes('--tidy')) {
   if (!lock.ok) { console.error('orkestrator lain sudah berjalan (pid ' + lock.pid + '); keluar'); process.exit(3); }
   process.on('exit', () => releaseLock(lock.file));
   log('watch dimulai (inbox: workspace/inbox)');
+  // Detak berjalan di timer sendiri, bukan hanya setelah putaran selesai: saat RAM tipis satu putaran (banyak panggilan Paperclip berurutan) bisa >60 dtk, dan detak basi
+  // membuat launcher membunuh orkestrator yang sebenarnya sehat ("macet"), memutus tahap yang sedang berjalan. Timer tetap berhenti bila event loop benar-benar macet.
+  let beatState = { ok: true, error: null };
+  const beat = () => { try { writeHeartbeat(ROOT, 'orchestrator', { ok: beatState.ok, paperclipOk: !(beatState.error && isConnectionError(beatState.error)), error: beatState.error ? beatState.error.slice(0, 160) : null, intervalMs: ms }); } catch { /* disk sibuk: coba lagi di detak berikutnya */ } };
+  setInterval(beat, 10_000);
   for (;;) {
     let ok = true; let error = null;
     try { await once(); } catch (e) { ok = false; error = String(e?.message ?? e); log(`galat: ${e.message}`); }
-    writeHeartbeat(ROOT, 'orchestrator', { ok, paperclipOk: !(error && isConnectionError(error)), error: error ? error.slice(0, 160) : null, intervalMs: ms });
+    beatState = { ok, error }; beat();
     // Paperclip tidak terjangkau: jangan menghantam tiap 15 dtk (membebani laptop yang sedang memulihkan Paperclip dan memenuhi log); mundur bertahap sampai 60 dtk.
     const down = (error && isConnectionError(error)) || connFails > 0;
-    const wait = down ? Math.min(60_000, ms * (1 + Math.min(connFails, 3))) : ms;
+    // Kantor menganggur (tanpa job/pengikut/antrean): periksa 45 dtk sekali, bukan 15; tiap putaran memanggil Paperclip beberapa kali dan itu beban nyata di laptop RAM 8 GB.
+    let idle = false; try { const s = readState(); idle = !s.job && !(s.followers?.length) && !(s.pending?.length); } catch { /* tetap interval normal */ }
+    const wait = down ? Math.min(60_000, ms * (1 + Math.min(connFails, 3))) : idle ? Math.max(ms, 45_000) : ms;
     await new Promise((r) => setTimeout(r, wait));
   }
 } else await once();
