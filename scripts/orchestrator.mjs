@@ -992,6 +992,13 @@ async function applyCommands(state) {
     if (!c || !/^EDU-[0-9]+$/.test(c.id ?? '') || !['recheck', 'retry', 'accept-owner', 'route'].includes(c.type)) continue;
     const blocked = [...(state.history ?? [])].filter((x) => x.identifier === c.id && x.phase === 'blocked').sort((x, y) => (y.endedMs ?? 0) - (x.endedMs ?? 0))[0];
     if (!blocked || blocked.stageIndex < 0) { log('perintah ' + c.type + ' ' + c.id + ': tidak ada job terblokir pada suatu tahap'); continue; }
+    // Mengulang QA pada paket yang desainnya tidak ada (dipindah ke arsip saat revisi dan belum disusun ulang) hanya membuang run QA lalu gagal lagi di finalisasi (kasus EDU-281):
+    // alihkan ke Designer dengan catatan yang jelas.
+    if ((c.type === 'retry' || c.type === 'recheck') && STAGES[blocked.stageIndex] === 'qa' && !existsSync(path.join(runDirOf(OUTPUTS, runKeyOf(blocked)), 'carousel-design.json'))) {
+      c.type = 'route'; c.to = 'designer';
+      c.notes = 'Naskah carousel.json sudah final, tetapi carousel-design.json dan hasil render tidak ada di folder run (dipindah ke arsip saat putaran revisi dan belum disusun ulang). Susun carousel-design.json baru dari carousel.json terbaru memakai template brand kit, lalu render. Jangan mengubah naskah.';
+      log('perintah ' + n.replace(/^[0-9]+-/, '').replace(/\.json$/, '') + ': paket ' + c.id + ' tidak punya carousel-design.json; dialihkan ke Designer (bukan mengulang QA)');
+    }
     // Perintah boleh berjalan PARALEL dengan job aktif selama kapasitas (MAX_ACTIVE_JOBS) dan jalur tahap tujuannya bebas; selain itu ditunda ke putaran berikutnya.
     const liveNow = [state.job, ...(state.followers ?? [])].filter((x) => x && !isFinished(x));
     const targetLane = c.type === 'route' ? STAGES.indexOf(c.to) : blocked.stageIndex;
