@@ -4,7 +4,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { execFile, spawn } from 'node:child_process';
 import { awayView } from '../../scripts/away-core.mjs';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { verifyPin, readPinHash, createLimiter, hashPin, writePinHash, MIN_PIN } from '../../scripts/owner-pin.mjs';
 import { decide, httpClient, DecideError } from '../../scripts/owner-decide.mjs';
@@ -72,6 +72,25 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
     return out;
   }
 
+
+  /** Konten terblokir yang bisa di-retry (tahap sudah jelas) + perintah retry yang sudah antre. Hanya baca; tanpa LLM. */
+  async function blockedState() {
+    const st = (await readJsonFile(['workspace', 'orchestrator-state.json'])) ?? {};
+    const live = [st.job, ...(st.followers ?? [])].filter((x) => x && x.phase !== 'blocked' && x.identifier);
+    const liveIds = new Set(live.map((x) => x.identifier));
+    const byId = new Map();
+    for (const x of [st.job, ...(st.followers ?? []), ...(st.history ?? [])]) {
+      if (!x || x.phase !== 'blocked' || !ID_RE.test(String(x.identifier ?? '')) || !(x.stageIndex >= 0) || liveIds.has(x.identifier)) continue;
+      const prev = byId.get(x.identifier);
+      if (!prev || (x.endedMs ?? 0) >= (prev.endedMs ?? 0)) byId.set(x.identifier, x);
+    }
+    const dir = path.join(repoRoot, 'workspace', 'commands');
+    const queued = new Set();
+    try { for (const n of readdirSync(dir)) { const m = /-retry-(EDU-[0-9]+)\.json$/.exec(n); if (m) queued.add(m[1]); } } catch { /* belum ada antrean */ }
+    const blocked = [...byId.values()].map((x) => ({ identifier: x.identifier, stageIndex: x.stageIndex, reason: String(x.blockReason ?? '').slice(0, 200), queued: queued.has(x.identifier) }));
+    return { blocked, queued: [...queued] };
+  }
+
   /** Returns true when the request was handled here. */
   return async function handle(req, res, u, json) {
     if (!u.pathname.startsWith('/api/owner')) return false;
@@ -83,6 +102,7 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
         return true;
       }
       if (u.pathname === '/api/owner/away' && req.method === 'GET') { json(res, 200, { now: now(), ...(await awayState()) }); return true; }
+      if (u.pathname === '/api/owner/blocked' && req.method === 'GET') { json(res, 200, { now: now(), ...(await blockedState()) }); return true; }
       if (u.pathname === '/api/owner/routing' && req.method === 'GET') { json(res, 200, { now: now(), pending: await pendingRoutings() }); return true; }
       if (req.method !== 'POST') { json(res, 405, { error: 'metode tidak didukung' }); return true; }
       if (!sameOrigin(req)) { json(res, 403, { error: 'origin ditolak' }); return true; }
@@ -106,6 +126,17 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
         }
         if (action === 'off') { runAway(['off']); json(res, 200, { ok: true }); return true; }
         json(res, 400, { error: 'action harus on atau off' });
+        return true;
+      }
+      // Retry semua konten terblokir sekaligus (satu tombol konfirmasi di TV). Aman dan dapat dibalik: hanya mengantrekan perintah yang sama dengan `orchestrator --retry`; orkestrator menerapkannya saat ada slot. Tanpa PIN.
+      if (u.pathname === '/api/owner/retry-blocked') {
+        const st = await blockedState();
+        const want = Array.isArray(body.identifiers) ? body.identifiers.map(String) : null;
+        const todo = st.blocked.filter((b) => !b.queued && (!want || want.includes(b.identifier)));
+        const dir = path.join(repoRoot, 'workspace', 'commands');
+        mkdirSync(dir, { recursive: true });
+        todo.forEach((b, i) => writeFileSync(path.join(dir, `${now() + i}-retry-${b.identifier}.json`), JSON.stringify({ type: 'retry', id: b.identifier, at: now() + i, note: 'owner: retry dari TV' })));
+        json(res, 200, { ok: true, queued: todo.map((b) => b.identifier), alreadyQueued: st.blocked.filter((b) => b.queued).map((b) => b.identifier) });
         return true;
       }
       if (u.pathname === '/api/owner/set-pin') {

@@ -71,3 +71,16 @@ describe('antrean autoposter dari approval owner', () => {
     expect(st.platforms.tiktok.live).toBe(false); expect(st.approvedWaiting).toBe(1); expect(st.ignoredOld).toBe(2);
   });
 });
+
+import { actionableBlocked } from '../scripts/autopost/queue.mjs';
+describe('actionableBlocked: catatan "sudah diposting" tidak menutupi alasan tahan yang sebenarnya', () => {
+  it('menyaring konten yang sudah tercatat diposting, mempertahankan hash berubah dan gagal', () => {
+    const b = [
+      { content: 'EDU-97', platform: 'instagram', reasons: ['sudah tercatat diposting pada 2026-10-17 (tidak dikirim ulang)'] },
+      { content: 'EDU-138', platform: 'instagram', reasons: ['sudah tercatat diposting pada x (tidak dikirim ulang)', 'gagal 3x sebelum terkirim; butuh pemeriksaan owner'] },
+      { content: 'EDU-225', platform: 'instagram', reasons: ['isi konten berubah setelah approval (hash tidak cocok)'] },
+    ];
+    expect(actionableBlocked(b).map((x) => x.content)).toEqual(['EDU-225']);
+    expect(actionableBlocked(undefined)).toEqual([]);
+  });
+});

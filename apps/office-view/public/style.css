@@ -184,3 +184,6 @@ html[data-role="review"] #netbanner { display: none !important; } /* monitor ked
 
 #mirrorbar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 5; background: #0f1524e6; color: #9fb0cc; border: 1px solid #334155; font: 600 12px "Segoe UI", sans-serif; padding: 5px 14px; border-radius: 999px; pointer-events: none; }
 #mirrorbar.stale { background: #7c2d12; color: #fff; border-color: #ea580c; }
+
+.tv-retry { background: #7f1d1d; color: #fff; border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tv-retry button { cursor: pointer; }

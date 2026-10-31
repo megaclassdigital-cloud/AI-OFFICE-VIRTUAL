@@ -13,7 +13,7 @@ import { writeHeartbeat, acquireLock, releaseLock } from '../heartbeat.mjs';
 import { writeContentHistory } from '../run-index.mjs';
 import { mergeAutopostSettings } from './guards.mjs';
 import { buildPackage } from './package.mjs';
-import { approvedCandidates, nextToPost, buildStatus, currentContentHash } from './queue.mjs';
+import { approvedCandidates, nextToPost, buildStatus, currentContentHash, actionableBlocked } from './queue.mjs';
 import { openSocialChrome, sessionState } from './social-login.mjs';
 import { postInstagram, StepError } from './instagram.mjs';
 import { postTikTok } from './tiktok.mjs';
@@ -125,7 +125,7 @@ async function main(argv) {
   const get = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
   if (argv.includes('--plan') || argv.includes('--once')) {
     const r = await tick({ plan: argv.includes('--plan') });
-    console.log(JSON.stringify({ paused: r.status.paused, since: r.status.since, platforms: r.status.platforms, approvedWaiting: r.status.approvedWaiting, ignoredOld: r.status.ignoredOld, akanDiposting: r.pick ? `${r.pick.candidate.content} -> ${r.pick.platform}` : null, ditahan: r.blocked.slice(0, 4).map((b) => `${b.content}/${b.platform}: ${b.reasons.join('; ')}`) }, null, 2));
+    console.log(JSON.stringify({ paused: r.status.paused, since: r.status.since, platforms: r.status.platforms, approvedWaiting: r.status.approvedWaiting, ignoredOld: r.status.ignoredOld, akanDiposting: r.pick ? `${r.pick.candidate.content} -> ${r.pick.platform}` : null, ditahan: actionableBlocked(r.blocked).slice(0, 4).map((b) => `${b.content}/${b.platform}: ${b.reasons.join('; ')}`) }, null, 2));
     return 0;
   }
   if (!argv.includes('--watch')) { console.error('Pakai: --watch [--interval 60] | --once | --plan'); return 1; }

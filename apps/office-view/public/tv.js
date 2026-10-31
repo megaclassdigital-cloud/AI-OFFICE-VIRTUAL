@@ -56,16 +56,17 @@ const revSel = h('select', { id: 'tvRev', 'aria-label': 'Pilih versi', hidden: t
 const chip = h('span', { class: 'tv-chip' });
 const main = h('main', { id: 'tvMain' });
 const stages = h('footer', { id: 'tvStages' });
+const retryBar = h('div', { class: 'tv-retry', hidden: true, role: 'status' });
 const tabs = h('nav', { class: 'tv-tabs', role: 'tablist' }, TABS.map(([k, l]) => h('button', { type: 'button', role: 'tab', 'data-tab': k, onclick: () => { st.tab = k; render(); if (NEEDS_PROD(k)) load(false); } }, l)));
 const overlay = h('div', { id: 'tv', hidden: true, role: 'dialog', 'aria-label': 'Dashboard Papan Tayang' },
   h('div', { class: 'tv-bezel' },
     h('header', {}, h('div', { class: 'tv-title' }, '📺 PAPAN TAYANG'), sel, revSel, chip, h('button', { type: 'button', class: 'tv-x', title: 'Tutup (Esc)', onclick: () => close() }, '✕')),
-    tabs, main, stages));
+    tabs, retryBar, main, stages));
 document.body.append(overlay);
 const tvBtn = h('button', { type: 'button', id: 'bTV', title: 'Buka dashboard Papan Tayang', onclick: () => open() }, '📺 TV');
 document.querySelector('#bar .ctl')?.prepend(tvBtn);
 
-function open() { overlay.hidden = false; load(true); }
+function open() { overlay.hidden = false; load(true); loadBlocked(); }
 function close() { overlay.hidden = true; main.replaceChildren(); stages.replaceChildren(); st.sig = ''; st.bsig = ''; freeThumbs(); } // melepas gambar terdekode dari memori
 addEventListener('office:select', (e) => { if (e.detail?.type === 'board') open(); });
 addEventListener('keydown', (e) => {
@@ -358,3 +359,29 @@ function qa(d) {
     q.checks.length ? card(h('h4', {}, 'Pemeriksaan'), h('ul', { class: 'tick' }, q.checks.map((c) => h('li', { class: c.ok ? 'ok' : 'bad' }, `${c.ok ? '✔' : '✖'} ${c.label}`)))) : null,
     q.notes.length ? card(h('h4', {}, 'Catatan QA'), h('ul', {}, q.notes.map((n) => h('li', {}, n)))) : null);
 }
+
+// Konten terblokir (merah): satu tombol konfirmasi untuk mengulang semuanya. Hanya mengantrekan retry (aman, tanpa PIN); orkestrator menerapkannya saat ada slot.
+let retrySkip = '';
+async function loadBlocked() {
+  let d = null; try { d = await jget('/api/owner/blocked'); } catch { /* owner belum aktif */ }
+  const todo = (d?.blocked ?? []).filter((b) => !b.queued); const waiting = (d?.blocked ?? []).filter((b) => b.queued);
+  const sig = todo.map((b) => b.identifier).join(',');
+  if (!todo.length && !waiting.length) { retryBar.hidden = true; return; }
+  if (!todo.length) { retryBar.hidden = false; setKids(retryBar, h('span', {}, '🔁 Retry diantrekan untuk ' + waiting.map((b) => b.identifier).join(', ') + ': dimulai otomatis saat ada slot kosong.')); return; }
+  if (sig === retrySkip) { retryBar.hidden = true; return; }
+  const msg = h('span', { class: 'sub' });
+  const yes = h('button', { type: 'button', class: 'owner-approve', onclick: async () => {
+    yes.disabled = true; msg.textContent = 'Mengantrekan…';
+    try {
+      const r = await fetch('/api/owner/retry-blocked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifiers: todo.map((b) => b.identifier) }) });
+      const j = await r.json().catch(() => ({}));
+      msg.textContent = r.ok ? 'Diantrekan: ' + (j.queued ?? []).join(', ') : (j.error ?? 'Gagal (' + r.status + ')');
+      if (r.ok) setTimeout(loadBlocked, 1500);
+    } catch { msg.textContent = 'Gagal menghubungi server.'; }
+    yes.disabled = false;
+  } }, 'Ya, retry semua (' + todo.length + ')');
+  const no = h('button', { type: 'button', onclick: () => { retrySkip = sig; retryBar.hidden = true; } }, 'Tidak, biarkan');
+  retryBar.hidden = false;
+  setKids(retryBar, h('b', {}, '⛔ ' + todo.length + ' konten terblokir: ' + todo.map((b) => b.identifier).join(', ') + '. '), 'Ulangi tahap yang macet?', ' ', yes, ' ', no, ' ', msg);
+}
+setInterval(() => { if (!overlay.hidden && !document.hidden) loadBlocked(); }, 15000);

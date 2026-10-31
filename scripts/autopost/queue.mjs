@@ -70,6 +70,11 @@ export function nextToPost({ candidates, ledger, settings, nowMs, platforms }) {
 }
 
 /** Status untuk papan TV: jeda tiap platform dan hitung mundur, kandidat, yang diabaikan. */
+/** Alasan tahan yang perlu perhatian owner. Konten yang sudah tercatat diposting hanyalah catatan (tidak dikirim ulang) dan tidak boleh menutupi alasan yang sebenarnya, mis. hash isi berubah setelah approval. */
+export function actionableBlocked(blocked) {
+  return (blocked ?? []).filter((b) => !(b.reasons ?? []).some((r) => /^sudah tercatat diposting/.test(r)));
+}
+
 export function buildStatus({ settings, ledger, candidates, ignored, blocked, nowMs }) {
   const s = mergeAutopostSettings(settings);
   const platforms = {};
@@ -79,5 +84,5 @@ export function buildStatus({ settings, ledger, candidates, ignored, blocked, no
     platforms[name] = { live: p.live === true, ...c, remainingText: formatRemaining(c.remainingMs), postedTotal: posted };
   }
   const waiting = (candidates ?? []).filter((c) => !(ledger ?? []).some((e) => e.mode === 'live' && e.content === c.content && ['diposting', 'sedang_diposting', 'tidak_pasti'].includes(e.status))).length;
-  return { paused: s.paused, since: s.autopostSince, cooldownHours: s.cooldownHours, platforms, approvedWaiting: waiting, ignoredOld: (ignored ?? []).length, blocked: (blocked ?? []).slice(0, 6), at: new Date(nowMs).toISOString() };
+  return { paused: s.paused, since: s.autopostSince, cooldownHours: s.cooldownHours, platforms, approvedWaiting: waiting, ignoredOld: (ignored ?? []).length, blocked: actionableBlocked(blocked).slice(0, 6), at: new Date(nowMs).toISOString() };
 }
