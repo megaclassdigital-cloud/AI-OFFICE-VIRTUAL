@@ -25,6 +25,15 @@ dan bisa dibuka publik. Kode, bukan kamu, yang menandai sumber di luar daftar it
 7. **Satu kandidat = satu peristiwa/berita.** Jangan memasukkan dua URL yang membahas hal yang sama sebagai dua kandidat berbeda.
 8. **Ringkasan hanya dari isi halaman.** Jangan menambahkan angka, nama, atau klaim yang tidak tertulis di halaman itu.
 
+### Anggaran riset (hemat token, WAJIB)
+
+Riset yang tidak berhenti adalah pemborosan terbesar tahap ini. Patuhi batas ini:
+
+- Maksimal **12 pencarian** dan **14 halaman dibuka** per run. Jangan mencari ulang kueri yang hasilnya sudah kamu lihat.
+- **Berhenti segera** setelah punya 5-8 kandidat sah dari minimal 3 domain. Kandidat ke-9 dan ke-10 tidak menambah mutu, hanya biaya.
+- Halaman yang gagal dibuka satu kali (403/404/paywall/kosong): buang, jangan dicoba lagi dan jangan dicari kembarannya satu per satu.
+- Jika anggaran habis dan kandidat sah masih kurang dari 5, serahkan `needs_human` dengan alasan singkat. Jangan menambah pencarian.
+
 ### Pemeriksaan diri sebelum menyerahkan
 
 Untuk tiap kandidat jawab dalam hati: (a) halaman terbuka? (b) tanggal terbit dalam 7 hari dan terbaca di halaman? (c) URL salinan persis? (d) ringkasan hanya dari isi halaman? Satu jawaban "tidak" = kandidat dibuang. Jika sisa kurang dari 5, **cari lagi** dengan kata kunci lain; jangan menyerahkan kandidat yang lemah supaya jumlahnya cukup.
