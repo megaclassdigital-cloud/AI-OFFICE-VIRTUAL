@@ -61,7 +61,8 @@ describe('step: running', () => {
   });
   it('gagal, terhalang, atau lewat waktu -> blok dengan alasan', () => {
     expect(step(running(2), { stage: { status: 'in_progress', failed: true, error: 'kuota habis' }, nowMs: T0 + 1 }).actions[0].reason).toContain('kuota habis');
-    expect(step(running(2), { stage: { status: 'blocked' }, nowMs: T0 + 1 }).job.phase).toBe('blocked');
+    // agen menandai tahapnya sendiri terhalang: dicoba ulang otomatis dulu (tests/orchestrator-selfblock.test.mjs); baru diblokir setelah jatah habis
+    expect(step({ ...running(2), selfBlocks: LIMITS.maxSelfBlockRetries }, { stage: { status: 'blocked' }, nowMs: T0 + 1 }).job.phase).toBe('blocked');
     expect(step(running(3), { stage: { status: 'in_progress' }, nowMs: T0 + LIMITS.stageTimeoutMs + 1 }).actions[0].reason).toContain('batas waktu');
   });
   it('job done/blocked tidak berubah lagi', () => {
@@ -403,7 +404,7 @@ describe('QA menandai issue blocked setelah vonis penolakan', () => {
     expect(step({ ...runningQa(), qaLoops: LIMITS.maxQaLoops }, { stage: { status: 'blocked' }, output: { ok: false, qaReturn, errors: ['x'] }, nowMs: 60_000 }).job.phase).toBe('blocked');
   });
   it('tahap selain QA yang blocked tidak terpengaruh', () => {
-    const j = { ...runningQa(), stageIndex: STAGES.indexOf('designer') };
+    const j = { ...runningQa(), stageIndex: STAGES.indexOf('designer'), selfBlocks: LIMITS.maxSelfBlockRetries };
     expect(step(j, { stage: { status: 'blocked' }, output: { ok: false, qaReturn, errors: ['x'] }, nowMs: 60_000 }).job.phase).toBe('blocked');
   });
 });

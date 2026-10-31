@@ -15,7 +15,8 @@ export const SUSTAIN_DEFAULTS = Object.freeze({
   autoRetryWindowHours: 3,      // hanya untuk blokir yang baru terjadi
   autoRetryAfterMinutes: 3,     // beri Paperclip/plugin waktu pulih dulu
   healEveryMinutes: 3,          // sapuan status error agen
-  healMinErrorMinutes: 4,       // error harus sudah setua ini (jangan menyapu yang baru saja gagal)
+  healActiveErrorMinutes: 15,   // agen yang dipegang tahap aktif: error harus lebih tua dari ini sebelum dipulihkan
+  healMinErrorMinutes: 4,      // error harus sudah setua ini (jangan menyapu yang baru saja gagal)
   holdFallbackMinutes: 30,      // gambar asli tak kunjung ada pada konten otomatis => desain tanpa gambar itu
   holdFallbackMax: 2,           // maksimal putaran kembali ke Designer karena gambar
 });
@@ -52,9 +53,12 @@ export function decideAutoRetry({ job, nowMs, paperclipOk, anotherActive, settin
 export function agentsToHeal({ agents, activeAgentName, nowMs, settings = {} }) {
   const s = { ...SUSTAIN_DEFAULTS, ...settings };
   return (agents ?? []).filter((a) => {
-    if (a.status !== 'error' || a.name === activeAgentName) return false;
+    if (a.status !== 'error') return false;
     const t = Date.parse(a.lastHeartbeatAt ?? a.updatedAt ?? '') || 0;
-    return !t || nowMs - t >= s.healMinErrorMinutes * MIN;
+    // Agen yang dipegang tahap aktif tetap dibiarkan sebentar (mungkin baru gagal dan sedang dicoba ulang), tetapi bila error-nya sudah lama
+    // berarti tidak ada run yang hidup: tahap menunggu agen yang tidak akan pernah bangun (kasus QA EDU-276), sehingga harus dipulihkan juga.
+    const minMin = a.name === activeAgentName ? s.healActiveErrorMinutes : s.healMinErrorMinutes;
+    return !t || nowMs - t >= minMin * MIN;
   });
 }
 

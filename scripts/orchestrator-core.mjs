@@ -316,6 +316,11 @@ export function step(job, facts) {
   // Jam internal: selama offline, waktu tidak dihitung ke batas waktu perencanaan/tahap (digeser maju sebesar selang tick).
   const dt = j.lastTickMs ? Math.max(0, facts.nowMs - j.lastTickMs) : 0;
   j.lastTickMs = facts.nowMs;
+  // Jam tidak boleh berada di masa depan: pergeseran offline yang menumpuk pernah membuat jam tahap melompat berhari-hari, sehingga batas waktu tidak pernah menyala.
+  if (!facts.offline) {
+    if (j.stageStartedMs > facts.nowMs) j.stageStartedMs = facts.nowMs;
+    if (j.createdMs > facts.nowMs) j.createdMs = facts.nowMs;
+  }
   if (facts.offline && (j.phase === 'planning' || j.phase === 'running')) {
     j.createdMs += dt;
     if (j.stageStartedMs) j.stageStartedMs += dt;

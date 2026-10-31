@@ -31,9 +31,10 @@ describe('pemulihan mandiri: coba ulang tahap terblokir', () => {
 describe('pemulihan mandiri: status error agen', () => {
   const agents = [{ id: 'a', name: 'Researcher', status: 'error', lastHeartbeatAt: new Date(NOW - 30 * MIN).toISOString() }, { id: 'b', name: 'Manager', status: 'error', lastHeartbeatAt: new Date(NOW - MIN).toISOString() },
     { id: 'c', name: 'QA', status: 'idle' }, { id: 'd', name: 'Designer', status: 'paused' }, { id: 'e', name: 'Verifier', status: 'error' }];
-  it('hanya error yang sudah lama; tidak menyentuh agen tahap aktif, yang idle, atau yang DIJEDA owner', () => {
+  it('hanya error yang sudah lama (agen tahap aktif butuh error lebih tua, 15 menit); tidak menyentuh yang idle atau yang DIJEDA owner', () => {
     expect(agentsToHeal({ agents, activeAgentName: null, nowMs: NOW }).map((a) => a.id)).toEqual(['a', 'e']);
-    expect(agentsToHeal({ agents, activeAgentName: 'Researcher', nowMs: NOW }).map((a) => a.id)).toEqual(['e']);
+    expect(agentsToHeal({ agents, activeAgentName: 'Researcher', nowMs: NOW }).map((a) => a.id)).toEqual(['a', 'e']);
+    expect(agentsToHeal({ agents: [{ ...agents[0], lastHeartbeatAt: new Date(NOW - 5 * MIN).toISOString() }], activeAgentName: 'Researcher', nowMs: NOW })).toEqual([]);
     expect(agentsToHeal({ agents: undefined, nowMs: NOW })).toEqual([]);
   });
 });

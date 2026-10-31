@@ -897,6 +897,8 @@ async function sustainTick(state, net) {
     for (const ag of agentsToHeal({ agents: Array.isArray(list) ? list : [], activeAgentName: activeName, nowMs: now })) {
       await j('/agents/' + ag.id + '/resume', jb('POST', {}));
       log('pemulihan mandiri: agen ' + ag.name + ' berstatus error dibersihkan');
+      // Agen yang dipegang tahap aktif: bangunkan untuk isu tahapnya, kalau tidak tahap menunggu run yang tidak pernah dimulai.
+      if (ag.name === activeName && state.job?.stageIssueId) await j('/agents/' + ag.id + '/wakeup', jb('POST', { source: 'on_demand', reason: 'issue_commented', payload: { issueId: state.job.stageIssueId } })).catch(() => {});
     }
   }
   // 1a) QA tertinggal "paused" oleh finalisasi yang mati mendadak (penanda workspace/finalize-qa-pause.json): resume sendiri. Jeda buatan owner (tanpa penanda) tidak disentuh.
