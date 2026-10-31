@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync, spawn as spawnChild } from 'node:child_process';
 import { writeHeartbeat, waitForPaperclip, isConnectionError, acquireLock, releaseLock } from './heartbeat.mjs';
-import { MAX_ACTIVE_JOBS, occupiedLanes, qaFeedbackText, sanitizeVerification, summarizeVerification, laneOf, decideAdvance, canPromote, LIMITS, normalizeOrderFileNames, isManagerRetryable, MAX_PENDING_PLANS, checkOrderStructure, extraContentsOf, renderAnalysisComment, runKeyOf, canPlanAhead, nextPlanned, activePending, STAGES, STAGE_AGENT, STAGE_OUTPUT, parseRevisionBrief, validateOrder, newJob, step, stageDescription, outputPath, artifactPath, checkQaResult, forwardSlashPaths, isNetworkError as isNetworkErr } from './orchestrator-core.mjs';
+import { MAX_ACTIVE_JOBS, hasCapacity, occupiedLanes, qaFeedbackText, sanitizeVerification, summarizeVerification, laneOf, decideAdvance, canPromote, LIMITS, normalizeOrderFileNames, isManagerRetryable, MAX_PENDING_PLANS, checkOrderStructure, extraContentsOf, renderAnalysisComment, runKeyOf, canPlanAhead, nextPlanned, activePending, STAGES, STAGE_AGENT, STAGE_OUTPUT, parseRevisionBrief, validateOrder, newJob, step, stageDescription, outputPath, artifactPath, checkQaResult, forwardSlashPaths, isNetworkError as isNetworkErr } from './orchestrator-core.mjs';
 import { normalizeResearch } from './normalize-research.mjs';
 import { probe, decide, writeNetworkState, readNetworkState } from './netcheck.mjs';
 import { notifyOwner } from './notify.mjs';
@@ -995,7 +995,7 @@ async function applyCommands(state) {
     // Perintah boleh berjalan PARALEL dengan job aktif selama kapasitas (MAX_ACTIVE_JOBS) dan jalur tahap tujuannya bebas; selain itu ditunda ke putaran berikutnya.
     const liveNow = [state.job, ...(state.followers ?? [])].filter((x) => x && !isFinished(x));
     const targetLane = c.type === 'route' ? STAGES.indexOf(c.to) : blocked.stageIndex;
-    if (liveNow.length >= MAX_ACTIVE_JOBS || occupiedLanes(liveNow).has(targetLane)) { try { writeFileSync(f, JSON.stringify(c)); } catch { /* dicoba lagi putaran berikutnya */ } continue; }
+    if (!hasCapacity(liveNow) || occupiedLanes(liveNow).has(targetLane)) { try { writeFileSync(f, JSON.stringify(c)); } catch { /* dicoba lagi putaran berikutnya */ } continue; }
     const place = (j) => { if (!state.job || isFinished(state.job)) state.job = j; else state.followers.push(j); };
     if (c.type === 'accept-owner' && STAGES[blocked.stageIndex] !== 'qa') { log('perintah accept-owner ' + c.id + ': hanya untuk job terblokir pada tahap QA'); continue; }
     if (c.type === 'route') {

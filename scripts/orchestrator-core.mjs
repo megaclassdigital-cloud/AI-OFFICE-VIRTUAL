@@ -281,6 +281,11 @@ export function decideAdvance(job, facts, occupied) {
   merged.laneWait = false;
   return { wait: false, job: merged, actions };
 }
+/**
+ * Kapasitas untuk menjalankan perintah owner (retry/rute): yang dihitung hanya job yang SEDANG memakai agen (memegang jalur). Job yang selesai satu tahap dan menunggu jalur
+ * berikutnya bebas tidak memakai agen maupun token, jadi tidak boleh menghabiskan slot (kasus EDU-295 tertahan oleh EDU-256/EDU-303). Total job hidup tetap dibatasi 2x.
+ */
+export const hasCapacity = (liveJobs = [], max = MAX_ACTIVE_JOBS) => liveJobs.filter((j) => laneOf(j) !== null).length < max && liveJobs.length < max * 2;
 /** Rencana siap boleh dipromosikan bila jalur Researcher (0) bebas dan konten aktif belum mencapai batas. */
 export const canPromote = (jobs = [], max = MAX_ACTIVE_JOBS) => {
   const live = jobs.filter((j) => j && !['done', 'blocked'].includes(j.phase));

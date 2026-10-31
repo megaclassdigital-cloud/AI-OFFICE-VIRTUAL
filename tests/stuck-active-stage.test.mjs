@@ -30,3 +30,18 @@ describe('agentsToHeal: agen aktif yang error lama dipulihkan (EDU-276: QA error
     expect(agentsToHeal({ agents: [ag('Designer', 5)], activeAgentName: 'QA', nowMs: now }).map((a) => a.name)).toEqual(['Designer']);
   });
 });
+
+import { hasCapacity } from '../scripts/orchestrator-core.mjs';
+describe('hasCapacity: job yang menunggu jalur tidak menghabiskan slot (EDU-295 tertahan EDU-256/EDU-303)', () => {
+  const working = (i) => ({ phase: 'running', stageIndex: i, stageIssueId: 's' + i });
+  const waiting = (i) => ({ phase: 'running', stageIndex: i, stageIssueId: 's' + i, laneWait: true });
+  it('QA bekerja + dua job menunggu jalur: masih ada kapasitas', () => {
+    expect(hasCapacity([working(4), waiting(3), waiting(3)])).toBe(true);
+  });
+  it('tiga job benar-benar bekerja: penuh', () => {
+    expect(hasCapacity([working(4), working(3), working(2)])).toBe(false);
+  });
+  it('total job hidup tetap dibatasi (2x) supaya tidak menumpuk tanpa batas', () => {
+    expect(hasCapacity([working(4), ...Array.from({ length: 5 }, () => waiting(3))])).toBe(false);
+  });
+});
