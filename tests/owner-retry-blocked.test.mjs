@@ -56,3 +56,46 @@ describe('tombol Retry semua konten terblokir (/api/owner/blocked, /retry-blocke
     expect((await (await post({ identifiers: ['EDU-99'] })).json()).queued).toEqual([]);
   });
 });
+
+describe('tombol Biarkan (/api/owner/leave-blocked): ke antrean approval owner hanya bila paket lengkap', () => {
+  let srv; let port; let root;
+  const post = (body) => fetch(`http://127.0.0.1:${port}/api/owner/leave-blocked`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(body)) });
+  const wr = (rel, obj) => { const f = path.join(root, ...rel); mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, typeof obj === 'string' ? obj : JSON.stringify(obj)); };
+  const cmds = () => { try { return readdirSync(path.join(root, 'workspace', 'commands')); } catch { return []; } };
+
+  beforeAll(async () => {
+    root = makeTmp('aao-leave-');
+    srv = http.createServer(); await new Promise((r) => srv.listen(0, '127.0.0.1', r)); port = srv.address().port;
+    const handle = createOwner({ base: 'http://127.0.0.1:1', port, repoRoot: root, envFile: path.join(root, '.env') });
+    const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+    srv.on('request', async (req, res) => { const u = new URL(req.url, 'http://x'); if (!(await handle(req, res, u, json))) json(res, 404, {}); });
+    wr(['workspace', 'orchestrator-state.json'], { job: null, followers: [], history: [
+      { identifier: 'EDU-10', phase: 'blocked', stageIndex: 4, endedMs: 1 },   // QA, paket lengkap, QA menolak
+      { identifier: 'EDU-11', phase: 'blocked', stageIndex: 4, endedMs: 1 },   // QA tetapi desain hilang
+      { identifier: 'EDU-12', phase: 'blocked', stageIndex: 0, endedMs: 1 },   // Researcher: belum ada isi
+      { identifier: 'EDU-13', phase: 'blocked', stageIndex: 4, endedMs: 1 },   // QA meloloskan: cukup retry
+    ] });
+    for (const id of ['EDU-10', 'EDU-11', 'EDU-13']) { wr(['workspace', 'agent', 'runs', id, 'carousel.json'], {}); }
+    for (const id of ['EDU-10', 'EDU-13']) { wr(['workspace', 'agent', 'runs', id, 'carousel-design.json'], {}); wr(['workspace', 'agent', 'runs', id, 'render', 'hashes.json'], {}); }
+    wr(['workspace', 'agent', 'runs', 'EDU-10', 'qa-result.json'], { passed: false });
+    wr(['workspace', 'agent', 'runs', 'EDU-11', 'qa-result.json'], { passed: false });
+    wr(['workspace', 'agent', 'runs', 'EDU-13', 'qa-result.json'], { passed: true });
+  });
+  afterAll(() => srv?.close());
+
+  it('paket lengkap -> perintah accept-owner; yang tidak lengkap ditolak dengan alasan yang jelas', async () => {
+    const r = await (await post({})).json();
+    expect(r.toApproval).toEqual(['EDU-10']);
+    const why = Object.fromEntries(r.notEligible.map((n) => [n.identifier, n.why]));
+    expect(why['EDU-11']).toMatch(/carousel-design\.json/);
+    expect(why['EDU-12']).toMatch(/sebelum paket lengkap/);
+    expect(why['EDU-13']).toMatch(/cukup di-retry/);
+    expect(cmds()).toHaveLength(1);
+    expect(cmds()[0]).toMatch(/accept-owner-EDU-10\.json$/);
+  });
+  it('yang sudah antre tidak ditawarkan lagi dan tidak menggandakan perintah', async () => {
+    const r = await (await post({})).json();
+    expect(r.toApproval).toEqual([]);
+    expect(cmds()).toHaveLength(1);
+  });
+});

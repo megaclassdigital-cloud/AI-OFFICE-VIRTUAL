@@ -103,7 +103,7 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
     }
     const dir = path.join(repoRoot, 'workspace', 'commands');
     const queued = new Set();
-    try { for (const n of readdirSync(dir)) { const m = /-retry-(EDU-[0-9]+)\.json$/.exec(n); if (m) queued.add(m[1]); } } catch { /* belum ada antrean */ }
+    try { for (const n of readdirSync(dir)) { const m = /-(?:retry|accept-owner)-(EDU-[0-9]+)\.json$/.exec(n); if (m) queued.add(m[1]); } } catch { /* belum ada antrean */ }
     const blocked = [...byId.values()].map((x) => ({ identifier: x.identifier, stageIndex: x.stageIndex, reason: String(x.blockReason ?? '').slice(0, 200), queued: queued.has(x.identifier), leave: leaveCheck(x.identifier, x.stageIndex) }));
     return { blocked, queued: [...queued] };
   }
@@ -164,6 +164,7 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
         const toApproval = []; const notEligible = [];
         const dir = path.join(repoRoot, 'workspace', 'commands');
         for (const [i, b] of pick.entries()) {
+          if (b.queued) continue; // sudah ada perintah yang antre: klik ganda tidak menggandakan
           if (!b.leave.ok) { notEligible.push({ identifier: b.identifier, why: b.leave.why }); continue; }
           mkdirSync(dir, { recursive: true });
           writeFileSync(path.join(dir, `${now() + i}-accept-owner-${b.identifier}.json`), JSON.stringify({ type: 'accept-owner', id: b.identifier, at: now() + i, note: 'owner: dibiarkan dari TV; keputusan akhir di antrean approval' }));

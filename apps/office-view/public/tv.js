@@ -361,7 +361,7 @@ function qa(d) {
 }
 
 // Konten terblokir (merah): satu tombol konfirmasi untuk mengulang semuanya. Hanya mengantrekan retry (aman, tanpa PIN); orkestrator menerapkannya saat ada slot.
-let retrySkip = '';
+let retrySkip = ''; let leaveNote = '';
 async function loadBlocked() {
   let d = null; try { d = await jget('/api/owner/blocked'); } catch { /* owner belum aktif */ }
   const todo = (d?.blocked ?? []).filter((b) => !b.queued); const waiting = (d?.blocked ?? []).filter((b) => b.queued);
@@ -369,7 +369,7 @@ async function loadBlocked() {
   if (!todo.length && !waiting.length) { retryBar.hidden = true; return; }
   if (!todo.length) { retryBar.hidden = false; setKids(retryBar, h('span', {}, '🔁 Retry diantrekan untuk ' + waiting.map((b) => b.identifier).join(', ') + ': dimulai otomatis saat ada slot kosong.')); return; }
   if (sig === retrySkip) { retryBar.hidden = true; return; }
-  const msg = h('span', { class: 'sub' });
+  const msg = h('span', { class: 'sub' }); msg.textContent = leaveNote;
   const yes = h('button', { type: 'button', class: 'owner-approve', onclick: async () => {
     yes.disabled = true; msg.textContent = 'Mengantrekan…';
     try {
@@ -380,7 +380,21 @@ async function loadBlocked() {
     } catch { msg.textContent = 'Gagal menghubungi server.'; }
     yes.disabled = false;
   } }, 'Ya, retry semua (' + todo.length + ')');
-  const no = h('button', { type: 'button', onclick: () => { retrySkip = sig; retryBar.hidden = true; } }, 'Tidak, biarkan');
+  // "Biarkan" = tidak diulang agen; konten dibawa ke antrean approval owner dengan seluruh isinya (naskah, desain, hasil QA) bila paketnya lengkap. Owner yang memutuskan.
+  const no = h('button', { type: 'button', onclick: async () => {
+    no.disabled = true; yes.disabled = true; msg.textContent = 'Membawa ke approval…';
+    try {
+      const r = await fetch('/api/owner/leave-blocked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifiers: todo.map((b) => b.identifier) }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { msg.textContent = j.error ?? 'Gagal (' + r.status + ')'; no.disabled = false; yes.disabled = false; return; }
+      const lines = [];
+      if ((j.toApproval ?? []).length) lines.push('✔ Dibawa ke antrean approval (isi lengkap bisa ditinjau di tab Approval): ' + j.toApproval.join(', '));
+      for (const n of j.notEligible ?? []) lines.push('✖ ' + n.identifier + ' tidak bisa dibawa ke approval: ' + n.why + '. Pilih "Ya, retry" untuk konten ini.');
+      msg.textContent = leaveNote = lines.join(' · ');
+      if (!(j.notEligible ?? []).length) { retrySkip = sig; leaveNote = ''; }
+      setTimeout(() => { if (!(j.notEligible ?? []).length) loadBlocked(); }, 3000);
+    } catch { msg.textContent = 'Gagal menghubungi server.'; no.disabled = false; yes.disabled = false; }
+  } }, 'Tidak, biarkan (ke approval owner)');
   retryBar.hidden = false;
   setKids(retryBar, h('b', {}, '⛔ ' + todo.length + ' konten terblokir: ' + todo.map((b) => b.identifier).join(', ') + '. '), 'Ulangi tahap yang macet?', ' ', yes, ' ', no, ' ', msg);
 }
