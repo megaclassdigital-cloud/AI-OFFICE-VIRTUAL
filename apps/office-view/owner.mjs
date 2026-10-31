@@ -4,12 +4,14 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { execFile, spawn } from 'node:child_process';
 import { awayView } from '../../scripts/away-core.mjs';
-import { existsSync, mkdirSync, writeFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { verifyPin, readPinHash, createLimiter, hashPin, writePinHash, MIN_PIN } from '../../scripts/owner-pin.mjs';
 import { decide, httpClient, DecideError } from '../../scripts/owner-decide.mjs';
 import { ApprovalError, readOwnerToken, initOwnerToken, defaultApprovalDir } from '../../scripts/owner-approval.mjs';
 import { routingDirFor, cancelFile, doneFile, ROUTE_STAGES } from '../../scripts/revision-router.mjs';
+import { runDirOf, runKeyForMaster } from '../../scripts/run-registry.mjs';
+import { STAGES } from '../../scripts/orchestrator-core.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID_RE = /^EDU-[0-9]+$/;
@@ -73,6 +75,21 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
   }
 
 
+  /**
+   * Konten terblokir boleh "dibiarkan" ke antrean approval owner hanya bila paketnya lengkap untuk ditinjau: tahap QA, naskah + desain + render ada, dan QA menolak
+   * (jalur accept-owner: owner yang memutuskan, tidak ada yang diposting). Selain itu tidak ada isi lengkap yang bisa diperlihatkan.
+   */
+  function leaveCheck(identifier, stageIndex) {
+    if (STAGES[stageIndex] !== 'qa') return { ok: false, why: 'terhenti di tahap ' + (STAGES[stageIndex] ?? '?') + ', sebelum paket lengkap (belum ada isi lengkap untuk ditinjau)' };
+    const outputs = path.join(repoRoot, 'workspace', 'agent');
+    const dir = runDirOf(outputs, runKeyForMaster(outputs, identifier));
+    for (const f of ['carousel.json', 'carousel-design.json', path.join('render', 'hashes.json')]) if (!existsSync(path.join(dir, f))) return { ok: false, why: 'paket belum lengkap: ' + f.split(path.sep).join('/') + ' tidak ada' };
+    const qa = ['qa-result.json.accepted', 'qa-result.json'].map((f) => path.join(dir, f)).find((f) => existsSync(f));
+    if (!qa) return { ok: false, why: 'belum ada hasil QA' };
+    try { if (JSON.parse(readFileSync(qa, 'utf8').replace(/^﻿/, '')).passed === true) return { ok: false, why: 'QA tidak menolak; cukup di-retry' }; } catch { return { ok: false, why: 'hasil QA tidak terbaca' }; }
+    return { ok: true };
+  }
+
   /** Konten terblokir yang bisa di-retry (tahap sudah jelas) + perintah retry yang sudah antre. Hanya baca; tanpa LLM. */
   async function blockedState() {
     const st = (await readJsonFile(['workspace', 'orchestrator-state.json'])) ?? {};
@@ -87,7 +104,7 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
     const dir = path.join(repoRoot, 'workspace', 'commands');
     const queued = new Set();
     try { for (const n of readdirSync(dir)) { const m = /-retry-(EDU-[0-9]+)\.json$/.exec(n); if (m) queued.add(m[1]); } } catch { /* belum ada antrean */ }
-    const blocked = [...byId.values()].map((x) => ({ identifier: x.identifier, stageIndex: x.stageIndex, reason: String(x.blockReason ?? '').slice(0, 200), queued: queued.has(x.identifier) }));
+    const blocked = [...byId.values()].map((x) => ({ identifier: x.identifier, stageIndex: x.stageIndex, reason: String(x.blockReason ?? '').slice(0, 200), queued: queued.has(x.identifier), leave: leaveCheck(x.identifier, x.stageIndex) }));
     return { blocked, queued: [...queued] };
   }
 
@@ -137,6 +154,22 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
         mkdirSync(dir, { recursive: true });
         todo.forEach((b, i) => writeFileSync(path.join(dir, `${now() + i}-retry-${b.identifier}.json`), JSON.stringify({ type: 'retry', id: b.identifier, at: now() + i, note: 'owner: retry dari TV' })));
         json(res, 200, { ok: true, queued: todo.map((b) => b.identifier), alreadyQueued: st.blocked.filter((b) => b.queued).map((b) => b.identifier) });
+        return true;
+      }
+      // "Biarkan": konten terblokir dibawa ke antrean approval owner (accept-owner) dengan seluruh isinya; owner yang memutuskan. Tanpa PIN: tidak menyetujui apa pun dan tidak memposting.
+      if (u.pathname === '/api/owner/leave-blocked') {
+        const st = await blockedState();
+        const want = Array.isArray(body.identifiers) ? body.identifiers.map(String) : null;
+        const pick = st.blocked.filter((b) => !want || want.includes(b.identifier));
+        const toApproval = []; const notEligible = [];
+        const dir = path.join(repoRoot, 'workspace', 'commands');
+        for (const [i, b] of pick.entries()) {
+          if (!b.leave.ok) { notEligible.push({ identifier: b.identifier, why: b.leave.why }); continue; }
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(path.join(dir, `${now() + i}-accept-owner-${b.identifier}.json`), JSON.stringify({ type: 'accept-owner', id: b.identifier, at: now() + i, note: 'owner: dibiarkan dari TV; keputusan akhir di antrean approval' }));
+          toApproval.push(b.identifier);
+        }
+        json(res, 200, { ok: true, toApproval, notEligible });
         return true;
       }
       if (u.pathname === '/api/owner/set-pin') {

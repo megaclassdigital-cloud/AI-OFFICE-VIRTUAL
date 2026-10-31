@@ -36,7 +36,9 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
     step = 'halaman';
     await page.waitForLoadState('domcontentloaded'); await page.waitForTimeout(3500);
     if (/\/accounts\/login|\/challenge/.test(page.url())) throw new StepError(step, `Instagram meminta login/verifikasi ulang (${page.url().replace(/\?.*/, '')}); jalankan social-login.mjs`);
-    for (const re of [/^Not Now$/i]) { const b = page.getByRole('button', { name: re }); if (await b.count()) await click(b, 'Not Now'); } // pop-up notifikasi
+    // Pop-up "Turn on Notifications" bisa muncul KAPAN SAJA (juga sesudah halaman terlihat siap) dan menutupi klik berikutnya (EDU-243: klik menu Post habis waktu). Tutup sebelum setiap klik penting.
+    const dismissNotNow = async () => { for (let i = 0; i < 2; i++) { const b = page.getByRole('button', { name: /^Not Now$/i }); if (!(await b.count())) break; await click(b.first(), 'Not Now'); await page.waitForTimeout(600); } };
+    await dismissNotNow();
 
     step = 'buka New post';
     const icon = page.locator('svg[aria-label="New post"]');
@@ -44,10 +46,13 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
     let iconSeen = await icon.first().waitFor({ state: 'attached', timeout: 25000 }).then(() => true, () => false);
     if (!iconSeen) { await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {}); await page.waitForTimeout(4000); iconSeen = await icon.first().waitFor({ state: 'attached', timeout: 25000 }).then(() => true, () => false); }
     if (!iconSeen) throw new StepError(step, 'ikon "New post" tidak ada di sidebar (akun belum Professional/antarmuka berubah)');
+    await dismissNotNow();
     await click(icon, 'New post'); await page.waitForTimeout(1500);
+    await dismissNotNow();
     step = 'pilih Post';
     const postItem = page.getByRole('link', { name: /^Post$/ }).or(page.getByRole('menuitem', { name: /^Post$/ })).or(page.locator('a:has(svg[aria-label="Post"])'));
-    if (await postItem.count()) await click(postItem, 'Post (menu)');
+    await dismissNotNow();
+    if (await postItem.count()) await click(postItem.first(), 'Post (menu)');
     await page.waitForTimeout(2000);
 
     step = 'unggah slide';
