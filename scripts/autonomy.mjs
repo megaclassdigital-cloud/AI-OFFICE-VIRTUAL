@@ -25,6 +25,12 @@ export function awaitingOwnerCount(nowMs) {
   return items.filter((i) => i.status?.key === 'menunggu_approval' && nowMs - (Date.parse(i.createdAt ?? '') || 0) < 5 * 24 * HOUR).length;
 }
 
+/** Konten yang sudah disetujui owner tetapi belum diposting (status Admin Publikasi: approvedWaiting). */
+export function postingWaitingCount() {
+  const n = readJsonSafe(path.join(ROOT, 'workspace', 'agent', 'autopost', 'status.json'), null)?.approvedWaiting;
+  return Number.isFinite(n) ? n : 0;
+}
+
 function recentTitles(insights) {
   const items = readJsonSafe(BOARD, null)?.items ?? [];
   const fromBoard = items.map((i) => String(i.caption ?? '').trim()).filter((t) => t && !/^Revisi /.test(t));
@@ -75,13 +81,13 @@ export function autonomyTick({ state, nowMs = Date.now(), paused = false, offlin
   const decision = decideAutoBrief({
     settings, nowMs, paused, offline, lowMemory: os.freemem() < 700 * 1024 * 1024,
     idle: { job: !!state.job, followers: (state.followers ?? []).length, pending: (state.pending ?? []).length, inbox },
-    awaitingOwner: awaitingOwnerCount(nowMs), briefLog,
+    awaitingOwner: awaitingOwnerCount(nowMs), postingWaiting: postingWaitingCount(), briefLog,
     recentAutoOutcomes: autoOutcomes(state.history, breaker.resetAfterMs ?? 0), // hasil sebelum pemutus terakhir tidak dihitung lagi
     breakerUntilMs: breaker.untilMs ?? null,
   });
   if (decision.trip) { writeJsonAtomic(F.breaker, { untilMs: decision.retryAtMs, resetAfterMs: nowMs, reason: decision.reason }); log('PEMUTUS kantor otonom: ' + decision.reason); }
 
-  const baseStatus = { at: nowMs, enabled: settings.enabled, code: decision.code, reason: decision.reason, retryAtMs: decision.retryAtMs ?? null, awaitingOwner: awaitingOwnerCount(nowMs), briefsToday: briefLog.filter((e) => nowMs - e.atMs < 24 * HOUR).length, lastBriefAt: briefLog.length ? Math.max(...briefLog.map((e) => e.atMs)) : null, insightsAt: insights?.at ?? null, insightsNotes: insights?.analysis?.notes ?? [], released, settings: { maxPerDay: settings.maxPerDay, minGapMinutes: settings.minGapMinutes, maxAwaitingOwner: settings.maxAwaitingOwner, quietHours: settings.quietHours } };
+  const baseStatus = { at: nowMs, enabled: settings.enabled, code: decision.code, reason: decision.reason, retryAtMs: decision.retryAtMs ?? null, awaitingOwner: awaitingOwnerCount(nowMs), postingWaiting: postingWaitingCount(), maxQueued: settings.maxQueued, briefsToday: briefLog.filter((e) => nowMs - e.atMs < 24 * HOUR).length, lastBriefAt: briefLog.length ? Math.max(...briefLog.map((e) => e.atMs)) : null, insightsAt: insights?.at ?? null, insightsNotes: insights?.analysis?.notes ?? [], released, settings: { maxPerDay: settings.maxPerDay, minGapMinutes: settings.minGapMinutes, maxAwaitingOwner: settings.maxAwaitingOwner, quietHours: settings.quietHours } };
   if (!decision.act) { writeJsonAtomic(F.status, { ...baseStatus, acted: false }); return { acted: false, code: decision.code, reason: decision.reason }; }
 
   // 3. analitik basi: baca ulang dulu (maks 4 menit menunggu), supaya brief memakai profil audiens yang segar

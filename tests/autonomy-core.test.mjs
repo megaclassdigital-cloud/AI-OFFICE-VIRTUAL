@@ -22,6 +22,13 @@ describe('keputusan brief otomatis (pagar)', () => {
     expect(decideAutoBrief(ctx({ awaitingOwner: 2 })).code).toBe('antrean-owner');
     expect(decideAutoBrief(ctx({ awaitingOwner: 1 })).act).toBe(true);
   });
+  it('antrean total (approval + menunggu posting) penuh => menahan dan melapor jelas ke owner', () => {
+    const r = decideAutoBrief(ctx({ awaitingOwner: 1, postingWaiting: 3 }));
+    expect(r.act).toBe(false); expect(r.code).toBe('antrean-penuh');
+    expect(r.reason).toContain('4 konten antri (1 menunggu approval Anda, 3 sudah disetujui dan menunggu diposting; batas 4)');
+    expect(decideAutoBrief(ctx({ awaitingOwner: 1, postingWaiting: 2 })).act).toBe(true);
+    expect(decideAutoBrief(ctx({ awaitingOwner: 0, postingWaiting: 4, settings: { maxQueued: 6 } })).act).toBe(true);
+  });
   it('batas harian dan jeda minimum', () => {
     const at = (h) => ({ atMs: NOW - h * HOUR });
     expect(decideAutoBrief(ctx({ briefLog: [at(1), at(3), at(5)] })).code).toBe('batas-harian'); // tiga brief hari ini (WIB)

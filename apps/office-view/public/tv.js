@@ -181,7 +181,7 @@ async function loadAuto() {
   try { st.auto = await jget('/api/inspect/autonomy'); } catch { st.auto = { error: true }; }
   if (st.tab === 'otonom' && !overlay.hidden) setKids(main, otonom());
 }
-const AUTO_LABEL = { aktif: 'Bertindak', 'brief-dibuat': 'Brief dibuat', 'menunggu-analitik': 'Membaca analitik akun', sibuk: 'Produksi berjalan', 'antrean-owner': 'Menunggu approval owner', 'batas-harian': 'Batas harian tercapai', jeda: 'Jeda antar brief', 'jam-tenang': 'Jam tenang', pemutus: 'Berhenti sementara (gagal berturut-turut)', dijeda: 'Dijeda owner', offline: 'Offline', nonaktif: 'Dimatikan' };
+const AUTO_LABEL = { aktif: 'Bertindak', 'brief-dibuat': 'Brief dibuat', 'menunggu-analitik': 'Membaca analitik akun', sibuk: 'Produksi berjalan', 'antrean-owner': 'Menunggu approval owner', 'antrean-penuh': 'Antrean penuh (brief ditahan)', 'batas-harian': 'Batas harian tercapai', jeda: 'Jeda antar brief', 'jam-tenang': 'Jam tenang', pemutus: 'Berhenti sementara (gagal berturut-turut)', dijeda: 'Dijeda owner', offline: 'Offline', nonaktif: 'Dimatikan' };
 function otonom() {
   const d = st.auto; if (!d) return empty('Memuat…');
   if (d.error) return empty('Tidak bisa memuat status kantor otonom.');
@@ -195,7 +195,7 @@ function otonom() {
     h('div', { class: 'tv-grid' },
       card(h('h4', {}, 'Status sekarang'), chip(s.enabled ? (AUTO_LABEL[s.code] ?? s.code) : 'DIMATIKAN', s.enabled ? tone : 'bad'), h('p', {}, s.reason ?? ''),
         s.retryAtMs ? h('p', { class: 'sub' }, `Dicek lagi setelah ${tgl(s.retryAtMs)}`) : null,
-        h('p', { class: 'sub' }, `Brief otomatis 24 jam terakhir: ${s.briefsToday} · menunggu approval owner: ${s.awaitingOwner}`)),
+        h('p', { class: 'sub' }, `Brief otomatis 24 jam terakhir: ${s.briefsToday} · menunggu approval owner: ${s.awaitingOwner} · disetujui, menunggu diposting: ${s.postingWaiting ?? 0} · batas antrean: ${s.maxQueued ?? '-'}`)),
       card(h('h4', {}, 'Pagar'), h('p', {}, `Maks ${s.settings?.maxPerDay} brief/hari · jeda ${s.settings?.minGapMinutes} menit · maks ${s.settings?.maxAwaitingOwner} menunggu approval`),
         h('p', { class: 'sub' }, `Jam tenang (WIB): ${(s.settings?.quietHours ?? []).join(', ') || '-'}. Ubah di workspace/agent/autonomy/settings.json (enabled: false untuk mematikan).`))),
     card(h('h4', {}, 'Profil audiens (dari performa akun)'),

@@ -14,6 +14,7 @@ export const DEFAULTS = Object.freeze({
   maxPerDay: 3,                   // brief otomatis per hari (hari lokal WIB)
   minGapMinutes: 120,             // jeda antar brief otomatis
   maxAwaitingOwner: 2,            // konten menunggu approval owner (jangan menumpuk lebih dari ini)
+  maxQueued: 4,                   // total antrean = menunggu approval owner + sudah approved tetapi belum diposting; sampai batas ini brief otomatis baru ditahan
   quietHours: ['00:00-05:00'],    // tidak membuat brief pada jam tenang (WIB)
   freshHours: 48,                 // umur maksimal berita sejak sumber terbaru
   insightsRefreshHours: 12,       // analitik akun dibaca ulang bila lebih tua dari ini
@@ -31,6 +32,12 @@ export const inQuietHours = (settings, nowMs) => {
   const m = localMinutes(nowMs, settings.utcOffsetMinutes);
   return (settings.quietHours ?? []).map(parseWindow).filter(Boolean).some((w) => m >= w.a && m < w.b);
 };
+
+/** Laporan antrean untuk owner, satu kalimat: berapa konten antri dan di mana. */
+export function queueReport(ctx, settings = {}) {
+  const s = mergeSettings(settings); const a = ctx.awaitingOwner ?? 0; const p = ctx.postingWaiting ?? 0;
+  return `Brief otomatis ditahan: ${a + p} konten antri (${a} menunggu approval Anda, ${p} sudah disetujui dan menunggu diposting; batas ${s.maxQueued}). Brief baru jalan lagi setelah antrean turun.`;
+}
 
 /**
  * Putuskan apakah kantor membuat brief otomatis sekarang.
@@ -51,6 +58,8 @@ export function decideAutoBrief(ctx) {
   if (tail.length >= s.breakerFailures && tail.every((x) => x === 'blocked')) return { act: false, code: 'pemutus', reason: `Brief otomatis gagal ${s.breakerFailures}x berturut-turut`, trip: true, retryAtMs: now + s.breakerHours * HOUR };
   if (inQuietHours(s, now)) return { act: false, code: 'jam-tenang', reason: 'Jam tenang (tidak membuat brief)' };
   if ((ctx.awaitingOwner ?? 0) >= s.maxAwaitingOwner) return { act: false, code: 'antrean-owner', reason: `${ctx.awaitingOwner} konten menunggu approval owner (batas ${s.maxAwaitingOwner})` };
+  const queued = (ctx.awaitingOwner ?? 0) + (ctx.postingWaiting ?? 0);
+  if (queued >= s.maxQueued) return { act: false, code: 'antrean-penuh', reason: queueReport(ctx, s) };
   const log = ctx.briefLog ?? [];
   const today = log.filter((e) => localDay(e.atMs, s.utcOffsetMinutes) === localDay(now, s.utcOffsetMinutes)).length;
   if (today >= s.maxPerDay) return { act: false, code: 'batas-harian', reason: `Batas ${s.maxPerDay} brief otomatis hari ini tercapai` };
