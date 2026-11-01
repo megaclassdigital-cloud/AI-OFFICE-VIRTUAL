@@ -45,3 +45,13 @@ describe('hasCapacity: job yang menunggu jalur tidak menghabiskan slot (EDU-295 
     expect(hasCapacity([working(4), ...Array.from({ length: 5 }, () => waiting(3))])).toBe(false);
   });
 });
+
+describe('agentsToHeal: agen paused milik tahap aktif dipulihkan', () => {
+  const now = Date.parse('2026-11-01T02:00:00Z');
+  const paused = (name) => ({ name, status: 'paused', lastHeartbeatAt: new Date(now - 20 * 60_000).toISOString() });
+  it('memulihkan agen tahap aktif yang paused; agen paused lain (dijeda owner) dan QA finalisasi dibiarkan', () => {
+    expect(agentsToHeal({ agents: [paused('Designer'), paused('Verifier')], activeAgentName: 'Designer', nowMs: now }).map((a) => a.name)).toEqual(['Designer']);
+    expect(agentsToHeal({ agents: [paused('Designer')], activeAgentName: null, nowMs: now })).toEqual([]);
+    expect(agentsToHeal({ agents: [paused('QA')], activeAgentName: 'QA', nowMs: now, keepPaused: ['QA'] })).toEqual([]);
+  });
+});

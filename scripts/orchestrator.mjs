@@ -894,9 +894,10 @@ async function sustainTick(state, net) {
     lastHealMs = now;
     const list = await j('/companies/' + company.id + '/agents');
     const activeName = state.job && state.job.stageIndex >= 0 ? STAGE_AGENT[STAGES[state.job.stageIndex]] : null;
-    for (const ag of agentsToHeal({ agents: Array.isArray(list) ? list : [], activeAgentName: activeName, nowMs: now })) {
+    const keepPaused = existsSync(path.join(ROOT, 'workspace', 'finalize-qa-pause.json')) ? ['QA'] : [];
+    for (const ag of agentsToHeal({ agents: Array.isArray(list) ? list : [], activeAgentName: activeName, nowMs: now, keepPaused })) {
       await j('/agents/' + ag.id + '/resume', jb('POST', {}));
-      log('pemulihan mandiri: agen ' + ag.name + ' berstatus error dibersihkan');
+      log('pemulihan mandiri: agen ' + ag.name + ' berstatus ' + ag.status + ' dipulihkan');
       // Agen yang dipegang tahap aktif: bangunkan untuk isu tahapnya, kalau tidak tahap menunggu run yang tidak pernah dimulai.
       if (ag.name === activeName && state.job?.stageIssueId) await j('/agents/' + ag.id + '/wakeup', jb('POST', { source: 'on_demand', reason: 'issue_commented', payload: { issueId: state.job.stageIssueId } })).catch(() => {});
     }

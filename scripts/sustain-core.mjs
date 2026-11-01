@@ -55,10 +55,12 @@ export function decideAutoRetry({ job, nowMs, paperclipOk, anotherActive, settin
  * Agen berstatus "error" yang aman dipulihkan (resume): tidak sedang dipegang tahap aktif, errornya sudah cukup lama.
  * agents: [{ id, name, status, updatedAt|lastHeartbeatAt }]; activeAgentName: agen tahap yang sedang berjalan (tidak disentuh).
  */
-export function agentsToHeal({ agents, activeAgentName, nowMs, settings = {} }) {
+export function agentsToHeal({ agents, activeAgentName, nowMs, settings = {}, keepPaused = [] }) {
   const s = { ...SUSTAIN_DEFAULTS, ...settings };
   return (agents ?? []).filter((a) => {
-    if (a.status !== 'error') return false;
+    // Agen 'paused' dipulihkan HANYA bila ia agen tahap yang sedang aktif: tahap itu pasti ditolak Paperclip ("assignee not invokable", kasus Designer EDU-374 1 Nov 2026) dan tidak akan jalan sendiri.
+    // Agen paused lain tetap dihormati (bisa dijeda owner sengaja); QA yang dijeda finalisasi dikecualikan lewat keepPaused.
+    if (a.status === 'paused') { if (keepPaused.includes(a.name) || a.name !== activeAgentName) return false; } else if (a.status !== 'error') return false;
     const t = Date.parse(a.lastHeartbeatAt ?? a.updatedAt ?? '') || 0;
     // Agen yang dipegang tahap aktif tetap dibiarkan sebentar (mungkin baru gagal dan sedang dicoba ulang), tetapi bila error-nya sudah lama
     // berarti tidak ada run yang hidup: tahap menunggu agen yang tidak akan pernah bangun (kasus QA EDU-276), sehingga harus dipulihkan juga.
