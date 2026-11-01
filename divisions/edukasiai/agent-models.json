@@ -213,6 +213,17 @@
         ]
       },
       {
+        "id": "haiku",
+        "provider": "claude-haiku",
+        "label": "Claude Haiku 4.5 (OAuth, effort medium) - cadangan saat kuota Gemini habis",
+        "adapterType": "claude_local",
+        "adapterConfig": {
+          "model": "claude-haiku-4-5",
+          "effort": "medium",
+          "engine": "cli"
+        }
+      },
+      {
         "id": "nemotron",
         "label": "opencode nemotron-3-ultra (gratis)",
         "adapterType": "opencode_local",
