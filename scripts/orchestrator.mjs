@@ -32,6 +32,7 @@ import { guardApproved, restoreStageOutputs } from './approved-guard.mjs';
 import { decideLimitResume, decideAutoRetry, agentsToHeal, holdFallbackDecision, fallbackFeedback, parseFinalizeReturn, pruneToSchema, needsSessionReset, decideAutoRecheck, decideAutoHandoff, decideAutoResume, supersededBlockedStage } from './sustain-core.mjs';
 import { staleFiles } from './recapture-stale-assets.mjs';
 import { normalizeSlots, pruneEmphasis } from './normalize-design-slots.mjs';
+import { fixIcons } from './icon-fix.mjs';
 import { trimVisualIdeas } from './normalize-copy.mjs';
 import { pluginHold } from './infra-hold.mjs';
 import { imageSlotsUsed, matchRequests, manifestVerdict, checkAssets, holdMessage, inboxSignature, shouldRetryCapture, readHold, writeHold } from './asset-gate.mjs';
@@ -193,6 +194,8 @@ function checkOutput(job, stageName) {
   if (stageName === 'designer') {
     // Salah ketik nama slot yang MIRIP ("sources" untuk "source") dirapikan mekanis (nilai tidak diubah) sebelum gerbang: hemat satu putaran Designer penuh.
     try { const nr = normalizeSlots(data, TEMPLATES); if (nr.renames.length) { data = nr.design; writeFileSync(p, JSON.stringify(data, null, 2) + '\n', 'utf8'); log(job.identifier + ' desain dirapikan otomatis: ' + nr.renames.map((x) => 'slide ' + x.slide + ' ' + x.from + '->' + x.to).join('; ')); } } catch { /* gerbang validasi tetap berjalan */ }
+    // Nama ikon yang tidak ada di set brand kit (mis. "trending-up") dipetakan ke ikon sah terdekat, bukan memulai putaran Designer baru.
+    try { const valid = readdirSync(path.join(ROOT, 'divisions', 'edukasiai', 'brand', 'icons')).filter((x) => x.endsWith('.svg')).map((x) => x.replace(/\.svg$/, '')); const ic = fixIcons(data, TEMPLATES, valid); if (ic.fixes.length) { data = ic.design; writeFileSync(p, JSON.stringify(data, null, 2) + '\n', 'utf8'); log(job.identifier + ' ikon dirapikan otomatis: ' + ic.fixes.slice(0, 6).map((x) => 'slide ' + x.slide + ' ' + x.from + '->' + x.to).join(', ')); } } catch { /* gerbang tetap memeriksa */ }
     try { const pe = pruneEmphasis(data, TEMPLATES); if (pe.fixes.length) { data = pe.design; writeFileSync(p, JSON.stringify(data, null, 2) + '\n', 'utf8'); log(job.identifier + ' kata tekanan dirapikan otomatis: ' + pe.fixes.slice(0, 6).map((x) => 'slide ' + x.slide + ' "' + x.from + '" -> ' + (x.to ? '"' + x.to + '"' : 'dibuang')).join('; ')); } } catch { /* gerbang render tetap memeriksa */ }
     // PATOKAN DESAIN: penyimpangan dari acuan tunggal ditolak di gerbang Designer (lebih murah daripada baru ketahuan di QA).
     try {

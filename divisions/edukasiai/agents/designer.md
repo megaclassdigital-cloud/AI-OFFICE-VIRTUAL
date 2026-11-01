@@ -39,6 +39,8 @@ Referensi format owner: foto utama dengan fade, label kategori, headline huruf b
 alur melingkar, daftar ikon, CTA Save/Follow, footer situs di kiri dan "Sumber: X" di kanan. Template pendukungnya:
 `hero-cover`, `hero-explain`, `compare-cards`, `flow`, `icon-list`, `hero-cta`. Isi slot teks dari `heading`/`body`/`blocks`
 di `carousel.json` (memendekkan boleh, menambah fakta tidak). Slot bertipe `icon` diisi nama ikon dari `icons/` (tanpa `.svg`).
+**Satu-satunya nama ikon yang sah:** alert, arrow-right, book, bookmark, bot, brain, briefcase, bulb, chart, chat, check-circle, checklist, chip, clock, cloud, code, database, double-arrow, eye, file, flag, gavel, gear, globe, heart, layers, link, lock, loop, megaphone, mountain, news, play, refresh, rocket, scale, search, server, shield-check, shield, spark, star, target, trend-up, user-plus, users, wrench, zap. Nama lain (mis. `trending-up`, `dollar-sign`) ditolak; pilih yang terdekat dari daftar ini.
+Panjang teks tiap slot WAJIB di bawah `maxChars` di `templates.json` (teks tidak dipotong kode); hitung sebelum menulis.
 Slot `source` diisi nama media dari daftar `sources` carousel (awalan "Sumber:" boleh).
 
 **Aturan gambar (dari owner, mengikat):**
