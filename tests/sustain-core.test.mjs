@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isInfraBlock, decideAutoRetry, agentsToHeal, holdFallbackDecision, fallbackFeedback } from '../scripts/sustain-core.mjs';
+import { isInfraBlock, decideAutoRetry, decideAutoResume, agentsToHeal, holdFallbackDecision, fallbackFeedback } from '../scripts/sustain-core.mjs';
 import { decideAutoBrief } from '../scripts/autonomy-core.mjs';
 
 const MIN = 60_000; const NOW = 1_800_000_000_000;
@@ -94,5 +94,30 @@ describe('pemulihan mandiri: nilai ulang blokir gerbang dan serah ke owner', () 
     expect(decideAutoHandoff({ job: qa({ blockReason: 'tahap QA gagal: fetch failed' }), nowMs: NOW }).code).toBe('bukan-jatah-qa');
     expect(decideAutoHandoff({ job: qa(), nowMs: NOW, settings: { autoHandoffToOwner: false } }).code).toBe('dimatikan');
     expect(decideAutoHandoff({ job: qa(), nowMs: NOW, anotherActive: true }).code).toBe('ada-job-aktif');
+  });
+});
+
+describe('tanpa klik owner: jatah coba ulang diisi ulang dan jeda pemutus dilanjutkan sendiri', () => {
+  const MINUTE = 60_000; const T0 = Date.parse('2026-11-01T03:00:00Z');
+  const blk = (o = {}) => ({ phase: 'blocked', stageIndex: 3, blockReason: 'tahap Designer terhalang', endedMs: T0 - 60 * MINUTE, autoRetries: 2, ...o });
+  const base = { nowMs: T0, paperclipOk: true, anotherActive: false };
+  it('jatah habis diisi ulang sesudah 45 menit (maks 4 kali), selain blokir kuota', () => {
+    expect(decideAutoRetry({ job: blk({ endedMs: T0 - 10 * MINUTE }), ...base }).code).toBe('jatah-habis');
+    const d = decideAutoRetry({ job: blk(), ...base });
+    expect(d).toMatchObject({ retry: true, rearm: true, attempt: 1 });
+    expect(decideAutoRetry({ job: blk({ autoRearms: 4 }), ...base }).code).toBe('jatah-habis');
+  });
+  it('blokir kuota hanya diisi ulang bila model agen sudah berganti', () => {
+    const q = blk({ blockReason: 'You exceeded your current quota', blockAgentEntry: 'g35lite' });
+    expect(decideAutoRetry({ job: q, ...base, agentEntryNow: 'g35lite' }).retry).toBe(false);
+    expect(decideAutoRetry({ job: q, ...base, agentEntryNow: 'haiku' })).toMatchObject({ retry: true, rearm: true });
+  });
+  it('decideAutoResume: hanya jeda buatan pemutus, sesudah 20 menit, maks 3x per 24 jam, jeda owner tak disentuh', () => {
+    const ap = { at: T0 - 30 * MINUTE };
+    expect(decideAutoResume({ autoPause: ap, settingsMtimeMs: ap.at - 1000, nowMs: T0 }).resume).toBe(true);
+    expect(decideAutoResume({ autoPause: { at: T0 - 5 * MINUTE }, settingsMtimeMs: T0 - 5 * MINUTE, nowMs: T0 }).code).toBe('tunggu');
+    expect(decideAutoResume({ autoPause: ap, settingsMtimeMs: T0 - 2 * MINUTE, nowMs: T0 }).code).toBe('jeda-owner');
+    expect(decideAutoResume({ autoPause: null, settingsMtimeMs: 0, nowMs: T0 }).code).toBe('bukan-jeda-otomatis');
+    expect(decideAutoResume({ autoPause: ap, settingsMtimeMs: ap.at, nowMs: T0, resumes: [T0 - 1, T0 - 2, T0 - 3] }).code).toBe('jatah-habis');
   });
 });

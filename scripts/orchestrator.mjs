@@ -29,7 +29,7 @@ import { prefetchRunning, prefetchDoneFor, requestsSig, shouldPrefetch, startPre
 import { autonomyTick } from './autonomy.mjs';
 import { isAutoBrief } from './autonomy-core.mjs';
 import { guardApproved, restoreStageOutputs } from './approved-guard.mjs';
-import { decideLimitResume, decideAutoRetry, agentsToHeal, holdFallbackDecision, fallbackFeedback, parseFinalizeReturn, pruneToSchema, needsSessionReset, decideAutoRecheck, decideAutoHandoff, supersededBlockedStage } from './sustain-core.mjs';
+import { decideLimitResume, decideAutoRetry, agentsToHeal, holdFallbackDecision, fallbackFeedback, parseFinalizeReturn, pruneToSchema, needsSessionReset, decideAutoRecheck, decideAutoHandoff, decideAutoResume, supersededBlockedStage } from './sustain-core.mjs';
 import { staleFiles } from './recapture-stale-assets.mjs';
 import { normalizeSlots, pruneEmphasis } from './normalize-design-slots.mjs';
 import { trimVisualIdeas } from './normalize-copy.mjs';
@@ -959,7 +959,7 @@ async function sustainTick(state, net) {
         stageName = 'designer'; cand.stageIndex = STAGES.indexOf('designer');
         stageFeedback = 'Naskah carousel.json sudah final, tetapi carousel-design.json dan hasil render tidak ada di folder run. Susun carousel-design.json baru dari carousel.json terbaru memakai template brand kit, lalu render. Jangan mengubah naskah.';
       }
-      revive(cand); cand.autoRetries = d.attempt; failure('coba-ulang mandiri ' + cand.identifier);
+      revive(cand); cand.autoRetries = d.attempt; if (d.rearm) cand.autoRearms = (cand.autoRearms ?? 0) + 1; failure('coba-ulang mandiri ' + cand.identifier);
       if (needsSessionReset(cand.blockReason)) { const ag = agentByName(STAGE_AGENT[stageName]); if (ag) await j('/agents/' + ag.id + '/runtime-state/reset-session', jb('POST', {})).catch(() => {}); }
       cand.stageIssueId = await createStage(cand, stageName, stageFeedback);
       await parkMaster(cand);
@@ -1082,6 +1082,15 @@ async function once() {
     const awayF = path.join(ROOT, 'workspace', 'away.json'); const away = existsSync(awayF) ? readJsonLoose(awayF) : null;
     if (awayExpired(away, Date.now())) { settings.paused = false; writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2)); unlinkSync(awayF); log('mode pergi berakhir (batas waktu lewat): pekerjaan dilanjutkan'); }
   } catch { /* gagal membaca/menulis tidak boleh menghentikan tick */ }
+  // Jeda OTOMATIS pemutus token dilanjutkan sendiri sesudah selang tertentu (maks 3x per 24 jam); jeda owner tidak disentuh.
+  if (settings.paused === true && !DRY) {
+    try {
+      const apF = path.join(ROOT, 'workspace', 'auto-pause.json'); const autoPause = existsSync(apF) ? readJsonLoose(apF) : null;
+      state.autoResumes = (state.autoResumes ?? []).filter((t) => Date.now() - t < 24 * 3600000);
+      const d = decideAutoResume({ autoPause, settingsMtimeMs: statSync(SETTINGS_FILE).mtimeMs, nowMs: Date.now(), resumes: state.autoResumes });
+      if (d.resume) { settings.paused = false; writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2)); try { unlinkSync(apF); } catch { /* sudah hilang */ } state.autoResumes.push(Date.now()); log('LANJUT OTOMATIS: jeda pemutus token dicabut sendiri (ke-' + state.autoResumes.length + ' dalam 24 jam)'); }
+    } catch { /* gagal membaca: tetap dijeda */ }
+  }
   if (settings.paused === true) {
     // JEDA owner: tidak ada pekerjaan baru; jam tahap/perencanaan dibekukan (seperti offline) supaya tidak ada batas waktu yang lewat; agent yang sedang bekerja menyelesaikan run-nya sendiri.
     const nowMs = Date.now();

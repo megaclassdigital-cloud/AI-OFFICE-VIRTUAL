@@ -22,6 +22,10 @@ export const SUSTAIN_DEFAULTS = Object.freeze({
   healMinErrorMinutes: 4,      // error harus sudah setua ini (jangan menyapu yang baru saja gagal)
   holdFallbackMinutes: 30,      // gambar asli tak kunjung ada pada konten otomatis => desain tanpa gambar itu
   holdFallbackMax: 2,           // maksimal putaran kembali ke Designer karena gambar
+  autoRearmMinutes: 45,         // jatah coba ulang habis: sesudah selang ini jatah diisi lagi (agar konten tetap jalan tanpa klik owner), kecuali blokir kuota yang menunggu pergantian model
+  autoRearmMax: 4,              // pengisian ulang jatah per job
+  autoResumeMinutes: 20,        // jeda otomatis pemutus token: dilanjutkan sendiri sesudah selang ini
+  autoResumeMax: 3,             // lanjut-otomatis per 24 jam (pagar agar kegagalan tak berputar selamanya)
 });
 
 /**
@@ -39,7 +43,11 @@ export function decideAutoRetry({ job, nowMs, paperclipOk, anotherActive, settin
   if (isQaRejection(job.blockReason)) return { retry: false, code: 'bukan-infrastruktur', reason: job.blockReason ?? null };
   const quotaBlock = /quota|exceeded your current/i.test(String(job.blockReason ?? ''));
   const modelChanged = !!(job.blockAgentEntry && agentEntryNow && agentEntryNow !== job.blockAgentEntry);
-  if ((job.autoRetries ?? 0) >= s.autoRetryMax && !(quotaBlock && modelChanged)) return { retry: false, code: 'jatah-habis' };
+  const exhausted = (job.autoRetries ?? 0) >= s.autoRetryMax;
+  const endedAt = job.endedMs ?? 0;
+  // Jatah habis tidak lagi berarti menunggu klik owner: jatah diisi ulang bila model agen sudah berganti, atau (selain kuota) sesudah autoRearmMinutes, maksimal autoRearmMax kali.
+  const rearm = exhausted && (modelChanged || (!quotaBlock && !!endedAt && nowMs - endedAt >= s.autoRearmMinutes * MIN && (job.autoRearms ?? 0) < s.autoRearmMax));
+  if (exhausted && !rearm) return { retry: false, code: 'jatah-habis' };
   // Kuota model habis: mengulang SEBELUM failover memindah model hanya membuang run dan membuat agen 'sibuk' sehingga failover tidak bisa berpindah. Tunggu model berganti.
   if (/quota|exceeded your current/i.test(String(job.blockReason ?? ''))) {
     if (job.blockAgentEntry && agentEntryNow && agentEntryNow === job.blockAgentEntry) return { retry: false, code: 'tunggu-failover' };
@@ -48,7 +56,20 @@ export function decideAutoRetry({ job, nowMs, paperclipOk, anotherActive, settin
   const ended = job.endedMs ?? 0;
   if (!ended || nowMs - ended > (quotaBlock ? 24 : s.autoRetryWindowHours) * HOUR) return { retry: false, code: 'terlalu-lama' };
   if (nowMs - ended < s.autoRetryAfterMinutes * MIN) return { retry: false, code: 'tunggu-pulih', waitMs: s.autoRetryAfterMinutes * MIN - (nowMs - ended) };
-  return { retry: true, code: 'coba-ulang', attempt: (job.autoRetries ?? 0) + 1 };
+  return { retry: true, code: 'coba-ulang', attempt: rearm ? 1 : (job.autoRetries ?? 0) + 1, rearm };
+}
+
+/**
+ * Jeda otomatis pemutus token dilanjutkan sendiri? Hanya bila jeda itu buatan pemutus (berkas settings terakhir ditulis oleh pemutus, bukan owner), sudah cukup lama,
+ * dan jatah lanjut-otomatis 24 jam belum habis. Jeda owner tidak pernah disentuh. Murni.
+ */
+export function decideAutoResume({ autoPause, settingsMtimeMs, nowMs, resumes = [], settings = {} }) {
+  const s = { ...SUSTAIN_DEFAULTS, ...settings };
+  if (!autoPause?.at) return { resume: false, code: 'bukan-jeda-otomatis' };
+  if (settingsMtimeMs > autoPause.at + 10_000) return { resume: false, code: 'jeda-owner' };
+  if (nowMs - autoPause.at < s.autoResumeMinutes * MIN) return { resume: false, code: 'tunggu', waitMs: s.autoResumeMinutes * MIN - (nowMs - autoPause.at) };
+  if (resumes.filter((t) => nowMs - t < 24 * HOUR).length >= s.autoResumeMax) return { resume: false, code: 'jatah-habis' };
+  return { resume: true, code: 'lanjut-otomatis' };
 }
 
 /**
