@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // usage-report.mjs — token usage for every division, counted from the first run ever recorded by Paperclip.
 // Usage: node scripts/usage-report.mjs [--json] [--api http://127.0.0.1:3177/api]
-import { runRow, aggregate, findWaste } from './usage-core.mjs';
+import { runRow, aggregate, findWaste, dayOf, FAILED } from './usage-core.mjs';
 
 const get = async (api, p) => { const r = await fetch(api + p, { signal: AbortSignal.timeout(60_000) }); if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`); return r.json(); };
 
@@ -21,7 +21,9 @@ export async function buildUsageReport(api = 'http://127.0.0.1:3177/api') {
     for (const i of issues) { const top = i.parentId && byId.get(i.parentId) ? byId.get(i.parentId) : i; issueMap[i.id] = /^EDU-\d+$/.test(top.identifier ?? '') ? top.identifier : /^EDU-\d+/.exec(top.title ?? '')?.[0] ?? null; }
     const rows = runs.map((r) => runRow(r, names, issueMap));
     const agg = aggregate(rows);
-    divisions.push({ division: c.name, ...agg, findings: findWaste(agg) });
+    // Baris ringkas per run (hari WIB, agent, konten, token): UI memfilter per hari/minggu/bulan dan per konten tanpa meminta ulang ke server.
+    const compact = rows.filter((r) => r.startedAt).map((r) => ({ d: dayOf(r.startedAt), a: r.agent, c: r.contentId, i: r.input, o: r.output, t: r.total, f: FAILED.has(r.status) ? 1 : 0 }));
+    divisions.push({ division: c.name, ...agg, findings: findWaste(agg), rows: compact });
   }
   return { generatedAt: new Date().toISOString(), note: 'Token dihitung dari run pertama yang tercatat di Paperclip. Run adapter langganan tertentu dapat melaporkan 0 token (tidak terukur).', divisions };
 }

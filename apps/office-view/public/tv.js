@@ -209,27 +209,31 @@ setInterval(() => { if (!overlay.hidden && st.tab === 'otonom') { st.autoAt = 0;
 async function loadUsage() {
   if (st.usageAt && Date.now() - st.usageAt < 20000) return;
   st.usageAt = Date.now();
-  try { st.usage = await jget('/api/inspect/usage'); } catch { st.usage = { error: true }; }
+  try { st.usage = await jget(`/api/inspect/usage?period=${st.usePeriod ?? 'hari'}&range=${st.useRange ?? '30'}`); } catch { st.usage = { error: true }; }
   if (st.tab === 'token' && !overlay.hidden) setKids(main, tokenTab());
 }
 const nf = (n) => Math.round(n ?? 0).toLocaleString('id-ID');
 const short = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' jt' : n >= 1e3 ? Math.round(n / 1e3) + ' rb' : String(Math.round(n ?? 0)));
 function bars(rows, labelOf, valOf, max) { return h('div', { class: 'tv-bars' }, rows.map((r) => h('div', { class: 'tv-bar-row', style: 'display:flex;align-items:center;gap:8px;margin:3px 0' }, h('span', { style: 'width:110px;flex:none' }, labelOf(r)), h('span', { style: `height:10px;border-radius:5px;background:#6aa9ff;width:${Math.max(2, Math.round((valOf(r) / (max || 1)) * 100))}%;max-width:55%` }), h('span', { class: 'sub' }, short(valOf(r)))))); }
+const PERIODS = [['hari', 'Per hari'], ['minggu', 'Per minggu'], ['bulan', 'Per bulan']];
+const RANGES = [['hari-ini', 'Hari ini'], ['7', '7 hari'], ['30', '30 hari'], ['semua', 'Semua']];
+const filterBtns = (list, key, cur) => h('span', { style: 'display:inline-flex;gap:4px;margin-right:12px' }, list.map(([k, l]) => h('button', { type: 'button', class: k === cur ? 'on' : '', style: 'cursor:pointer;border-radius:8px;padding:4px 10px;border:1px solid #334;background:' + (k === cur ? '#2563eb' : 'transparent') + ';color:#fff', onclick: () => { st[key] = k; st.usageAt = 0; loadUsage(); } }, l)));
 function tokenTab() {
   const d = st.usage; if (!d) return empty('Memuat…');
   if (d.error) return empty('Tidak bisa menghitung pemakaian token. Pastikan Paperclip hidup.');
   if (!d.divisions?.length) return empty('Belum ada run yang tercatat.');
-  return h('div', {}, lead('Token dihitung dari run PERTAMA yang pernah tercatat, bukan hanya sejak hari ini. "Terbuang" = token di run yang gagal. Run langganan tertentu bisa melaporkan 0 token (tidak terukur).'),
+  const per = st.usePeriod ?? 'hari'; const rng = st.useRange ?? '30';
+  return h('div', {}, h('div', { style: 'margin:0 0 10px' }, filterBtns(PERIODS, 'usePeriod', per), filterBtns(RANGES, 'useRange', rng)), lead('Token dihitung dari run PERTAMA yang pernah tercatat, bukan hanya sejak hari ini. "Terbuang" = token di run yang gagal. Run langganan tertentu bisa melaporkan 0 token (tidak terukur).'),
     ...d.divisions.map((v) => {
-      const t = v.total; const maxA = Math.max(...v.byAgent.map((a) => a.total), 1); const days = v.byDay.slice(-14); const maxD = Math.max(...days.map((x) => x.total), 1);
+      const t = v.total; const maxA = Math.max(...v.byAgent.map((a) => a.total), 1); const days = (v.series ?? v.byDay).slice(-31); const maxD = Math.max(...days.map((x) => x.total), 1); const ir = v.inRange ?? t;
       return h('div', {},
         h('h3', {}, `${v.division} · ${nf(t.total)} token`),
         h('div', { class: 'tv-grid' },
           card(h('h4', {}, 'Total'), h('p', {}, `Masuk ${nf(t.input)} · keluar ${nf(t.output)}`), h('p', { class: 'sub' }, `Cache dibaca ${nf(t.cached)} · ${t.runs} run · ${v.first?.slice(0, 10)} s/d ${v.last?.slice(0, 10)}`), h('p', { class: 'sub' }, `Terbuang di run gagal: ${nf(t.wastedTokens)} (${Math.round((t.wastedTokens / (t.total || 1)) * 100)}%)`)),
           card(h('h4', {}, 'Per agent'), bars(v.byAgent, (a) => a.key, (a) => a.total, maxA)),
           card(h('h4', {}, 'Per model'), bars(v.byModel, (m) => m.key.replace(/^google\//, '').replace(/^opencode\//, ''), (m) => m.total, Math.max(...v.byModel.map((m) => m.total), 1))),
-          card(h('h4', {}, '14 hari terakhir'), bars(days, (x) => x.key.slice(5), (x) => x.total, maxD))),
-        card(h('h4', {}, 'Konten paling boros'), (v.byContent ?? []).length ? h('ul', {}, v.byContent.slice(0, 8).map((c) => h('li', {}, `${c.key} · ${nf(c.total)} token · ${c.runs} run${c.failed ? ` · ${c.failed} gagal` : ''}`))) : h('p', { class: 'sub' }, 'Belum terpetakan.')),
+          card(h('h4', {}, per === 'hari' ? 'Per hari (31 terakhir)' : per === 'minggu' ? 'Per minggu (mulai Senin)' : 'Per bulan'), bars(days, (x) => (per === 'bulan' ? x.key : x.key.slice(5)), (x) => x.total, maxD))),
+        card(h('h4', {}, `Token per konten · ${RANGES.find((r) => r[0] === rng)?.[1] ?? rng} · total ${nf(ir.total)} (${ir.runs} run)`), (v.contents ?? []).length ? h('ul', {}, v.contents.map((c) => h('li', {}, `${c.key} · ${nf(c.total)} token · ${c.runs} run${c.wasted ? ` · terbuang ${nf(c.wasted)}` : ''} · ` + Object.entries(c.agents).sort((a, b) => b[1] - a[1]).map(([a, n]) => `${a} ${short(n)}`).join(', ')))) : h('p', { class: 'sub' }, 'Tidak ada run terpetakan pada rentang ini.')),
         card(h('h4', {}, 'Yang terasa boros'), (v.findings ?? []).length ? h('ul', {}, v.findings.map((f) => h('li', {}, h('b', {}, `[${f.severity}] `), `${f.finding}. ${f.evidence}. Saran: ${f.suggestion}.`))) : h('p', { class: 'sub' }, 'Tidak ada temuan.')));
     }));
 }

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { activityTimeline } from './status.mjs';
 import { summarizeProduction, productionStatus, cleanTitle, applyLive } from './production.mjs';
 import { buildUsageReport } from '../../scripts/usage-report.mjs';
+import { groupByPeriod, perContent, dayOf } from '../../scripts/usage-core.mjs';
 import { CONTENT_RE, RUN_KEY_RE, runDirOf, runKeyFor, latestRunKey, listRevisions, masterIdentifierOf, labelOf, revisionOf } from '../../scripts/run-registry.mjs';
 
 const TEXT_EXT = new Set(['.json', '.md', '.txt']);
@@ -133,9 +134,14 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
   /** Papan Kantor Otonom (baca-saja): status keputusan, brief otomatis terakhir, dan profil audiens dari analitik akun. */
   // Pemakaian token seluruh divisi sejak run pertama. Agregasi mahal (ratusan run), jadi di-cache 2 menit.
   let usageMemo = null; let usageAt = 0;
-  async function usageView() {
+  // period = hari|minggu|bulan (pengelompokan deret waktu); range = hari-ini|7|30|semua (batas untuk daftar per konten). Baris mentah tidak dikirim ke browser.
+  async function usageView(period = 'hari', range = 'semua') {
     if (!usageMemo || now() - usageAt > 120_000) { usageMemo = await buildUsageReport(base + '/api'); usageAt = now(); }
-    return { status: 200, body: usageMemo };
+    const per = ['hari', 'minggu', 'bulan'].includes(period) ? period : 'hari';
+    const back = { 'hari-ini': 0, 7: 6, 30: 29 }[range];
+    const fromDay = back === undefined ? '' : dayOf(new Date(now() - back * 86_400_000).toISOString());
+    const divisions = usageMemo.divisions.map(({ rows, ...v }) => ({ ...v, period: per, range, series: groupByPeriod(rows ?? [], per).slice(-60), contents: perContent(rows ?? [], fromDay).slice(0, 200), inRange: groupByPeriod((rows ?? []).filter((r) => !fromDay || r.d >= fromDay), 'bulan').reduce((a, x) => ({ total: a.total + x.total, runs: a.runs + x.runs, wasted: a.wasted + x.wasted }), { total: 0, runs: 0, wasted: 0 }) }));
+    return { status: 200, body: { ...usageMemo, divisions } };
   }
   async function autonomyView() {
     const dir = path.join(outputRoot, 'autonomy');
@@ -320,7 +326,7 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
       else if (p === '/api/inspect/approvals') r = await approvalsView();
       else if (p === '/api/inspect/autopost') r = await autopostView();
       else if (p === '/api/inspect/autonomy') r = await autonomyView();
-      else if (p === '/api/inspect/usage') r = await usageView();
+      else if (p === '/api/inspect/usage') r = await usageView(q('period'), q('range'));
       else if (p === '/api/inspect/issue') r = await issueView(q('id'));
       else if (p === '/api/inspect/files') r = await filesView(q('prod'), q('rev'));
       else if (p === '/api/inspect/board') r = await boardView(Math.min(50, Math.max(0, parseInt(q('limit'), 10) || 0)));

@@ -35,7 +35,7 @@ const bump = (map, key, row) => {
   map.set(key, a);
 };
 
-const dayOf = (iso, offsetMin = 420) => (iso ? new Date(Date.parse(iso) + offsetMin * 60_000).toISOString().slice(0, 10) : 'unknown');
+export const dayOf = (iso, offsetMin = 420) => (iso ? new Date(Date.parse(iso) + offsetMin * 60_000).toISOString().slice(0, 10) : 'unknown');
 
 /** Aggregate rows: totals, byAgent, byModel, byDay, byContent (top spenders), first/last run. */
 export function aggregate(rows) {
@@ -79,4 +79,25 @@ export function findWaste(agg, { minRuns = 5 } = {}) {
     if (c.runs >= 12 || share >= 0.1) out.push({ agent: '*', severity: c.runs >= 25 ? 'tinggi' : 'sedang', finding: `${c.key} memakan ${c.runs} run dan ${Math.round(share * 100)}% token`, evidence: `${c.total.toLocaleString('id-ID')} token, ${c.failed} run gagal`, suggestion: 'konten yang berputar lama sebaiknya dihentikan lebih dini dan diserahkan ke owner' });
   }
   return out.sort((a, b) => ({ tinggi: 0, sedang: 1, rendah: 2 })[a.severity] - ({ tinggi: 0, sedang: 1, rendah: 2 })[b.severity]);
+}
+
+/** Kunci periode dari hari "YYYY-MM-DD": hari = dirinya, bulan = "YYYY-MM", minggu = tanggal Senin minggu itu. */
+export function periodKey(day, period) {
+  if (period === 'bulan') return day.slice(0, 7);
+  if (period === 'minggu') { const d = new Date(day + 'T00:00:00Z'); const back = (d.getUTCDay() + 6) % 7; return new Date(d.getTime() - back * 86_400_000).toISOString().slice(0, 10); }
+  return day;
+}
+
+/** Kelompokkan baris ringkas {d,a,c,i,o,t,f} per periode (hari|minggu|bulan), urut waktu. */
+export function groupByPeriod(rows, period) {
+  const m = new Map();
+  for (const r of rows) { const k = periodKey(r.d, period); const a = m.get(k) ?? { key: k, runs: 0, total: 0, input: 0, output: 0, wasted: 0 }; a.runs++; a.total += r.t; a.input += r.i; a.output += r.o; if (r.f) a.wasted += r.t; m.set(k, a); }
+  return [...m.values()].sort((x, y) => x.key.localeCompare(y.key));
+}
+
+/** Token per konten (EDU-n) untuk baris dengan hari >= fromDay (tanpa batas bila kosong), terbesar dulu. */
+export function perContent(rows, fromDay = '') {
+  const m = new Map();
+  for (const r of rows) { if (!r.c || (fromDay && r.d < fromDay)) continue; const a = m.get(r.c) ?? { key: r.c, runs: 0, total: 0, input: 0, output: 0, wasted: 0, agents: {} }; a.runs++; a.total += r.t; a.input += r.i; a.output += r.o; if (r.f) a.wasted += r.t; a.agents[r.a] = (a.agents[r.a] ?? 0) + r.t; m.set(r.c, a); }
+  return [...m.values()].sort((x, y) => y.total - x.total);
 }
