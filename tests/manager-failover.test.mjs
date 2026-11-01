@@ -120,7 +120,9 @@ describe('Haiku untuk peran penilaian (Researcher, Verifier, QA)', () => {
       expect(cfg.agents[name].length).toBeGreaterThan(1); // cadangan gratis tetap ada
     }
     // Keputusan owner 23 Okt 2026: Copywriter memakai Haiku lebih dulu (model gratis menghasilkan carousel.json cacat); Designer tetap di model gratis.
-    expect(cfg.agents.Designer.some((e) => e.id === 'haiku')).toBe(false);
+    // Kuota gratis Gemini habis harian: Haiku jadi CADANGAN Designer (bukan prioritas utama), di belakang kedua Gemini dan di depan Nemotron yang tidak tersedia; failover kembali ke Gemini otomatis.
+    const dIds = cfg.agents.Designer.map((e) => e.id);
+    expect(dIds[0]).toBe('g35lite'); expect(dIds.indexOf('haiku')).toBeGreaterThan(dIds.indexOf('g3prev')); expect(dIds.indexOf('haiku')).toBeLessThan(dIds.indexOf('nemotron'));
     expect(cfg.agents.Copywriter[0].id).toBe('haiku'); expect(cfg.agents.Copywriter.length).toBeGreaterThan(1);
   });
 });
