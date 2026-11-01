@@ -236,7 +236,9 @@ async function main() {
       if (back) { writeState(name, st); return apply(name, back, `${back.label} tersedia lagi, kembali ke prioritas`); }
     }
     // Run yang dibatalkan (mis. agent sedang di-pause) bukan bukti kuota/model; yang dinilai adalah run terakhir yang benar-benar berjalan.
-    const last = allRuns.filter((r) => r.status !== 'cancelled')[0];
+    // Run yang baru jalan (percobaan ulang orkestrator) tidak boleh menutupi run sebelumnya yang gagal karena kuota: nilai run selesai terakhir (kasus Designer EDU-356, Gemini kuota habis tetapi dicoba ulang di model yang sama).
+    const notCancelled = allRuns.filter((r) => r.status !== 'cancelled' && r.status !== 'scheduled_retry');
+    const last = ['running', 'queued'].includes(notCancelled[0]?.status) ? (notCancelled.find((r) => !['running', 'queued'].includes(r.status)) ?? notCancelled[0]) : notCancelled[0];
     if (!last || Date.parse(last.startedAt ?? 0) <= st.switchedAtMs) { if (st.blocked && Object.keys(st.blocked).length !== Object.keys(readState(name).blocked ?? {}).length) writeState(name, st); return; }
     if (!['failed', 'error', 'timed_out'].includes(last.status)) return;
     const errText = `${last.error ?? ''} ${last.errorCode ?? ''}`;

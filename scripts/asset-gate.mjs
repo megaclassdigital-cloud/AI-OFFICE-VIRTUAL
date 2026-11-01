@@ -112,7 +112,7 @@ export function checkAssets({ design, templates, manifest, identifier, carousel 
         else if (!brandProven(a, t)) errors.push(`slide ${s.index}: logo "${file}" tidak terbukti milik merek "${a.brand ?? a.query}" (judul hasil: "${t.slice(0, 80)}")`);
       }
       // Logo EdukasiAI sendiri (slide CTA) berasal dari brand kit, bukan merek pihak lain yang harus ditangkap kode: tidak memicu syarat kind brand/product (kasus EDU-281 slide 8).
-      if (/logo|merek|brand/i.test(String(ideaOf.get(s.index) ?? '').replace(/(?:logo|merek|brand)?\s*edukasi\s?ai/gi, '')) && !['brand', 'product'].includes(a.kind)) errors.push(`slide ${s.index}: saran visual menyebut logo/merek, tetapi gambar "${file}" bertipe ${a.kind}; minta kind "brand" atau "product"`);
+      if (/logo|merek|brand/i.test(String(ideaOf.get(s.index) ?? '').replace(/(?:(?:logo|merek|brand)\s+(?:mark\s+)?)?edukasi\s?ai(?:\s+(?:brand|mark|logo|merek))*/gi, '')) && !['brand', 'product'].includes(a.kind)) errors.push(`slide ${s.index}: saran visual menyebut logo/merek, tetapi gambar "${file}" bertipe ${a.kind}; minta kind "brand" atau "product"`);
     }
   }
   return errors;

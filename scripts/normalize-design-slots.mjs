@@ -31,7 +31,7 @@ export function normalizeSlots(design, templates) {
 
 /**
  * Murni. Kata tekanan (emphasis) hanyalah gaya: bila kata itu tidak ada persis di slot teks mana pun, render ditolak dan satu putaran Designer penuh terbuang.
- * Rapikan mekanis: huruf besar/kecil dicocokkan ke teks asli; yang tetap tidak ditemukan dibuang. Teks slide TIDAK diubah.
+ * Rapikan mekanis: huruf besar/kecil dicocokkan ke teks asli; yang tetap tidak ditemukan dibuang. Teks slide TIDAK diubah. Slot tombol (action) dikecualikan: kata tekanan di dalamnya berwarna sama dengan latar tombol (kontras 1, kasus EDU-356 slide 6).
  * Mengembalikan { design, fixes:[{slide, from, to|null}] }.
  */
 export function pruneEmphasis(design, templates) {
@@ -40,7 +40,7 @@ export function pruneEmphasis(design, templates) {
   const out = { ...design, slides: (design?.slides ?? []).map((sl) => {
     if (!Array.isArray(sl.emphasis) || !sl.emphasis.length) return sl;
     const tpl = defs[sl.template];
-    const texts = Object.entries(sl.slots ?? {}).filter(([k]) => !tpl?.slots?.[k]?.type).map(([, v]) => String(v));
+    const texts = Object.entries(sl.slots ?? {}).filter(([k]) => !tpl?.slots?.[k]?.type && k !== 'action').map(([, v]) => String(v));
     const keep = [];
     for (const w of sl.emphasis) {
       if (texts.some((t) => t.includes(w))) { keep.push(w); continue; }
@@ -52,6 +52,34 @@ export function pruneEmphasis(design, templates) {
     return fixes.some((f) => f.slide === sl.index) ? { ...sl, emphasis: keep } : sl;
   }) };
   return { design: out, fixes };
+}
+
+/**
+ * Murni. Teks slot yang melebihi maxChars hanya karena titik penutup/spasi ganda dirapikan (kata tidak diubah); yang lebih panjang dibiarkan ditolak
+ * (render.mjs tidak memotong teks). Kasus EDU-356: subtitle 101 karakter dari batas 100 membuang satu putaran Designer penuh.
+ * Mengembalikan { design, fixes:[{slide, slot, from, to}] }.
+ */
+export function tightenText(design, templates) {
+  const defs = templates?.templates ?? templates ?? {};
+  const fixes = [];
+  const slides = (design?.slides ?? []).map((sl) => {
+    const slots = { ...(sl.slots ?? {}) };
+    for (const [k, v] of Object.entries(slots)) {
+      const max = defs[sl.template]?.slots?.[k]?.maxChars;
+      if (!max || typeof v !== 'string' || v.length <= max) continue;
+      let t = v.replace(/\s{2,}/g, ' ').trim();
+      if (t.length > max) t = t.replace(/[.\s]+$/, '');
+      if (t.length > max) { // kalimat terakhir dibuang bila sisanya masih utuh dan memadai (R-FAKTA membolehkan memendekkan); tidak pernah memotong di tengah kalimat
+        const parts = t.split(/(?<=[.!?])\s+/);
+        while (parts.length > 1 && parts.join(' ').length > max) parts.pop();
+        const cut = parts.join(' ').replace(/[.\s]+$/, '');
+        if (cut.length <= max && cut.length >= max * 0.5) t = cut;
+      }
+      if (t.length <= max && t !== v) { slots[k] = t; fixes.push({ slide: sl.index, slot: k, from: v.length, to: t.length }); }
+    }
+    return fixes.some((f) => f.slide === sl.index) ? { ...sl, slots } : sl;
+  });
+  return { design: { ...design, slides }, fixes };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

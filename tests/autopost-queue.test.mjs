@@ -79,6 +79,21 @@ describe('antrean autoposter dari approval owner', () => {
     const igDead = [1, 2, 3].map((i) => ({ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: ago(600 + i) }));
     expect(nextToPost({ candidates, ledger: igDead, settings: both, nowMs: NOW }).pick).toMatchObject({ platform: 'tiktok', candidate: { content: 'EDU-1' } });
   });
+  it('nextToPost: satu konten = satu paket IG lalu TikTok; konten berikutnya menunggu paket selesai', () => {
+    const out = makeTmp(); makeContent(out, { content: 'EDU-1', at: '2026-10-16T07:00:00Z' }); makeContent(out, { content: 'EDU-2', at: '2026-10-16T08:00:00Z' });
+    const { candidates } = approvedCandidates({ outputs: out, approvalsDir: path.join(out, 'approvals'), sinceMs: SINCE });
+    const both = { platforms: { instagram: { live: true, maxPerDay: 6 }, tiktok: { live: true, maxPerDay: 6 } } };
+    const ago = (m) => new Date(NOW - m * 60_000).toISOString();
+    expect(nextToPost({ candidates, ledger: [], settings: both, nowMs: NOW }).pick).toMatchObject({ platform: 'instagram', candidate: { content: 'EDU-1' } });
+    const igDone = [{ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'diposting', at: ago(300) }];
+    expect(nextToPost({ candidates, ledger: igDone, settings: both, nowMs: NOW }).pick).toMatchObject({ platform: 'tiktok', candidate: { content: 'EDU-1' } });
+    // IG gagal baru saja: paket EDU-1 menunggu jeda, EDU-2 TIDAK mendahului
+    const igFail = [{ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: ago(2) }];
+    expect(nextToPost({ candidates, ledger: igFail, settings: both, nowMs: NOW }).pick).toBeNull();
+    // IG gagal 3x (jatah habis, menunggu owner): TikTok EDU-1 tidak jalan sendiri, tetapi tidak menyumbat; EDU-2 berikutnya
+    const igDead = [1, 2, 3].map((i) => ({ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: ago(600 + i) }));
+    expect(nextToPost({ candidates, ledger: igDead, settings: both, nowMs: NOW }).pick).toMatchObject({ platform: 'tiktok', candidate: { content: 'EDU-1' } });
+  });
   it('status memuat hitung mundur per platform dan jumlah konten lama yang diabaikan', () => {
     const posted = [{ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'diposting', at: new Date(NOW - 3600_000).toISOString() }];
     const st = buildStatus({ settings: { autopostSince: '2026-10-16T06:00:00Z', platforms: { instagram: { live: true, maxPerDay: 6 } } }, ledger: posted, candidates: [{ content: 'EDU-2' }], ignored: [{}, {}], blocked: [], nowMs: NOW });

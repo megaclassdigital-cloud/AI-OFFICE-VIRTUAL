@@ -52,6 +52,8 @@ export function summarizeRuns(runs, nowMs, limits) {
   for (const r of runs) {
     // Run yang dibatalkan sebelum berjalan (mis. agent sedang di-pause) tidak memakai kuota model: tidak dihitung.
     if (r.status === 'cancelled') continue;
+    // Run gagal yang tidak mencatat token sama sekali (kuota/login/model tak tersedia ditolak di awal) tidak memakai apa pun: tidak dihitung, supaya agent tidak di-pause oleh kegagalan yang bukan pemakaian.
+    if (['failed', 'timed_out'].includes(r.status) && r.usageJson && !(Number(r.usageJson.inputTokens) > 0) && !(Number(r.usageJson.outputTokens) > 0)) continue;
     const s = Date.parse(r.startedAt ?? '');
     if (!Number.isFinite(s) || s < dayStart || s > nowMs) continue;
     const f = r.finishedAt ? Date.parse(r.finishedAt) : nowMs; // run berjalan dihitung sampai sekarang

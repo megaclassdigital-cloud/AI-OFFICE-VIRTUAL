@@ -8,8 +8,8 @@
       "maxMinutesPerAgentPerDay": 240
     },
     "Designer": {
-      "maxRunsPerAgentPerDay": 60,
-      "maxMinutesPerAgentPerDay": 240
+      "maxRunsPerAgentPerDay": 120,
+      "maxMinutesPerAgentPerDay": 600
     }
   }
 }

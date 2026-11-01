@@ -135,7 +135,7 @@ export async function postInstagram({ page, pkg, evidenceDir, log = () => {}, on
   try {
     prep = await prepareInstagram({ page, pkg, evidenceDir, dryRun: false, log });
     await onBeforeShare();
-    await prep.kit.click(prep.share, 'Share', { allowFinal: true });
+    await prep.kit.click(prep.share, 'Share', { allowFinal: true, timeout: 60000 }); // laptop lambat: Share pernah gagal actionability 15 dtk (EDU-243)
     clicked = true;
     try {
       await page.locator(DIALOG).getByText(SUCCESS_RE).first().waitFor({ state: 'visible', timeout: 90000 });

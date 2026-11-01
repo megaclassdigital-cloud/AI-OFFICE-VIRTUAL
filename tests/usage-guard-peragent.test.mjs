@@ -51,3 +51,17 @@ describe('batas per agent (perAgent)', () => {
     expect((await enforce({ companyId: 'c', limitsRaw: { maxRunsPerAgentPerDay: 6 }, nowMs: NOW, deps: d2 })).paused).toEqual(['r']);
   });
 });
+
+describe('run gagal tanpa token tidak dihitung', () => {
+  it('failed tanpa input/output token diabaikan; failed yang memakai token tetap dihitung', async () => {
+    const base = { agentId: 'd', startedAt: '2026-10-09T01:00:00Z', finishedAt: '2026-10-09T01:01:00Z' };
+    const runs = [
+      ...Array.from({ length: 5 }, () => ({ ...base, status: 'failed', usageJson: { model: 'x' } })),
+      ...Array.from({ length: 5 }, () => ({ ...base, status: 'failed', usageJson: { inputTokens: null } })),
+      { ...base, status: 'failed', usageJson: { inputTokens: 1000, outputTokens: 5 } },
+    ];
+    const { deps, log } = mk(runs, { d: 'Designer' });
+    await enforce({ companyId: 'c', limitsRaw: { maxRunsPerAgentPerDay: 3, timezoneOffsetMinutes: 0 }, deps, nowMs: NOW });
+    expect(log.paused).toEqual([]);
+  });
+});
