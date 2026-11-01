@@ -6,6 +6,10 @@
     "Manager": {
       "maxRunsPerAgentPerDay": 40,
       "maxMinutesPerAgentPerDay": 240
+    },
+    "Designer": {
+      "maxRunsPerAgentPerDay": 60,
+      "maxMinutesPerAgentPerDay": 240
     }
   }
 }
