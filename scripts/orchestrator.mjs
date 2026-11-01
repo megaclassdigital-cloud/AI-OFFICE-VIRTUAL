@@ -612,7 +612,7 @@ async function gatherFacts(job, state) {
     // QA yang menandai issue-nya 'blocked' setelah menulis vonis penolakan (qa-result.json dengan returnTo) tetap harus DIBACA: itu putaran revisi, bukan tahap terhalang.
     if (!output && (['in_review', 'done'].includes(status) || (status === 'blocked' && STAGES[job.stageIndex] === 'qa'))) output = checkOutput(job, STAGES[job.stageIndex]);
     // Salinan keluaran yang SUDAH diterima gerbang (sidecar .accepted): agen yang masih hidup tidak bisa menimpa keputusan yang sudah diambil.
-    if (output?.ok) { try { const p = outPathFor(runKeyOf(job), STAGES[job.stageIndex]); if (!existsSync(p + '.accepted')) writeFileSync(p + '.accepted', readFileSync(p)); } catch { /* kosmetik */ } }
+    if (output?.ok) { try { const p = outPathFor(runKeyOf(job), STAGES[job.stageIndex]); const acc = p + '.accepted'; if (!existsSync(acc) || statSync(acc).mtimeMs < (job.stageStartedMs ?? 0)) writeFileSync(acc, readFileSync(p)); /* .accepted dari putaran sebelum tahap ini dimulai ulang sudah basi: tanpa ini keluaran baru ditimpa yang lama (EDU-356) */ } catch { /* kosmetik */ } }
   }
   if (job.phase === 'planning' && managerFailed && !order?.ok) return { order, managerFinished: false, managerFailedError: managerFailed.error ?? managerFailed.status, succeeded, stage, nowMs: now };
   // Ringkasan hasil Verifier (hanya saat tahap itu selesai & lolos gerbang) untuk keputusan kembali ke Researcher.
