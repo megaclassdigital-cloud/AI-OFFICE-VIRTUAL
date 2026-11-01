@@ -106,6 +106,10 @@ describe('checkAssets (pemeriksaan ketat aset)', () => {
     const car = { slides: [{ index: 1, visualIdea: 'logo Claude' }] };
     expect(run({ assets: [{ ...goodLogo, kind: 'photo', status: 'owner-supplied' }] }, car).join()).toMatch(/minta kind "brand"/);
   });
+  it('logo EdukasiAI sendiri (slide CTA) tidak memicu syarat kind brand/product', () => {
+    const car = { slides: [{ index: 1, visualIdea: 'Logo EdukasiAI dengan ikon simpan dan bagikan' }] };
+    expect(run({ assets: [{ ...goodLogo, kind: 'photo', status: 'owner-supplied' }] }, car)).toEqual([]);
+  });
   it('placeholder tata letak di brand/ ditolak', () => {
     const d = { slides: [{ index: 2, template: 'hero-cover', slots: { hero: 'brand/hero-1.png', title: 'y' } }] };
     expect(run({ assets: [] }, null, d).join()).toMatch(/placeholder/);
