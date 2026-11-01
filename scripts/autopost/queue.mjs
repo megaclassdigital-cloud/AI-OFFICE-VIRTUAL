@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { packageContentHash } from '../../plugins/aao-approval-gate/src/content-hash.js';
 import { CONTENT_RE, contentOf, runDirOf, runKeyForMaster } from '../run-registry.mjs';
-import { canPostLive, cooldownStatus, formatRemaining, ledgerBlocks, mergeAutopostSettings } from './guards.mjs';
+import { canPostLive, cooldownStatus, formatRemaining, ledgerBlocks, liveFailures, mergeAutopostSettings } from './guards.mjs';
 
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8').replace(/^﻿/, '')); } catch { return null; } };
 
@@ -62,7 +62,7 @@ export function approvedCandidates({ outputs, approvalsDir, sinceMs }) {
 export function nextToPost({ candidates, ledger, settings, nowMs, platforms }) {
   const s = mergeAutopostSettings(settings); const blocked = [];
   const live = (platforms ?? Object.keys(s.platforms)).filter((p) => s.platforms[p]?.live === true);
-  const failCount = (content, platform) => (ledger ?? []).filter((e) => e.mode === 'live' && e.content === content && e.platform === platform && e.status === 'gagal').length;
+  const failCount = (content, platform) => liveFailures(ledger, content, platform).length;
   const check = (c, platform) => canPostLive({ settings: s, platform, ledger, content: c.content, approval: { approved: true, hashMatches: c.hashMatches }, nowMs });
   for (const c of candidates) {
     if (c.hashMatches !== true) { for (const platform of live) blocked.push({ platform, content: c.content, reasons: check(c, platform).reasons }); continue; }

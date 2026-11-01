@@ -169,3 +169,15 @@ describe('kebijakan 1 posting per hari + urgen (keputusan owner 24 Okt 2026)', (
     expect(c.ready).toBe(false); expect(c.nextAllowedAt).toBe(new Date(day(24)).toISOString());
   });
 });
+
+describe('reset kegagalan oleh owner (catatan "direset")', () => {
+  const f = (min) => ({ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: new Date(NOW - min * 60_000).toISOString() });
+  const reset = (min) => ({ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'direset', at: new Date(NOW - min * 60_000).toISOString() });
+  it('kegagalan sebelum reset tidak dihitung; sesudah reset dihitung lagi; bukti tetap di ledger', () => {
+    const three = [f(400), f(300), f(200)];
+    expect(canPostLive({ settings: live(), platform: 'instagram', ledger: three, content: 'EDU-1', approval: OK, nowMs: NOW }).ok).toBe(false);
+    expect(canPostLive({ settings: live(), platform: 'instagram', ledger: [...three, reset(100)], content: 'EDU-1', approval: OK, nowMs: NOW }).ok).toBe(true);
+    const again = canPostLive({ settings: live(), platform: 'instagram', ledger: [...three, reset(100), f(50)], content: 'EDU-1', approval: OK, nowMs: NOW });
+    expect(again.ok).toBe(true); // 1 kegagalan baru, jeda coba ulang 10 menit sudah lewat
+  });
+});

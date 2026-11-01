@@ -35,6 +35,16 @@ export function ledgerBlocks(ledger, content, platform) {
   return (ledger ?? []).find((e) => e.mode === 'live' && e.content === content && e.platform === platform && BLOCKING.includes(e.status)) ?? null;
 }
 
+/**
+ * Kegagalan LIVE sebelum terkirim untuk konten x platform yang masih dihitung. Catatan status "direset" (ditulis setelah penyebabnya diperbaiki dan dibuktikan) menghapus hitungan
+ * kegagalan SEBELUMNYA dari jatah (maxFailures), tanpa menghapus bukti kegagalannya dari ledger.
+ */
+export function liveFailures(ledger, content, platform) {
+  const mine = (ledger ?? []).filter((e) => e.mode === 'live' && e.content === content && e.platform === platform);
+  const lastReset = Math.max(0, ...mine.filter((e) => e.status === 'direset').map((e) => Date.parse(e.at) || 0));
+  return mine.filter((e) => e.status === 'gagal' && (Date.parse(e.at) || 0) > lastReset);
+}
+
 /** Jeda (menit) antar posting untuk satu platform: minGapMinutes platform bila ada, selain itu cooldownHours global. */
 export const gapMinutes = (settings, platform) => {
   const s = mergeAutopostSettings(settings);
@@ -83,7 +93,7 @@ export function canPostLive({ settings, platform, ledger, content, approval, now
   else if (approval.hashMatches !== true) reasons.push('isi konten berubah setelah approval (hash tidak cocok)');
   const dup = ledgerBlocks(ledger, content, platform);
   if (dup) reasons.push(`sudah tercatat ${dup.status} pada ${dup.at} (tidak dikirim ulang${dup.status === 'tidak_pasti' ? '; owner perlu memeriksa hasilnya' : ''})`);
-  const fails = (ledger ?? []).filter((e) => e.mode === 'live' && e.content === content && e.platform === platform && e.status === 'gagal');
+  const fails = liveFailures(ledger, content, platform);
   if (fails.length >= s.maxFailures) reasons.push(`gagal ${fails.length}x sebelum terkirim; butuh pemeriksaan owner`);
   else if (fails.length) {
     const wait = Math.max(...fails.map((e) => Date.parse(e.at))) + s.retryAfterMinutes * 60_000 - nowMs;
