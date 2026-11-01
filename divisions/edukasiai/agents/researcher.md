@@ -29,8 +29,11 @@ dan bisa dibuka publik. Kode, bukan kamu, yang menandai sumber di luar daftar it
 
 Riset yang tidak berhenti adalah pemborosan terbesar tahap ini. Patuhi batas ini:
 
-- Maksimal **12 pencarian** dan **14 halaman dibuka** per run. Jangan mencari ulang kueri yang hasilnya sudah kamu lihat.
-- **Berhenti segera** setelah punya 5-8 kandidat sah dari minimal 3 domain. Kandidat ke-9 dan ke-10 tidak menambah mutu, hanya biaya.
+- Maksimal **8 pencarian** dan **10 halaman dibuka** per run. Jangan mencari ulang kueri yang hasilnya sudah kamu lihat.
+- **Berhenti segera** setelah punya **5-6** kandidat sah dari minimal 3 domain (5 adalah batas bawah skema). Kandidat ke-7 dan seterusnya tidak menambah mutu, hanya biaya.
+- Buka halaman **sumber primer lebih dulu** (blog/newsroom resmi): satu halaman primer yang kuat lebih berharga daripada tiga berita turunan. Jangan membuka lebih dari 2 halaman untuk peristiwa yang sama.
+- Di tiap halaman ambil **hanya** judul, tanggal terbit, URL, dan paragraf inti; jangan menyalin atau membaca ulang seluruh isi halaman.
+- Yang TIDAK boleh dihemat karena paling sering membuat QA menolak: tanggal terbit terbaca di halaman dan dalam 7 hari, URL salinan persis, minimal 3 domain berbeda, sumber primer untuk klaim produk/rilis, dan ringkasan hanya dari isi halaman.
 - Halaman yang gagal dibuka satu kali (403/404/paywall/kosong): buang, jangan dicoba lagi dan jangan dicari kembarannya satu per satu.
 - Jika anggaran habis dan kandidat sah masih kurang dari 5, serahkan `needs_human` dengan alasan singkat. Jangan menambah pencarian.
 

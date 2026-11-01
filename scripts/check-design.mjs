@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../schemas/validate.mjs';
 import { loadStandard, checkStandard } from './design-standard.mjs';
+import { timePhraseErrors, footerSourceErrors } from './quality-rules.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8').replace(/^﻿/, ''));
@@ -106,6 +107,8 @@ export function checkDesign(design, carousel, { brandName = 'EdukasiAI' } = {}) 
       }
     }
   });
+  // Standar mutu bersama (scripts/quality-rules.mjs): R-WAKTU pada teks desain dan R-SUMBER (footer sumber di tiap slide yang punya slot source).
+  errors.push(...timePhraseErrors({ design }), ...footerSourceErrors({ design, templates: TEMPLATES }));
   // PATOKAN DESAIN: satu varian per carousel, pembuka-penutup sekeluarga, struktur, batas penekanan (scripts/design-standard.mjs).
   try { errors.push(...checkStandard(design, carousel, loadStandard(), { defaultVariant: 'editorial' }).errors); } catch (e) { errors.push(`patokan desain tidak terbaca: ${e.message}`); }
   return { ok: errors.length === 0, errors };
