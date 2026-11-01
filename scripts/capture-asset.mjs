@@ -363,6 +363,7 @@ export async function main(argv) {
   const engines = (get('--engines') ?? 'google,bing').split(',').filter((n) => ENGINES[n]);
   const state = { blocked: new Set() };
   let queried = 0;
+  const usedSourceUrls = new Set(); // gambar utama satu sumber hanya boleh dipakai SATU slide; slide foto lain dicari (kasus EDU-356: 4 slide memakai gambar yang sama)
   const PACE_MS = Number(process.env.AAO_CAPTURE_PACE_MS ?? 9000);
   try {
     for (const req of requests) {
@@ -406,10 +407,11 @@ export async function main(argv) {
       let sourceNote = null;
       if (['photo', 'product'].includes(req.kind) && !argv.includes('--no-source')) {
         const src = pickSource({ slideIndex: req.slide, ...srcData });
-        if (src) {
+        if (src && usedSourceUrls.has(src.url)) sourceNote = `sumber primer (${src.id}) sudah dipakai slide lain; dicari lewat pencarian gambar`;
+        else if (src) {
           await ensurePage();
           const s = await fromSource(page, src, out).catch((e) => ({ ok: false, reason: `galat: ${String(e?.message ?? e).slice(0, 80)}` }));
-          if (s.ok) { manifest.assets.push({ ...entry, status: 'captured', engine: 'sumber-primer', source: src.url, sourceId: src.id, imageUrl: s.imageUrl, title: s.title, capturedAt: new Date().toISOString() }); continue; }
+          if (s.ok) { usedSourceUrls.add(src.url); manifest.assets.push({ ...entry, status: 'captured', engine: 'sumber-primer', source: src.url, sourceId: src.id, imageUrl: s.imageUrl, title: s.title, capturedAt: new Date().toISOString() }); continue; }
           sourceNote = `sumber primer (${src.id}): ${s.reason}`;
         }
       }
