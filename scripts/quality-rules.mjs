@@ -12,6 +12,10 @@ export const RULES = Object.freeze([
   { id: 'R-FAKTA', owner: 'designer', check: 'kode', text: 'Teks desain tidak menambah angka, nama, atau fakta di luar carousel.json (boleh memendekkan).' },
   { id: 'R-SUMBER-FAKTA', owner: 'researcher', check: 'kode', text: 'Setiap klaim punya sumber terverifikasi dengan URL dan tanggal dalam rentang brief.' },
   { id: 'R-ASET', owner: 'designer', check: 'kode', text: 'Gambar berasal dari tangkapan kode; logo/produk asli untuk merek yang disebut (kind brand/product).' },
+  { id: 'R-ANGLE', owner: 'copywriter', check: 'kode', text: 'Satu angle per konten (tribalism, job_threat, hot_take) sesuai penugasan brief; syarat per angle ditegakkan scripts/content-rules-v2.mjs.' },
+  { id: 'R-HOOK', owner: 'copywriter', check: 'kode', text: 'Slide 1 pertanyaan atau pernyataan yang menyentil audiens, bukan judul berita formal.' },
+  { id: 'R-CTA', owner: 'copywriter', check: 'kode', text: 'Slide terakhir sesuai ctaType; CTA kata kunci dilarang sampai owner memutuskan.' },
+  { id: 'R-KLAIM', owner: 'qa', check: 'llm', text: 'Angle provokatif tidak melewati batas fakta (tanpa serangan personal, tanpa menakut-nakuti tanpa sumber, opini berlabel).' },
   { id: 'R-VISUAL', owner: 'qa', check: 'llm', text: 'Layout, foto, dan font cocok dengan gambar acuan owner (hanya dinilai QA setelah semua cek kode lolos).' },
 ]);
 

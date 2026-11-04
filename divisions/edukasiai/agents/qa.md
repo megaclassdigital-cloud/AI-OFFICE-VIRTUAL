@@ -146,6 +146,10 @@ Pesan galat dan catatan revisi selalu berformat `slide N: [R-xx] seharusnya ...,
 | R-FAKTA | Designer | kode | Teks desain tidak menambah angka, nama, atau fakta di luar `carousel.json` (boleh memendekkan). |
 | R-SUMBER-FAKTA | Researcher | kode | Tiap klaim punya sumber terverifikasi (URL dan tanggal dalam rentang brief). |
 | R-ASET | Designer | kode | Gambar dari tangkapan kode; logo/produk asli untuk merek yang disebut (`kind` brand/product). |
+| R-ANGLE | Copywriter | kode | Satu angle per konten sesuai `contentMeta.angleType` yang ditugaskan brief (tribalism, job_threat, hot_take). Tribalism: pembanding di slide 1 dan CTA A/B. Job_threat: tanpa angka pekerjaan tanpa sumber. Hot_take: berlabel opini. |
+| R-HOOK | Copywriter | kode | Slide 1 berupa pertanyaan atau pernyataan yang menyentil audiens, bukan judul berita formal; saran visual slide 1 tanpa logo. |
+| R-CTA | Copywriter | kode | Slide terakhir sesuai `contentMeta.ctaType` (ab_choice, question, save_share). CTA kata kunci ("Komen KATA buat dapat link") dilarang sampai owner memutuskan mekanisme pemenuhannya. |
+| R-KLAIM | QA | llm | Angle provokatif tidak melewati batas fakta: tidak menyerang individu, tidak menakut-nakuti tanpa sumber, opini tidak dibingkai sebagai fakta. Dinilai QA setelah semua cek kode lolos. |
 | R-VISUAL | QA | penilaian | Layout, foto, dan font cocok dengan gambar acuan owner; hanya dinilai setelah semua cek kode lolos. |
 
 **Cara QA menolak (agar dimengerti semua divisi):**

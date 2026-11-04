@@ -1028,10 +1028,10 @@
       "deps": [
         "E5.0"
       ],
-      "status": "TODO",
+      "status": "DONE",
       "attempts": 0,
       "max_attempts": 3,
-      "evidence": "",
+      "evidence": "reports/build/E5.6.md",
       "notes": ""
     },
     {

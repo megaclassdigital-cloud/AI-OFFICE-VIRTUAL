@@ -33,7 +33,7 @@ Penentuan angle dilakukan **kode** (lihat E5.7), bukan LLM. Copywriter menulis s
 
 ## 4. Aturan baru untuk katalog (`scripts/quality-rules.mjs`)
 
-- `R-ANGLE` (copywriter, kode): `contentMeta.angle` ada dan salah satu dari tiga angle; angle `tribalism` memuat dua nama tools; `hot_take` memuat label opini; `job_threat` tidak memuat angka tanpa sumber pada slide yang sama.
+- `R-ANGLE` (copywriter, kode): `contentMeta.angleType` ada dan salah satu dari tiga angle; angle `tribalism` memuat dua nama tools; `hot_take` memuat label opini; `job_threat` tidak memuat angka tanpa sumber pada slide yang sama.
 - `R-HOOK` (copywriter, kode): slide 1 berupa kalimat tanya atau pernyataan; tidak memuat nama media/judul berita formal; tidak diawali "Berita"/"Update".
 - `R-CTA` (copywriter, kode): slide terakhir sesuai salah satu `ctaType` yang diizinkan; `keyword_link` ditolak selama pengaturan `ctaKeywordEnabled` bernilai false.
 - `R-KLAIM` (QA, llm): angle provokatif tidak boleh melewati batas fakta; QA menilai setelah semua cek kode lolos.

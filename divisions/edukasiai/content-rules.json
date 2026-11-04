@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "description": "Aturan konten v2 (ADR-0006, docs/CONTENT-RULES-V2.md). Dibaca KODE di gerbang Copywriter; bukan instruksi LLM.",
+  "enforceFromIso": "2026-11-05T00:00:00Z",
+  "angleTypes": ["tribalism", "job_threat", "hot_take"],
+  "hookTypes": ["question", "statement", "contrast"],
+  "ctaTypes": ["ab_choice", "question", "save_share"],
+  "ctaKeywordEnabled": false,
+  "exploration": 0.3,
+  "maxConsecutiveSameAngle": 2,
+  "minSamples": 5
+}

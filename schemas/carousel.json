@@ -81,6 +81,55 @@
           }
         }
       }
+    },
+    "contentMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "angleType",
+        "hookType",
+        "ctaType",
+        "topic"
+      ],
+      "description": "Metadata konten v2 (ADR-0006): dipakai digest engagement untuk membandingkan angle, hook, dan CTA. angleType ditugaskan brief.",
+      "properties": {
+        "angleType": {
+          "type": "string",
+          "enum": [
+            "tribalism",
+            "job_threat",
+            "hot_take"
+          ]
+        },
+        "hookType": {
+          "type": "string",
+          "enum": [
+            "question",
+            "statement",
+            "contrast"
+          ]
+        },
+        "ctaType": {
+          "type": "string",
+          "enum": [
+            "ab_choice",
+            "question",
+            "save_share"
+          ]
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "productTag": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 60
+        }
+      }
     }
   },
   "$defs": {

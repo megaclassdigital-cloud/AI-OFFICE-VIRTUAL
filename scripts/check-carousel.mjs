@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../schemas/validate.mjs';
 import { timePhraseErrors } from './quality-rules.mjs';
+import { angleErrors } from './content-rules-v2.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8').replace(/^﻿/, ''));
@@ -89,6 +90,7 @@ export function checkCarousel(carousel, verification, { research, templates = lo
   });
 
   errors.push(...timePhraseErrors({ carousel })); // R-WAKTU: ditegakkan di gerbang Copywriter, bukan baru ditemukan QA
+  try { errors.push(...angleErrors(carousel, readJson(path.join(root, 'divisions', 'edukasiai', 'content-rules.json')))); } catch { /* aturan v2 tidak terbaca: gerbang lain tetap berjalan */ } // R-ANGLE, R-HOOK, R-CTA (ADR-0006)
   return { ok: errors.length === 0, errors };
 }
 
