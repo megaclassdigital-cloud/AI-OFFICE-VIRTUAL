@@ -1,12 +1,12 @@
 # STATUS
 
 > File ini dibuat otomatis oleh `node scripts/loop-status.js --write-status`. Jangan diedit manual.
-> Terakhir diperbarui: 2026-10-08T19:37:46.250Z
+> Terakhir diperbarui: 2026-11-04T16:22:27.354Z
 
 **Status loop:** DONE — Selesai sejauh dapat tanpa owner. MVP BELUM terbukti (AC1.2, AC1.3, AC2.4): lihat reports/LOOP-FINAL.md dan loop/OWNER-QUEUE.md
-**Task berikutnya:** (tidak ada)
-**Ringkasan:** 61 DONE · 0 IN_PROGRESS · 0 TODO · 7 BLOCKED · 1 OWNER · 1 SKIPPED
-**Antrian owner:** 6 item terbuka (loop/OWNER-QUEUE.md) · **Keputusan tercatat:** 17 (loop/DECISIONS.md)
+**Task berikutnya:** E5.1 — Skema snapshot engagement + penyimpanan idempoten + validasi
+**Ringkasan:** 62 DONE · 0 IN_PROGRESS · 9 TODO · 7 BLOCKED · 2 OWNER · 1 SKIPPED
+**Antrian owner:** 10 item terbuka (loop/OWNER-QUEUE.md) · **Keputusan tercatat:** 21 (loop/DECISIONS.md)
 
 ## Progres per fase
 
@@ -22,6 +22,7 @@
 | 2 — Approval dan KPI | 13 | 16 |
 | 3 — Hardening dan serah terima | 8 | 9 |
 | 4 — Office View (UI kantor dinamis) | 5 | 7 |
+| 5 — Engagement dan perusahaan otonom | 1 | 11 |
 
 ## BLOCKED / menunggu owner
 
@@ -35,4 +36,5 @@
 | FIX-G1-07 | Buktikan API Paperclip menolak done/cancelled dari kredensial agent (uji dengan agent nyata) | BLOCKED | Butuh run agent nyata (E1.2/O-004): uji bahwa API Paperclip menolak done dari kredensial agent |
 | FIX-G1-10 | Kebijakan kandidat 403 (D-009): putusan owner | BLOCKED | Keputusan owner (O-008, D-009) |
 | FIX-G3-02 | Token owner dan tool-roles.json di luar jangkauan tulis agent + reload plugin live + uji sandbox (gabung FIX-G2-01b) | BLOCKED | Digabung dengan FIX-G2-01b (O-007) |
+| E5.10 | Mekanisme pemenuhan CTA kata kunci (keputusan owner O-011) | OWNER | Menunggu owner: balas manual / Graph API / tidak dipakai |
 

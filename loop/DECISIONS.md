@@ -179,3 +179,14 @@ Label: `AUTO` (mudah dibalik) · `REVIEW-OWNER` (owner perlu melihat di laporan 
 - REVIEW-OWNER: risiko ketentuan layanan Instagram/TikTok (otomatisasi browser) diterima owner; lihat ADR-0005 Konsekuensi.
 - Biaya membalik: sedang (kode posting dapat dimatikan lewat kill switch atau dihapus; akun platform tidak dapat dipulihkan bila dibatasi)
 - Label: REVIEW-OWNER
+
+## D-021 — Engagement-first, pengukuran dulu, perusahaan otonom bertahap (usulan, 2026-11-04)
+- Sumber: percakapan owner (4 Nov 2026); rincian di docs/decisions/ADR-0006-engagement-first-dan-perusahaan-otonom.md dan docs/CONTENT-RULES-V2.md.
+- Pengukuran engagement berbasis kode, hanya-baca, dengan bukti tangkapan layar; kesimpulan statistik ditolak bila n < 5 per kelompok.
+- Pemilihan angle/topik oleh KODE; Product Manager awal = laporan mingguan kecil dengan kutipan id metrik wajib; Telemetry Logger = skrip.
+- Brand kedua (megaclassdigital) ditunda sampai data >= 3-4 minggu dan stabilitas pipeline.
+- Shortlink pay-per-click TIDAK direkomendasikan sekarang (alasan di ADR-0006 butir 6).
+- CTA kata kunci dilarang sampai owner memutuskan mekanisme pemenuhan.
+- REVIEW-OWNER: persetujuan atas ADR-0006 dan tiga keputusan di OWNER-QUEUE O-010..O-012.
+- Biaya membalik: rendah (dokumen dan modul kode baru; tidak mengubah kode Paperclip)
+- Label: REVIEW-OWNER

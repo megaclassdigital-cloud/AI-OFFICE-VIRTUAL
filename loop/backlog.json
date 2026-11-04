@@ -942,6 +942,150 @@
       "max_attempts": 3,
       "evidence": "",
       "notes": "Digabung dengan FIX-G2-01b (O-007)"
+    },
+    {
+      "id": "E5.0",
+      "phase": "5 — Engagement dan perusahaan otonom",
+      "title": "ADR-0006 dan aturan konten v2 tertulis (docs/CONTENT-RULES-V2.md)",
+      "deps": [
+        "G3"
+      ],
+      "status": "DONE",
+      "attempts": 0,
+      "max_attempts": 3,
+      "evidence": "docs/decisions/ADR-0006-engagement-first-dan-perusahaan-otonom.md",
+      "notes": "ADR-0006 dan CONTENT-RULES-V2 ditulis 2026-11-04; menunggu persetujuan owner atas butir OWNER (O-010..O-012)"
+    },
+    {
+      "id": "E5.1",
+      "phase": "5 — Engagement dan perusahaan otonom",
+      "title": "Skema snapshot engagement + penyimpanan idempoten + validasi",
+      "deps": [
+        "E5.0"
+      ],
+      "status": "TODO",
+      "attempts": 0,
+      "max_attempts": 3,
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "id": "E5.2",
+      "phase": "5 — Engagement dan perusahaan otonom",
+      "title": "Collector Instagram (hanya baca) dengan bukti tangkapan layar",
+      "deps": [
+        "E5.1"
+      ],
+      "status": "TODO",
+      "attempts": 0,
+      "max_attempts": 3,
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "id": "E5.3",
+      "phase": "5 — Engagement dan perusahaan otonom",
+      "title": "Collector TikTok (hanya baca) dengan bukti tangkapan layar",
+      "deps": [
+        "E5.1"
+      ],
+      "status": "TODO",
+      "attempts": 0,
+      "max_attempts": 3,
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "id": "E5.4",
+      "phase": "5 — Engagement dan perusahaan otonom",
+      "title": "Jalur input manual engagement (berkas/formulir TV) dan penjadwal ukur +1j/+24j/+72j/+7h",
+      "deps": [
+        "E5.1"
+      ],
+      "status": "TODO",
+      "attempts": 0,
+      "max_attempts": 3,
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "id": "E5.5",
+      "phase": "5 — Engagement dan perusahaan otonom",
+      "title": "Digest engagement deterministik per angle/hook/CTA/topik dengan penjaga n<5",
+      "deps": [
+        "E5.1"
+      ],
+      "status": "TODO",
+      "attempts": 0,
+      "max_attempts": 3,
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "id": "E5.6",
+      "phase": "5 — Engagement dan perusahaan otonom",
+      "title": "contentMeta + aturan R-ANGLE/R-HOOK/R-CTA/R-KLAIM + instruksi Copywriter/Designer/QA + template hook-text",
+      "deps": [
+        "E5.0"
+      ],
+      "status": "TODO",
+      "attempts": 0,
+      "max_attempts": 3,
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "id": "E5.7",
+      "phase": "5 — Engagement dan perusahaan otonom",
+      "title": "Pemilih angle/topik berbasis kode untuk brief Manager (skor kesegaran x bobot belajar, eksplorasi 30%)",
+      "deps": [
+        "E5.5",
+        "E5.6"
+      ],
+      "status": "TODO",
+      "attempts": 0,
+      "max_attempts": 3,
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "id": "E5.8",
+      "phase": "5 — Engagement dan perusahaan otonom",
+      "title": "Laporan mingguan Product Manager (satu panggilan LLM, rekomendasi wajib mengutip id metrik)",
+      "deps": [
+        "E5.5"
+      ],
+      "status": "TODO",
+      "attempts": 0,
+      "max_attempts": 3,
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "id": "E5.9",
+      "phase": "5 — Engagement dan perusahaan otonom",
+      "title": "Kandidat produk dan perakit aset prompt pack (owner menerbitkan; sistem tidak memegang uang)",
+      "deps": [
+        "E5.8"
+      ],
+      "status": "TODO",
+      "attempts": 0,
+      "max_attempts": 3,
+      "evidence": "",
+      "notes": ""
+    },
+    {
+      "id": "E5.10",
+      "phase": "5 — Engagement dan perusahaan otonom",
+      "title": "Mekanisme pemenuhan CTA kata kunci (keputusan owner O-011)",
+      "deps": [
+        "E5.6"
+      ],
+      "status": "OWNER",
+      "attempts": 0,
+      "max_attempts": 3,
+      "evidence": "",
+      "notes": "Menunggu owner: balas manual / Graph API / tidak dipakai"
     }
   ]
 }

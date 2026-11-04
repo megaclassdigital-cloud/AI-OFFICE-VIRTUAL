@@ -175,3 +175,31 @@ Bukti: screenshot, catatan lisensi, keputusan D-NNN.
 **U4.5 — Bukti end-to-end.** ACU.1–ACU.5 di OFFICE-VIEW.md. Bukti: GIF/rangkaian screenshot replay E1.1, log latency, daftar request jaringan.
 
 **G4 — Gate Fase 4.**
+
+## Fase 5 — Engagement dan perusahaan otonom
+
+Keputusan: ADR-0006. Aturan konten: `docs/CONTENT-RULES-V2.md`. Urutan: pengukuran dulu, divisi baru belakangan.
+Semua pengumpulan data berbasis KODE (tanpa token). LLM hanya untuk naskah konten dan laporan mingguan.
+
+**E5.0 — ADR-0006 dan aturan konten v2.** Selesai 2026-11-04 (dokumen). Persetujuan owner atas O-010..O-012 membuka E5.9 dan E5.10.
+
+**E5.1 — Skema snapshot engagement.** `schemas/engagement-snapshot.json` (content, platform, postedAt, capturedAt, window `1h|24h|72h|7d`, views, likes, comments, shares, saves, profileVisits, followersDelta, evidenceDir, source `ig-web|tiktok-studio|manual`, status `ok|perlu_manual`). Penyimpanan append-only `workspace/agent/engagement/snapshots.jsonl` + fungsi baca. Idempoten: kunci (content, platform, window) tidak menggandakan baris. Test dulu.
+Bukti: test lolos, contoh berkas.
+
+**E5.2 — Collector Instagram.** `scripts/engagement/ig.mjs`: memakai profil dan kunci browser yang sama dengan Admin Publikasi; HANYA BACA (daftar klik yang diizinkan eksplisit, tanpa tombol aksi); membaca views/like/komentar/simpan/bagikan dari insight posting; tangkapan layar sebagai bukti; selector gagal menghasilkan `perlu_manual` dan bukti, bukan angka karangan; `--dry` tidak menulis. Bukti: satu snapshot nyata dengan tangkapan layar.
+
+**E5.3 — Collector TikTok.** Setara E5.2 untuk TikTok Studio. Bukti: satu snapshot nyata.
+
+**E5.4 — Input manual dan penjadwal ukur.** Berkas `workspace/agent/engagement/manual/*.json` atau formulir TV menghasilkan snapshot `source: manual`. Penjadwal kode memicu collector pada +1 jam/+24 jam/+72 jam/+7 hari setelah TERPOSTING di ledger; tidak berjalan bila Admin Publikasi sedang memakai browser (kunci browser). Bukti: test jadwal dan log.
+
+**E5.5 — Digest engagement.** `scripts/engagement/digest.mjs` menghasilkan `workspace/agent/engagement/digest.json`: rata-rata per angle/hook/CTA/topik dengan n; kelompok n < 5 bertanda "belum cukup data" dan tidak ikut bobot. Bukti: test dengan fixture, termasuk kasus n kecil.
+
+**E5.6 — Aturan konten v2 dipasang.** `contentMeta` di skema carousel; R-ANGLE, R-HOOK, R-CTA (kode) dan R-KLAIM (QA) di `scripts/quality-rules.mjs` dan tercantum di copywriter.md, designer.md, qa.md; template `hook-text` (slide 1 tanpa logo dan judul formal) di brand kit dengan test render deterministik; `ctaKeywordEnabled=false` menolak CTA kata kunci. Bukti: test katalog lolos, render contoh.
+
+**E5.7 — Pemilih angle/topik.** Modul kode: skor kesegaran x bobot belajar (hanya kelompok n >= 5), porsi eksplorasi 30%, angle tidak > 2 kali beruntun, dua minggu awal berputar. Brief Manager memuat hasil pilihan. Bukti: test determinisme dan batas.
+
+**E5.8 — Laporan mingguan Product Manager.** Satu panggilan LLM atas JSON ringkasan (digest, penolakan QA, pemakaian token dari log yang ada) menghasilkan `reports/product/weekly-<tahun>-<minggu>.json` + ringkasan Indonesia; gerbang kode menolak rekomendasi tanpa kutipan id metrik dan menandai semua sebagai hipotesis. Bukti: test penolakan + satu laporan dari data nyata.
+
+**E5.9 — Kandidat produk dan perakit prompt pack.** Daftar kandidat dengan bukti (komentar/metrik), perakit dokumen prompt pack, halaman penawaran statis. TIDAK membuat akun penjual, menyimpan kredensial pembayaran, atau menerbitkan; owner yang menerbitkan (OWNER-QUEUE O-012). Bukti: aset contoh + test pagar.
+
+**E5.10 — Pemenuhan CTA kata kunci.** Menunggu keputusan owner (O-011). Tanpa keputusan, `keyword_link` tetap dilarang.
