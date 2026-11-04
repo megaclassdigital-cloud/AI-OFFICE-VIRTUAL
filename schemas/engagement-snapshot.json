@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-agent-office.local/schemas/engagement-snapshot.json",
+  "title": "Snapshot engagement satu posting pada satu jendela waktu",
+  "description": "Satu baris di workspace/agent/engagement/snapshots.jsonl. Diisi KODE (collector atau input manual), bukan LLM. Angka yang tidak terbaca ditulis null dengan status perlu_manual; tidak pernah ditebak. Kunci idempoten: (content, platform, window).",
+  "type": "object",
+  "required": ["content", "platform", "window", "capturedAt", "source", "status", "metrics"],
+  "additionalProperties": false,
+  "properties": {
+    "content": { "type": "string", "pattern": "^EDU-[0-9]+$" },
+    "platform": { "type": "string", "enum": ["instagram", "tiktok"] },
+    "window": { "type": "string", "enum": ["1h", "24h", "72h", "7d"] },
+    "postedAt": { "type": ["string", "null"], "format": "date-time" },
+    "capturedAt": { "type": "string", "format": "date-time" },
+    "source": { "type": "string", "enum": ["ig-web", "tiktok-studio", "manual"] },
+    "status": { "type": "string", "enum": ["ok", "perlu_manual"] },
+    "metrics": {
+      "type": "object",
+      "required": ["views", "likes", "comments", "shares", "saves"],
+      "additionalProperties": false,
+      "properties": {
+        "views": { "$ref": "#/$defs/count" },
+        "likes": { "$ref": "#/$defs/count" },
+        "comments": { "$ref": "#/$defs/count" },
+        "shares": { "$ref": "#/$defs/count" },
+        "saves": { "$ref": "#/$defs/count" },
+        "profileVisits": { "$ref": "#/$defs/count" },
+        "followersDelta": { "type": ["integer", "null"] }
+      }
+    },
+    "topComments": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "type": "string", "minLength": 1, "maxLength": 300 },
+      "description": "Teks komentar teratas tanpa nama akun, untuk analisa pain point."
+    },
+    "evidenceDir": { "type": ["string", "null"], "description": "Folder tangkapan layar bukti (relatif terhadap root repo)." },
+    "note": { "type": "string", "maxLength": 300 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "ok" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "metrics": {
+            "type": "object",
+            "properties": {
+              "views": { "type": "integer" },
+              "likes": { "type": "integer" },
+              "comments": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "count": { "type": ["integer", "null"], "minimum": 0 }
+  }
+}

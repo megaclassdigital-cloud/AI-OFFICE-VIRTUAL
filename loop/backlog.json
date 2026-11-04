@@ -963,11 +963,11 @@
       "deps": [
         "E5.0"
       ],
-      "status": "TODO",
+      "status": "DONE",
       "attempts": 0,
       "max_attempts": 3,
-      "evidence": "",
-      "notes": ""
+      "evidence": "reports/build/E5.1.md",
+      "notes": "skema + store idempoten + 7 test; collector menyusul (E5.2/E5.3)"
     },
     {
       "id": "E5.2",

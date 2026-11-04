@@ -96,6 +96,11 @@ const valid = {
       files: [{ path: 'slide-01.png', sha256: sha('c') }],
     },
   },
+  'engagement-snapshot': {
+    content: 'EDU-281', platform: 'tiktok', window: '24h', postedAt: '2026-11-04T07:52:07.000Z', capturedAt: '2026-11-05T07:55:00.000Z', source: 'tiktok-studio', status: 'ok',
+    metrics: { views: 1200, likes: 34, comments: 2, shares: 1, saves: 5, profileVisits: 18, followersDelta: 3 },
+    topComments: ['Pakai yang mana ya?'], evidenceDir: 'workspace/agent/engagement/evidence/EDU-281/tiktok/24h', note: 'contoh',
+  },
 };
 
 valid['asset-requests'] = { requests: [{ slide: 1, file: 'openai-logo.png', kind: 'brand', brand: 'OpenAI', query: 'OpenAI official logo transparent background' }] };
@@ -154,6 +159,13 @@ const invalid = {
     ['daftar file hash kosong', (d) => (d.content_hash.files = []), /fewer than 1 items|minItems/],
     ['schema_version bukan 1', (d) => (d.schema_version = 2), /must be equal to constant|const/],
     ['issue_identifier tidak sesuai pola', (d) => (d.issue_identifier = 'edu12'), /pattern/],
+  ],
+  'engagement-snapshot': [
+    ['window di luar enum', (d) => (d.window = '30d'), /allowed values|enum/],
+    ['status ok tetapi views null (angka tidak boleh ditebak)', (d) => (d.metrics.views = null), /must be integer|type/],
+    ['angka negatif', (d) => (d.metrics.likes = -1), /must be >= 0|minimum/],
+    ['properti tidak dikenal', (d) => (d.engagement = 9), /tidak dikenal "engagement"/],
+    ['konten bukan EDU-n', (d) => (d.content = 'X-1'), /pattern/],
   ],
 };
 
