@@ -58,7 +58,7 @@ async function openAndType(page, text) {
   try { await page.waitForSelector('#comment-input', { timeout: 8000 }); } catch { return { ok: false, reason: 'kotak balas tidak muncul' }; }
   await page.click('#comment-input');
   await page.keyboard.type(text, { delay: 25 });
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(900);
   const typed = await page.$eval('#comment-input', (e) => e.value).catch(() => null);
   if (norm(typed) !== norm(text)) return { ok: false, reason: `teks di kotak tidak sama (${norm(typed).length}/${norm(text).length} karakter)` };
   return { ok: true };
@@ -76,17 +76,15 @@ async function clickSend(page) {
   return { ok: true };
 }
 
-/** Terverifikasi bila kotak balas menutup/kosong dan tidak ada pesan galat. (Daftar Studio tidak menampilkan balasan, jadi teksnya tidak bisa dijadikan bukti.) */
+/** Terverifikasi HANYA bila TikTok menampilkan toast "Comment posted" dan kotak balas kosong/tertutup. Kotak menutup saja bukan bukti (insiden 5 Nov: dikira terkirim padahal tidak). */
 async function verifySent(page) {
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 12; i++) {
     await page.waitForTimeout(1000);
     const st = await page.evaluate(() => {
       const ta = document.querySelector('#comment-input');
-      const body = document.body.innerText ?? '';
-      return { boxEmpty: !ta || !ta.value, error: /(failed to|couldn.t|try again|too many|something went wrong)/i.test(body) };
+      return { boxEmpty: !ta || !ta.value, posted: /Comment posted/i.test(document.body.innerText ?? '') };
     });
-    if (st.error) return false;
-    if (st.boxEmpty) return true;
+    if (st.posted && st.boxEmpty) return true;
   }
   return false;
 }
