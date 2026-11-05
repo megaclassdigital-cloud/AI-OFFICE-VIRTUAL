@@ -110,12 +110,20 @@ describe('galat inisialisasi sesi (limit ChatGPT desktop) memicu pindah ke Claud
 });
 
 describe('Haiku untuk peran penilaian (Researcher, Verifier, QA)', () => {
+  it('cacat paket Paperclip (aset first-task hilang, ENOENT) dianggap kegagalan failover sehingga QA pindah ke cadangan', async () => {
+    const { isFailoverError } = await import('../scripts/manager-failover.mjs');
+    expect(isFailoverError("ENOENT: no such file or directory, open '...\\onboarding-assets\\first-task\\skills\\first-task\\SKILL.md'")).toBe(true);
+    expect(isFailoverError('tes unit gagal pada assertion biasa')).toBe(false);
+  });
+
   it('Haiku 4.5 OAuth effort medium jadi prioritas utama, tidak eksklusif, dan tidak mengunci Manager', async () => {
     const { readFileSync } = await import('node:fs');
     const cfg = JSON.parse(readFileSync(new URL('../divisions/edukasiai/agent-models.json', import.meta.url), 'utf8'));
     for (const name of ['Researcher', 'Verifier', 'QA']) {
       const first = cfg.agents[name][0];
-      expect(first, name).toMatchObject({ id: 'haiku', adapterType: 'claude_local', adapterConfig: { model: 'claude-haiku-4-5', effort: 'medium' } });
+      // QA: effort low (keputusan owner 5 Nov 2026), dengan cadangan Sonnet 5 low OAuth lalu Gemini; peran lain tetap medium.
+      expect(first, name).toMatchObject({ id: 'haiku', adapterType: 'claude_local', adapterConfig: { model: 'claude-haiku-4-5', effort: name === 'QA' ? 'low' : 'medium' } });
+      if (name === 'QA') expect(cfg.agents.QA.map((e) => e.id).slice(0, 3)).toEqual(['haiku', 'sonnet', 'g31lite']);
       expect(cfg.exclusiveProviders.includes(first.provider)).toBe(false);
       expect(cfg.agents[name].length).toBeGreaterThan(1); // cadangan gratis tetap ada
     }

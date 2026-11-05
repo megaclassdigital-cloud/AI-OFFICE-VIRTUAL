@@ -236,28 +236,23 @@
       {
         "id": "haiku",
         "provider": "claude-haiku",
-        "label": "Claude Haiku 4.5 (OAuth, effort medium)",
+        "label": "Claude Haiku 4.5 (OAuth, effort low)",
         "adapterType": "claude_local",
         "adapterConfig": {
           "model": "claude-haiku-4-5",
-          "effort": "medium",
+          "effort": "low",
           "engine": "cli"
         }
       },
       {
-        "id": "mimo",
-        "label": "opencode mimo-v2.6 (gratis)",
-        "adapterType": "opencode_local",
+        "id": "sonnet",
+        "provider": "claude-sonnet-qa",
+        "label": "Claude Sonnet 5 (OAuth, effort low) - cadangan QA",
+        "adapterType": "claude_local",
         "adapterConfig": {
-          "model": "opencode/mimo-v2.6-flash-free"
-        }
-      },
-      {
-        "id": "nemotron",
-        "label": "opencode nemotron-3-ultra (gratis)",
-        "adapterType": "opencode_local",
-        "adapterConfig": {
-          "model": "opencode/nemotron-3-ultra-free"
+          "model": "claude-sonnet-5",
+          "effort": "low",
+          "engine": "cli"
         }
       },
       {
@@ -270,6 +265,14 @@
         "envFromDotenv": [
           "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
         ]
+      },
+      {
+        "id": "mimo",
+        "label": "opencode mimo-v2.6 (gratis)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "opencode/mimo-v2.6-flash-free"
+        }
       }
     ]
   }
