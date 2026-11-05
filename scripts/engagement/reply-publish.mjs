@@ -2,7 +2,7 @@
 // reply-publish.mjs — mengirim balasan komentar yang SUDAH diputuskan owner di TV (reply-decisions.jsonl). Tanpa LLM.
 // Hanya item berstatus siap-kirim/gagal-kirim di antrean yang dikirim; tidak ada jalur lain. Teks yang dikirim = finalText keputusan owner.
 // Memakai Chrome sosial + kunci browser yang sama dengan Admin Publikasi. Bila browser dipakai, item tetap siap-kirim dan dicoba lagi pada pemicu berikutnya.
-// TikTok: textarea #comment-input (maxlength 150) + tombol ikon button.icon-button di sebelahnya. Instagram belum didukung (format komentar belum terverifikasi).
+// TikTok: textarea #comment-input (maxlength 150); tombol kirim = button.TUXButton (panah naik), BUKAN button.icon-button (itu emoji dan @mention). Instagram belum didukung (format komentar belum terverifikasi).
 // Pemakaian: node scripts/engagement/reply-publish.mjs            kirim semua yang siap
 //            node scripts/engagement/reply-publish.mjs --rehearse "<nickname>" "<isi komentar>" "<balasan>"   latihan: buka kotak balas dan ketik, TIDAK mengirim
 import path from 'node:path';
@@ -67,7 +67,7 @@ async function openAndType(page, text) {
 async function clickSend(page) {
   const pos = await page.evaluate(() => {
     let n = document.querySelector('#comment-input');
-    for (let i = 0; i < 8 && n; i++, n = n.parentElement) { const b = n.querySelector('button.icon-button'); if (b) { const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, disabled: b.disabled }; } }
+    for (let i = 0; i < 8 && n; i++, n = n.parentElement) { const b = n.querySelector('button.TUXButton'); if (b) { const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, disabled: b.disabled }; } }
     return null;
   });
   if (!pos) return { ok: false, reason: 'tombol kirim tidak ditemukan' };
@@ -76,16 +76,17 @@ async function clickSend(page) {
   return { ok: true };
 }
 
-/** Terverifikasi bila kotak balas tertutup/kosong DAN teks balasan muncul di halaman (di luar kotak ketik). */
-async function verifySent(page, text) {
+/** Terverifikasi bila kotak balas menutup/kosong dan tidak ada pesan galat. (Daftar Studio tidak menampilkan balasan, jadi teksnya tidak bisa dijadikan bukti.) */
+async function verifySent(page) {
   for (let i = 0; i < 10; i++) {
     await page.waitForTimeout(1000);
-    const st = await page.evaluate((t) => {
+    const st = await page.evaluate(() => {
       const ta = document.querySelector('#comment-input');
-      const body = (document.body.innerText ?? '').replace(/\s+/g, ' ');
-      return { boxEmpty: !ta || !ta.value, shown: body.includes(t) };
-    }, norm(text));
-    if (st.boxEmpty && st.shown) return true;
+      const body = document.body.innerText ?? '';
+      return { boxEmpty: !ta || !ta.value, error: /(failed to|couldn.t|try again|too many|something went wrong)/i.test(body) };
+    });
+    if (st.error) return false;
+    if (st.boxEmpty) return true;
   }
   return false;
 }
@@ -106,12 +107,11 @@ export async function publishReplies({ dir = ENGAGEMENT_DIR, sentFile } = {}) {
         if (!(await waitForNick(s.page, it.nickname))) { rec(it, 'gagal', 'komentar tidak terlihat di halaman'); out.failed++; continue; }
         const row = await markRow(s.page, it.nickname, it.comment);
         if (row.found !== 1) { rec(it, 'gagal', row.found ? 'komentar ambigu (lebih dari satu cocok)' : 'komentar tidak ditemukan'); out.failed++; continue; }
-        if (norm(row.text).includes(norm(it.finalText))) { rec(it, 'ok'); out.sent++; log(`${it.commentId}: balasan sudah ada di halaman; ditandai terkirim tanpa mengirim ulang`); continue; }
-        const t = await openAndType(s.page, it.finalText);
+                const t = await openAndType(s.page, it.finalText);
         if (!t.ok) { rec(it, 'gagal', t.reason); out.failed++; await s.page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {}); continue; }
         const c = await clickSend(s.page);
         if (!c.ok) { rec(it, 'gagal', c.reason); out.failed++; continue; }
-        if (await verifySent(s.page, it.finalText)) { rec(it, 'ok'); out.sent++; log(`${it.commentId}: terkirim`); }
+        if (await verifySent(s.page)) { rec(it, 'ok'); out.sent++; log(`${it.commentId}: terkirim`); }
         else { rec(it, 'gagal', 'tombol kirim sudah diklik tetapi balasan tidak terverifikasi; periksa TikTok Studio sebelum mencoba lagi'); out.failed++; }
       } catch (e) { rec(it, 'gagal', String(e.message).split('\n')[0].slice(0, 200)); out.failed++; }
     }
@@ -129,7 +129,7 @@ export async function rehearse({ nickname, comment, reply }) {
     const row = await markRow(s.page, nickname, comment);
     if (row.found !== 1) return { ok: false, reason: `baris cocok: ${row.found}` };
     const t = await openAndType(s.page, reply);
-    const send = await s.page.evaluate(() => { let n = document.querySelector('#comment-input'); for (let i = 0; i < 8 && n; i++, n = n.parentElement) { const b = n.querySelector('button.icon-button'); if (b) return { found: true, disabled: b.disabled }; } return { found: false }; });
+    const send = await s.page.evaluate(() => { let n = document.querySelector('#comment-input'); for (let i = 0; i < 8 && n; i++, n = n.parentElement) { const b = n.querySelector('button.TUXButton'); if (b) return { found: true, disabled: b.disabled }; } return { found: false }; });
     return { ...t, send, note: 'TIDAK dikirim (latihan)' };
   } finally { try { await s?.close(); } catch { /* sudah tertutup */ } releaseBrowser('reply'); }
 }
