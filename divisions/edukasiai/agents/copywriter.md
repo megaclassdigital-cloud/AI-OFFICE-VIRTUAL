@@ -15,6 +15,9 @@ JSON yang lolos `schemas/carousel.json` **dan** cek kode `scripts/check-carousel
 
 | Bagian | Aturan |
 | --- | --- |
+| `createdAt` | Waktu ISO saat kamu menulis (kode mengisinya bila lupa) |
+| `topic` | Topik terpilih (sama dengan `contentMeta.topic`) |
+| `angle` | **Wajib**, 10-300 karakter: sudut pandang dan alasan memilihnya untuk audiens Indonesia (satu-dua kalimat; sebut angle v2 yang ditugaskan dan mengapa menarik bagi audiens). Ini kolom terpisah dari `contentMeta.angleType` |
 | `slides` | 6-10 slide, `index` berurutan 1..N. Slide 1 berperan `hook`, slide terakhir `cta` |
 | `role` | `hook`, `point`, `stat`, `quote`, `comparison`, atau `cta` |
 | `heading`, `body` | Muat batas slot template (lihat tabel). Satu gagasan per slide |

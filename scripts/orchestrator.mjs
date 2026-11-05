@@ -186,6 +186,10 @@ function checkOutput(job, stageName) {
       const tv = trimVisualIdeas(data);
       if (tv.fixes.length) { data = tv.data; writeFileSync(p, JSON.stringify(data, null, 2) + '\n', 'utf8'); log(job.identifier + ' saran visual dipangkas otomatis (maks 160 karakter): ' + tv.fixes.join(', ')); }
     } catch { /* gerbang skema biasa tetap berjalan */ }
+    // createdAt hanyalah metadata waktu: diisi kode bila hilang (model yang patuh format v2 sering melewatkannya, EDU-470). angle adalah isi, tetap wajib dari Copywriter.
+    try {
+      if (data && typeof data === 'object' && !Array.isArray(data) && !data.createdAt) { data = { createdAt: new Date().toISOString(), ...data }; writeFileSync(p, JSON.stringify(data, null, 2) + '\n', 'utf8'); log(job.identifier + ' createdAt diisi otomatis oleh kode'); }
+    } catch { /* gerbang skema biasa tetap berjalan */ }
   }
   if (stageName === 'designer') {
     // colorVariant di akar dokumen (kesalahan Haiku, EDU-374): sebenarnya milik tiap slide; dipindahkan mekanis, bukan putaran Designer baru.
