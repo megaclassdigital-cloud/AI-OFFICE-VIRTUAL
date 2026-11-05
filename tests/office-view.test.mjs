@@ -23,8 +23,8 @@ const until = (w, pred, max = 30, dt = 0.05) => { for (let t = 0; t < max; t += 
 const issue = { id: 'i1', identifier: 'EDU-3', title: 'Uji' };
 
 describe('denah (layout.json)', () => {
-  it('8 ruang sesuai OFFICE-VIEW.md', () => {
-    expect(layout.rooms.map((r) => r.id).sort()).toEqual(['bug', 'lounge', 'owner', 'papan', 'publikasi', 'qa', 'riset', 'studio']);
+  it('3 ruang: kantor terbuka EdukasiAI, Mega Class (kosong), Ruang Meeting', () => {
+    expect(layout.rooms.map((r) => r.id).sort()).toEqual(['edu', 'lounge', 'mega']);
   });
   it('semua meja, kursi, pintu, dan slot berada di dalam kanvas dan di dalam ruang yang benar', () => {
     const inside = (p) => p.x >= 0 && p.x <= layout.canvas.width && p.y >= 0 && p.y <= layout.canvas.height;
@@ -34,12 +34,20 @@ describe('denah (layout.json)', () => {
       expect(roomAt(layout, d.stand)?.id, `${d.key} stand`).toBe(d.room);
     }
     for (const s of layout.loungeSlots) expect(roomAt(layout, s)?.id).toBe('lounge');
-    for (const s of layout.bugSlots) expect(roomAt(layout, s)?.id).toBe('bug');
-    expect(roomAt(layout, layout.ownerSeat)?.id).toBe('owner');
-    expect(roomAt(layout, layout.ownerDrop)?.id).toBe('owner');
+    const z = layout.bugZone; const inBug = (p) => p.x >= z.x && p.x <= z.x + z.w && p.y >= z.y && p.y <= z.y + z.h;
+    for (const s of layout.bugSlots) { expect(roomAt(layout, s)?.id).toBe('edu'); expect(inBug(s)).toBe(true); }
+    expect(roomAt(layout, layout.ownerSeat)?.id).toBe('edu');
+    expect(roomAt(layout, layout.ownerDrop)?.id).toBe('edu');
   });
-  it('semua ruang live (Ruang Publikasi dipakai Admin Publikasi)', () => {
-    expect(layout.rooms.filter((r) => !r.live).map((r) => r.id)).toEqual([]);
+  it('hanya Mega Class yang redup (belum ada agent), dan tiap ruang punya TV', () => {
+    expect(layout.rooms.filter((r) => !r.live).map((r) => r.id)).toEqual(['mega']);
+    const inRoom = (t, r) => t.x >= r.x && t.x + t.w <= r.x + r.w && t.y >= r.y && t.y + t.h <= r.y + r.h;
+    for (const r of layout.rooms) expect([layout.board, ...layout.tvs].some((t) => inRoom(t, r)), r.id).toBe(true);
+  });
+  it('lajur: tiap meja punya stand yang bebas dari meja lain (agent tidak menembus furnitur)', () => {
+    const hit = (p, d) => p.x > d.x - 20 && p.x < d.x + d.w + 20 && p.y > d.y - 10 && p.y < d.y + d.h + 20;
+    const all = [...layout.desks.map((d) => d.desk), layout.ownerDesk];
+    for (const d of layout.desks) for (const o of all) expect(hit(d.stand, o), `${d.key} stand di meja`).toBe(false);
   });
 });
 
@@ -47,7 +55,7 @@ describe('world: gerak dan pemetaan', () => {
   it('planPath keluar lewat pintu, koridor, lalu masuk ruang tujuan', () => {
     const p = planPath(layout, layout.desks[0].seat, layout.loungeSlots[0]);
     const rooms = p.map((pt) => roomAt(layout, pt)?.id ?? 'koridor');
-    expect(rooms[0]).toBe('riset');
+    expect(rooms[0]).toBe('edu');
     expect(rooms).toContain('koridor');
     expect(rooms.at(-1)).toBe('lounge');
     expect(p.some((pt) => pt.y === layout.corridorY)).toBe(true);
@@ -71,7 +79,7 @@ describe('world: gerak dan pemetaan', () => {
     expect(char(w, 'a-c').bubble.emoji).toBe('⌨️');
     expect(char(w, 'a-c').bubble.text).toContain('EDU-3');
     run(w, 15);
-    expect(roomAt(layout, char(w, 'a-c'))?.id).toBe('studio');
+    expect(roomAt(layout, char(w, 'a-c'))?.id).toBe('edu');
     expect(char(w, 'a-c').moving).toBe(false);
     applyEvent(w, { type: 'agent.state', ...AG.c, state: 'idle' });
     expect(char(w, 'a-c').bubble.emoji).toBe('☕');
@@ -101,7 +109,7 @@ describe('world: gerak dan pemetaan', () => {
     applyEvent(w, { type: 'agent.state', ...AG.q, state: 'working', issue }, { instant: true });
     applyEvent(w, { type: 'handoff', from: 'a-q', to: 'a-c', issue, emoji: '❌' });
     expect(until(w, () => /perbaiki/.test(char(w, 'a-c').bubble?.text ?? '') && char(w, 'a-q').carry, 20)).toBe(true);
-    expect(roomAt(layout, char(w, 'a-q'))?.id).toBe('studio');
+    expect(roomAt(layout, char(w, 'a-q'))?.id).toBe('edu');
   });
 
   it('deliver: agent meletakkan paket di Meja Owner dan badge naik saat tiba, bukan sebelumnya', () => {
@@ -111,7 +119,8 @@ describe('world: gerak dan pemetaan', () => {
     run(w, 0.5);
     expect(w.ownerCount).toBe(0);
     expect(until(w, () => w.ownerCount === 1, 20)).toBe(true);
-    expect(roomAt(layout, char(w, 'a-q'))?.id).toBe('owner');
+    expect(roomAt(layout, char(w, 'a-q'))?.id).toBe('edu');
+    expect(Math.hypot(char(w, 'a-q').x - layout.ownerDrop.x, char(w, 'a-q').y - layout.ownerDrop.y)).toBeLessThan(6);
     expect(until(w, () => char(w, 'a-q').bubble?.emoji === '✋', 5)).toBe(true);
   });
 
@@ -124,9 +133,10 @@ describe('world: gerak dan pemetaan', () => {
     expect(char(w, 'a-r').bubble.emoji).toBe('⚠️');
     expect(char(w, 'a-d').bubble.emoji).toBe('😴');
     run(w, 20);
-    expect(roomAt(layout, char(w, 'a-v'))?.id).toBe('bug');
-    expect(roomAt(layout, char(w, 'a-r'))?.id).toBe('bug');
-    expect(roomAt(layout, char(w, 'a-d'))?.id).toBe('studio');
+    const inBugZ = (c) => c.x >= layout.bugZone.x && c.x <= layout.bugZone.x + layout.bugZone.w && c.y >= layout.bugZone.y && c.y <= layout.bugZone.y + layout.bugZone.h;
+    expect(inBugZ(char(w, 'a-v'))).toBe(true);
+    expect(inBugZ(char(w, 'a-r'))).toBe(true);
+    expect(roomAt(layout, char(w, 'a-d'))?.id).toBe('edu');
   });
 
   it('karakter yang istirahat di Lounge tidak pernah menumpuk di titik yang sama (selama 3 menit)', () => {
@@ -371,7 +381,7 @@ describe('office-view server', () => {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) expect((await fetch(`${base}/api/status`, { method })).status).toBe(405);
   });
   it('layout, replay, status, dan halaman utama terlayani', async () => {
-    expect((await (await fetch(`${base}/api/layout`)).json()).rooms).toHaveLength(8);
+    expect((await (await fetch(`${base}/api/layout`)).json()).rooms).toHaveLength(3);
     expect((await (await fetch(`${base}/api/replay`)).json()).events.length).toBeGreaterThan(30);
     expect(await (await fetch(`${base}/api/status`)).json()).toHaveProperty('connected');
     const html = await (await fetch(`${base}/`)).text();
@@ -454,10 +464,10 @@ describe('Admin Publikasi (karyawan kode di Ruang Publikasi)', () => {
     expect({ x: c.x, y: c.y }).toEqual(desk.seat);
     expect(thoughtOf(c, w.t)).toMatch(/Siaga/);
     applyEvent(w, publisherEvent({ ...st(), recent: [{ content: 'EDU-97', platform: 'tiktok', status: 'tidak_pasti' }] }, NOW));
-    expect(until(w, () => roomAt(layout, c)?.id === 'bug')).toBe(true);
+    expect(until(w, () => c.y >= layout.bugZone.y && c.x >= layout.bugZone.x && c.x <= layout.bugZone.x + layout.bugZone.w)).toBe(true);
     applyEvent(w, publisherEvent(st(), NOW));
     expect(until(w, () => Math.hypot(c.x - desk.seat.x, c.y - desk.seat.y) < 3)).toBe(true);
-    expect(roomAt(layout, desk.seat)?.id).toBe('publikasi');
+    expect(roomAt(layout, desk.seat)?.id).toBe('edu');
   });
   it('log: hanya kejadian bermakna yang dicatat', () => {
     const w = mkWorld();

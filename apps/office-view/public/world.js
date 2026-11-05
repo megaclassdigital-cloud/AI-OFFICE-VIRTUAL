@@ -23,12 +23,17 @@ export function planPath(layout, from, to) {
   const a = roomAt(layout, from);
   const b = roomAt(layout, to);
   const cy = layout.corridorY;
-  if (a && b && a.id === b.id) return dedupe([{ x: from.x, y: a.aisleY }, { x: to.x, y: a.aisleY }, to]);
+  // Ruang terbuka bermeja banyak: dari/ke kursi, agent lewat lajur antar-meja (titik `stand`) supaya tidak menembus meja.
+  const seatOf = (p) => (layout.desks ?? []).find((d) => d.seat.x === p.x && d.seat.y === p.y) ?? null;
+  const dFrom = seatOf(from), dTo = seatOf(to);
+  const outPts = (r) => (dFrom && a ? [{ x: dFrom.stand.x, y: dFrom.seat.y }, { x: dFrom.stand.x, y: dFrom.stand.y }, { x: dFrom.stand.x, y: r.aisleY }] : [{ x: from.x, y: r.aisleY }]);
+  const inPts = (r) => (dTo && b ? [{ x: dTo.stand.x, y: r.aisleY }, { x: dTo.stand.x, y: dTo.stand.y }, { x: dTo.stand.x, y: dTo.seat.y }] : [{ x: to.x, y: r.aisleY }]);
+  if (a && b && a.id === b.id) return dedupe([...outPts(a), ...inPts(b), to]);
   const pts = [];
-  if (a) pts.push({ x: from.x, y: a.aisleY }, { x: a.door.x, y: a.aisleY }, a.door);
+  if (a) pts.push(...outPts(a), { x: a.door.x, y: a.aisleY }, a.door);
   pts.push({ x: a ? a.door.x : from.x, y: cy });
   pts.push({ x: b ? b.door.x : to.x, y: cy });
-  if (b) pts.push(b.door, { x: b.door.x, y: b.aisleY }, { x: to.x, y: b.aisleY });
+  if (b) pts.push(b.door, { x: b.door.x, y: b.aisleY }, ...inPts(b));
   pts.push(to);
   return dedupe(pts);
 }
