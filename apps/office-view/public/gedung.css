@@ -23,6 +23,16 @@
 .d1 { left: 16%; top: 34%; } .d2 { left: 16%; top: 62%; } .d3 { right: 16%; top: 34%; width: 52px; height: 28px; } .d4 { right: 16%; top: 62%; }
 .seats { position: absolute; left: 4%; right: 4%; bottom: 34px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .lounge .meta { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; }
+.pawn { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 118px; text-align: center; }
+.pawn .av { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; background: #0b0f1a; border: 3px solid #64748b; }
+.pawn b { font-size: 12.5px; } .pawn small { color: var(--muted); font-size: 10.5px; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
+.pawn.work .av { border-color: #22c55e; box-shadow: 0 0 10px #22c55e88; animation: bob 1.4s ease-in-out infinite; }
+.pawn.alert .av { border-color: #f59e0b; box-shadow: 0 0 10px #f59e0b88; }
+.pawn.idle .av { border-color: #60a5fa; }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+.chips { gap: 10px 8px; }
+.seats .pawn { position: absolute; transform: translate(-50%, -50%); }
+.seats { inset: 0; left: 0; right: 0; bottom: 0; top: 0; pointer-events: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: #0b0f1a; border: 1px solid var(--line); font-size: 12.5px; }
 .chip i { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }

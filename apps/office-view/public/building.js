@@ -72,12 +72,18 @@ stage.appendChild(site);
 
 // ───── Data live ─────
 const STATE = { working: ['bekerja', 'work'], idle: ['istirahat', 'idle'], alert: ['butuh manusia', 'alert'], paused: ['dijeda', 'pause'], error: ['error', 'alert'] };
-const chip = (a) => {
+const ICON = { researcher: '🔎', verifier: '✅', general: '✍️', designer: '🎨', qa: '🧪', pm: '🧭' };
+const short = (t, n = 38) => { const s = String(t ?? '').replace(/^EDU-\d+\s*·\s*/, '').replace(/\(\d\d:\d\d:\d\d\):?\s*/, ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+// Avatar agen tampak dari atas: lingkaran beremoji peran, nama, dan aktivitas (tiket + judul ringkas).
+const chip = (a, style = '') => {
   const [txt, cls] = STATE[a.state] ?? [a.state ?? '?', 'idle'];
-  return `<span class="chip ${cls}" title="${esc(a.issue?.identifier ? a.issue.identifier + ' · ' + a.issue.title : txt)}"><i></i>${esc(a.name)}<em>${esc(a.issue?.identifier ?? txt)}</em></span>`;
+  const act = a.issue?.identifier ? `${a.issue.identifier} · ${short(a.issue.title)}` : txt;
+  return `<div class="pawn ${cls}" style="${style}" title="${esc(a.name + ' — ' + act)}"><div class="av">${ICON[a.role] ?? '🤖'}</div><b>${esc(a.name)}</b><small>${esc(act)}</small></div>`;
 };
-async function refresh() {
-  if (bld.hidden) return;
+// Agen istirahat duduk melingkar di sekitar meja rapat (posisi dihitung dari sudut).
+const seat = (a, i, n) => { const ang = (-90 + (360 / Math.max(n, 1)) * i) * Math.PI / 180; return chip(a, `left:${(50 + 20 * Math.cos(ang)).toFixed(1)}%;top:${(46 + 30 * Math.sin(ang)).toFixed(1)}%`); };
+async function refresh(force = false) {
+  if (bld.hidden || (document.hidden && !force)) return; // ringan: tidak polling saat denah tersembunyi atau tab tidak aktif
   try {
     const r = await fetch('/api/snapshot', { cache: 'no-store' });
     const s = await r.json();
@@ -90,9 +96,9 @@ async function refresh() {
     const list = [...agents.values()];
     const away = list.filter((a) => a.state === 'idle');
     const desk = list.filter((a) => a.state !== 'idle');
-    document.getElementById('chipsEdu').innerHTML = desk.length ? desk.map(chip).join('') : '<span class="none">semua agen sedang istirahat</span>';
+    document.getElementById('chipsEdu').innerHTML = desk.length ? desk.map((a) => chip(a)).join('') : '<span class="none">semua agen sedang istirahat</span>';
     document.getElementById('metaEdu').textContent = `${desk.length} di meja · ${owner?.count ?? 0} menunggu keputusan owner${s.connected ? '' : ' · Paperclip tidak terhubung'}`;
-    document.getElementById('chipsLounge').innerHTML = away.map(chip).join('');
+    document.getElementById('chipsLounge').innerHTML = away.map((a, i) => seat(a, i, away.length)).join('');
     document.getElementById('metaLounge').textContent = (away.length ? `${away.length} agen istirahat · ` : '') + 'Product Manager: belum ada (direncanakan)';
   } catch { document.getElementById('metaEdu').textContent = 'data agen tidak terbaca'; }
 }
@@ -107,7 +113,7 @@ function show(id) {
   for (const b of nav.querySelectorAll('button')) { const on = b.dataset.room === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
   document.title = 'AI Agent Office · ' + VIEWS.find((v) => v.id === view).label.replace(/[🏢🚧]/gu, '').trim();
   set(view);
-  if (view === 'gedung') refresh();
+  if (view === 'gedung') refresh(true);
 }
 nav.addEventListener('click', (e) => { const b = e.target.closest('button[data-room]'); if (b) show(b.dataset.room); });
 bld.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) show(b.dataset.go); });
