@@ -123,6 +123,7 @@ function drawStatic() {
   rect('#1b2a30', STEM.x - 8, LOUNGE.y - 8, 8, 8); rect('#1b2a30', STEM.x + STEM.w, LOUNGE.y - 8, 8, 8);
   rect('#2a2630', STEM.x, LOUNGE.y - 8, STEM.w, 8);
   door(R1.x + R1.w - 14, HALL.y, HALL.h); door(R2.x, HALL.y, HALL.h);
+  rect('#ffffff12', STEM.x, HALL.y, STEM.w, HALL.h); rect('#fbbf2455', STEM.x + 20, HALL.y + 20, 8, 8); // pertigaan
   // meja kerja
   for (const d of DESKS) { rect('#4b3a2a', d.x, d.y, 56, 26); rect('#6b5238', d.x, d.y, 56, 5); rect('#1b2a3a', d.x + 18, d.y + 7, 20, 11); rect('#38bdf855', d.x + 20, d.y + 9, 16, 7); }
   // meja rapat bulat + kursi + 4 meja kecil
@@ -147,24 +148,60 @@ function drawStatic() {
   text('lorong', HALL.x + HALL.w / 2, HALL.y + 28, { size: 10, color: '#475569', align: 'center', bold: false });
 }
 
-function drawAgents() {
-  const away = agents.filter((a) => a.state === 'idle');
-  const busy = agents.filter((a) => a.state !== 'idle');
-  for (const a of busy) {
-    const d = DESKS.find((x) => x.role === a.role) ?? DESKS[0];
-    const bob = a.state === 'working' ? (ph ? -1 : 0) : 0;
-    sprite(d.x + 28, d.y + 52, ROLE_COLOR[a.role] ?? '#94a3b8', { bob, alert: a.state === 'alert' });
-    text(a.name, d.x + 28, d.y + 66, { size: 10, align: 'center' });
-    const act = a.issue?.identifier ? a.issue.identifier : (a.state === 'alert' ? 'butuh manusia' : a.state);
-    text(px(act, 14), d.x + 28, d.y + 78, { size: 9, color: a.state === 'working' ? '#4ade80' : '#fbbf24', align: 'center' });
+// ───── Aktor: agen berjalan di lorong dan pertigaan antara meja kerja (Kamar 1) dan ruang meeting ─────
+const actors = new Map(); // key -> { x, y, path: [{x,y}], where: 'desk'|'lounge', a }
+const HALL_Y = HALL.y + HALL.h / 2;       // garis lorong
+const JUNC = { x: STEM.x + STEM.w / 2, y: HALL_Y }; // pertigaan
+const deskPos = (role) => { const d = DESKS.find((x) => x.role === role) ?? DESKS[0]; return { x: d.x + 28, y: d.y + 52 }; };
+const seatPos = (i, n) => { const ang = (-90 + (360 / Math.max(n, 1)) * i) * Math.PI / 180; return { x: TABLE.x + Math.cos(ang) * (TABLE.r + 40), y: TABLE.y + 14 + Math.sin(ang) * (TABLE.r + 30) }; };
+const routeToLounge = (from, seat) => [{ x: from.x, y: HALL_Y }, { x: JUNC.x, y: HALL_Y }, { x: JUNC.x, y: LOUNGE.y + 24 }, seat];
+const routeToDesk = (seat, to) => [{ x: JUNC.x, y: LOUNGE.y + 24 }, { x: JUNC.x, y: HALL_Y }, { x: to.x, y: HALL_Y }, to];
+
+function syncActors() {
+  const idle = agents.filter((a) => a.state === 'idle').sort((x, y) => String(x.name).localeCompare(String(y.name)));
+  const keep = new Set();
+  for (const a of agents) {
+    const key = a.agentId ?? a.name; keep.add(key);
+    const desk = deskPos(a.role);
+    const want = a.state === 'idle' ? 'lounge' : 'desk';
+    let ac = actors.get(key);
+    if (!ac) { // pertama kali terlihat: langsung di tempatnya (tidak berjalan dari ketiadaan)
+      const pos = want === 'lounge' ? seatPos(idle.indexOf(a), idle.length) : desk;
+      ac = { x: pos.x, y: pos.y, path: [], where: want, a };
+      actors.set(key, ac);
+    }
+    ac.a = a;
+    const target = want === 'lounge' ? seatPos(idle.indexOf(a), idle.length) : desk;
+    if (ac.where !== want) { ac.path = want === 'lounge' ? routeToLounge(ac, target) : routeToDesk(ac, target); ac.where = want; }
+    else if (!ac.path.length && (Math.abs(ac.x - target.x) > 1 || Math.abs(ac.y - target.y) > 1)) { ac.x = target.x; ac.y = target.y; } // kursi bergeser karena jumlah berubah
   }
-  away.forEach((a, i) => {
-    const ang = (-90 + (360 / Math.max(away.length, 1)) * i) * Math.PI / 180;
-    const x = TABLE.x + Math.cos(ang) * (TABLE.r + 40), y = TABLE.y + 14 + Math.sin(ang) * (TABLE.r + 30);
-    sprite(x, y, ROLE_COLOR[a.role] ?? '#94a3b8', { bob: ph && i % 2 ? -1 : 0 });
-    text(a.name, x, y + 13, { size: 10, align: 'center' });
-    text('istirahat', x, y + 24, { size: 9, color: '#60a5fa', align: 'center', bold: false });
-  });
+  for (const k of [...actors.keys()]) if (!keep.has(k)) actors.delete(k);
+}
+const walking = () => [...actors.values()].some((ac) => ac.path.length);
+function step() {
+  for (const ac of actors.values()) {
+    let left = 16; // px per langkah
+    while (left > 0 && ac.path.length) {
+      const t = ac.path[0]; const dx = t.x - ac.x; const dy = t.y - ac.y; const d = Math.hypot(dx, dy);
+      if (d <= left) { ac.x = t.x; ac.y = t.y; left -= d; ac.path.shift(); } else { ac.x += (dx / d) * left; ac.y += (dy / d) * left; left = 0; }
+    }
+  }
+}
+
+function drawAgents() {
+  const busy = agents.filter((a) => a.state !== 'idle');
+  // urutkan menurut y agar yang di bawah menimpa yang di atas
+  for (const ac of [...actors.values()].sort((m, n) => m.y - n.y)) {
+    const a = ac.a; const moving = ac.path.length > 0;
+    const idle = a.state === 'idle';
+    const bob = moving ? (ph ? -2 : 0) : a.state === 'working' ? (ph ? -1 : 0) : (idle && ph && String(a.name).length % 2 ? -1 : 0);
+    sprite(ac.x, ac.y, ROLE_COLOR[a.role] ?? '#94a3b8', { bob, alert: a.state === 'alert' && !moving });
+    text(a.name, ac.x, ac.y + 13, { size: 10, align: 'center' });
+    if (!moving) {
+      const act = idle ? 'istirahat' : (a.issue?.identifier ?? (a.state === 'alert' ? 'butuh manusia' : a.state));
+      text(px(act, 14), ac.x, ac.y + 24, { size: 9, color: idle ? '#60a5fa' : a.state === 'working' ? '#4ade80' : '#fbbf24', align: 'center', bold: false });
+    }
+  }
   // HUD gaya game
   rect('#2b1d10', 12, 10, 270, 40); rect('#6b4a26', 14, 12, 266, 36);
   const nBusy = busy.length;
@@ -189,12 +226,13 @@ async function refresh(force = false) {
       if (e.type === 'agent.state' && STATE_OK.has(e.state)) m.set(e.agentId ?? e.name, e);
       if (e.type === 'owner.queue') owner = e.count ?? 0;
     }
-    agents = [...m.values()]; connected = !!s.connected;
+    agents = [...m.values()]; connected = !!s.connected; syncActors();
   } catch { connected = false; }
   draw();
 }
 setInterval(refresh, 5000);
-setInterval(() => { if (bld.hidden || document.hidden) return; ph ^= 1; draw(); }, 400);
+let tickN = 0;
+setInterval(() => { if (bld.hidden || document.hidden) return; if (walking()) { step(); ph ^= 1; draw(); } else if (++tickN % 3 === 0) { ph ^= 1; draw(); } }, 150); // jalan 6-7 fps, diam ~2 fps
 
 const at = (e) => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * 960 / b.width, (e.clientY - b.top) * 540 / b.height]; };
 cv.addEventListener('mousemove', (e) => { const [x, y] = at(e); const h = inside(R1, x, y) ? 'edukasiai' : inside(R2, x, y) ? 'megaclass' : null; if (h !== hover) { hover = h; cv.style.cursor = h ? 'pointer' : 'default'; draw(); } });
