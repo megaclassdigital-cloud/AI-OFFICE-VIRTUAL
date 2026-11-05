@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildReplyPrompt, checkDraft, eligibleForDraft, parseReplies, videoFacts } from '../scripts/engagement/reply-core.mjs';
+import { buildReplyPrompt, checkDraft, eligibleForDraft, openerOf, parseReplies, videoFacts } from '../scripts/engagement/reply-core.mjs';
 import { draftReplies, readDrafts } from '../scripts/engagement/reply-draft.mjs';
 
 const CAP = 'Google mengumumkan bahwa sekolah K-12 yang menolak alat AI akan kehilangan akses Google Search. Sumber: ABC News. #GoogleK12 #AI';
@@ -37,18 +37,30 @@ describe('bahan fakta dan prompt', () => {
 describe('gerbang kode atas draf model', () => {
   const ok = (t) => checkDraft(t, { row: row(), facts: videoFacts(row(), [{ content: 'EDU-449', caption: CAP }]) });
   it('balasan ramah dan singkat lolos', () => {
-    expect(ok('Haha bisa jadi, soal ini memang banyak yang beda pendapat. Menurutmu gimana? 😄')).toEqual({ ok: true, reasons: [] });
+    expect(ok('Bisa jadi sih, emang banyak yang beda pendapat soal ini. Menurutmu gimana? 😄')).toEqual({ ok: true, reasons: [] });
   });
   it('menolak: tautan, hashtag, @mention, janji/ajakan, frasa kaku, menyebut diri AI, terlalu panjang, emoji kebanyakan', () => {
     const bad = [
       ['cek https://x.co ya', 'tautan'], ['seru #AI', 'hashtag'], ['halo @kak', '@mention'], ['DM aja ya kak', 'janji'], ['nanti kita bahas tutorialnya', 'janji'],
-      ['Sangat menarik pendapat kamu', 'kaku'], ['Sebagai AI saya setuju', 'AI'], ['ya ' + 'a'.repeat(230), '220'], ['mantap 😄😄😄', 'emoji'],
+      ['Sangat menarik pendapat kamu', 'kaku'], ['Sebagai AI saya setuju', 'AI'], ['ya ' + 'a'.repeat(230), '160'], ['Hal ini tidak benar', 'baku'], ['Namun menurut saya begitu', 'baku'], ['mantap 😄😄😄', 'emoji'],
     ];
     for (const [t, key] of bad) { const r = ok(t); expect(r.ok, t).toBe(false); expect(r.reasons.join(' ')).toMatch(new RegExp(key, 'i')); }
   });
+  it('balasan yang rapi tapi tanpa nuansa gaul ditolak (tes native)', () => {
+    expect(ok('Itu pendapat yang cukup masuk akal, menurutmu bagaimana?').reasons.join()).toMatch(/belum terdengar santai|terlalu baku/);
+    expect(ok('Nah itu dia, emang bikin mikir yaa').ok).toBe(true);
+  });
+  it('variasi: pembuka yang sama dengan balasan terakhir ditolak, dan pembuka terlarang disebut di prompt', () => {
+    const facts = videoFacts(row(), [{ content: 'EDU-449', caption: CAP }]);
+    expect(openerOf('Wkwk, iya sih!')).toBe('wkwk iya');
+    const r = checkDraft('wkwk iya sih, emang gitu', { row: row(), facts, recentOpeners: ['wkwk iya'] });
+    expect(r.ok).toBe(false); expect(r.reasons.join()).toMatch(/pembuka/);
+    expect(checkDraft('nah itu dia, emang gitu', { row: row(), facts, recentOpeners: ['wkwk iya'] }).ok).toBe(true);
+    expect(buildReplyPrompt([{ row: row(), facts }], { avoidOpeners: ['wkwk iya'] })).toContain('JANGAN membuka balasan dengan: "wkwk iya"');
+  });
   it('angka yang tidak ada di caption atau komentar ditolak (tidak mengarang fakta)', () => {
     const r = ok('Katanya kerugiannya 40 persen lho'); expect(r.ok).toBe(false); expect(r.reasons.join()).toMatch(/angka tidak ada di sumber: 40/);
-    expect(ok('Di K-12 itu memang kebijakan baru ya').ok).toBe(true);
+    expect(ok('Di K-12 itu emang kebijakan baru ya').ok).toBe(true);
   });
   it('menyalin komentar mentah-mentah ditolak', () => {
     expect(ok('bukannya ai google itu malah rugi besar ya ?').reasons.join()).toMatch(/menyalin/);
@@ -64,7 +76,7 @@ describe('draftReplies (model palsu)', () => {
 
   it('satu panggilan untuk komentar layak saja; minat dan akun sendiri dilewati; draf lolos gerbang disimpan', async () => {
     let prompts = 0;
-    const call = async (p) => { prompts++; expect(p).not.toContain('link kelasnya'); return { text: '[{"id":"aaaaaaaaaaaaaaaa","reply":"Bisa jadi sih! Menurutmu sisi mana yang lebih kuat?"}]', costUsd: 0.0003, tokens: 1700 }; };
+    const call = async (p) => { prompts++; expect(p).not.toContain('link kelasnya'); return { text: '[{"id":"aaaaaaaaaaaaaaaa","reply":"Bisa jadi sih, menurutmu sisi mana yang lebih kuat?"}]', costUsd: 0.0003, tokens: 1700 }; };
     const r = await draftReplies({ call, commentFile, draftFile, index });
     expect(prompts).toBe(1); expect(r.called).toBe(true);
     expect(r.drafts).toHaveLength(1); expect(r.drafts[0]).toMatchObject({ status: 'draf', commentId: 'aaaaaaaaaaaaaaaa', model: 'haiku' });
@@ -81,7 +93,7 @@ describe('draftReplies (model palsu)', () => {
     const bad = async () => ({ text: '[{"id":"aaaaaaaaaaaaaaaa","reply":"Cek link di bio ya"}]', costUsd: 0, tokens: 1 });
     const r = await draftReplies({ call: bad, commentFile, draftFile: d2, index });
     expect(r.drafts[0]).toMatchObject({ status: 'ditolak-gerbang' }); expect(r.drafts[0].reasons.join()).toMatch(/janji/);
-    const good = async () => ({ text: '[{"id":"aaaaaaaaaaaaaaaa","reply":"Bisa jadi, banyak yang mikir gitu juga."}]', costUsd: 0, tokens: 1 });
+    const good = async () => ({ text: '[{"id":"aaaaaaaaaaaaaaaa","reply":"Bisa jadi sih, banyak yang mikir gitu juga."}]', costUsd: 0, tokens: 1 });
     expect((await draftReplies({ call: good, commentFile, draftFile: d2, index })).drafts[0].status).toBe('draf');
   });
   it('--dry tidak menulis berkas', async () => {

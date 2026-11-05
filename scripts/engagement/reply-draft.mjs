@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { ENGAGEMENT_DIR } from './store.mjs';
 import { readComments } from './comments-store.mjs';
 import { buildContentIndex } from './content-index.mjs';
-import { SYSTEM_PROMPT, buildReplyPrompt, checkDraft, eligibleForDraft, parseReplies, videoFacts } from './reply-core.mjs';
+import { SYSTEM_PROMPT, buildReplyPrompt, checkDraft, eligibleForDraft, openerOf, parseReplies, videoFacts } from './reply-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DRAFT_FILE = path.join(ENGAGEMENT_DIR, 'reply-drafts.jsonl');
@@ -50,7 +50,9 @@ export function callHaiku(prompt, { timeoutMs = 90_000 } = {}) {
 
 /** Buat draf untuk komentar layak yang belum punya draf. call: injeksi untuk tes. */
 export async function draftReplies({ dry = false, max = 5, call = callHaiku, commentFile, draftFile = DRAFT_FILE, index = buildContentIndex() } = {}) {
-  const have = new Set(readDrafts(draftFile).filter((d) => d.status !== 'ditolak-gerbang').map((d) => d.commentId));
+  const saved = readDrafts(draftFile);
+  const have = new Set(saved.filter((d) => d.status !== 'ditolak-gerbang').map((d) => d.commentId));
+  const recentOpeners = saved.filter((d) => d.status === 'draf' && d.draft).slice(-8).map((d) => openerOf(d.draft)); // variasi: pembuka 8 draf terakhir tidak boleh diulang
   const skipped = []; const items = [];
   for (const row of readComments(commentFile)) {
     if (have.has(row.id)) continue;
@@ -59,11 +61,11 @@ export async function draftReplies({ dry = false, max = 5, call = callHaiku, com
     if (items.length < max) items.push({ row, facts: videoFacts(row, index) });
   }
   if (!items.length) return { called: false, drafts: [], skipped };
-  const r = await call(buildReplyPrompt(items));
+  const r = await call(buildReplyPrompt(items, { avoidOpeners: recentOpeners }));
   const byId = new Map(parseReplies(r.text).map((x) => [x.id, x.reply]));
   const drafts = items.map(({ row, facts }) => {
     const reply = byId.get(row.id) ?? null;
-    const gate = reply ? checkDraft(reply, { row, facts }) : { ok: false, reasons: ['model tidak membalas komentar ini'] };
+    const gate = reply ? checkDraft(reply, { row, facts, recentOpeners }) : { ok: false, reasons: ['model tidak membalas komentar ini'] };
     return { commentId: row.id, content: row.content, platform: row.platform, nickname: row.nickname, comment: row.text, draft: reply, model: 'haiku', status: gate.ok ? 'draf' : 'ditolak-gerbang', reasons: gate.reasons, costUsd: r.costUsd, createdAt: new Date().toISOString() };
   });
   if (!dry) { mkdirSync(path.dirname(draftFile), { recursive: true }); appendFileSync(draftFile, drafts.map((d) => JSON.stringify(d)).join('\n') + '\n', 'utf8'); }

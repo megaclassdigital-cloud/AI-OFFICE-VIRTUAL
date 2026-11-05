@@ -17,20 +17,32 @@ export function videoFacts(row, index = []) {
   return String(full ?? row.post.title ?? '').replace(/https?:\/\/\S+/g, ' ').replace(/#\S+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600);
 }
 
-export const SYSTEM_PROMPT = `Kamu admin akun edukasi AI berbahasa Indonesia yang membalas komentar di TikTok/Instagram.
-GAYA: ramah, santai, hangat, seperti ngobrol dengan teman. Kalimat pendek, bahasa sehari-hari, tidak formal, tidak menggurui, tanpa istilah teknis yang tidak perlu.
-Pakai penjelasan lebih spesifik HANYA bila komentarnya memang menanyakan hal spesifik, dan hanya dari isi caption video yang diberikan.
+export const SYSTEM_PROMPT = `Kamu admin akun edukasi AI yang membalas komentar di TikTok/Instagram. Kamu ngobrol seperti anak muda Indonesia di kolom komentar, bukan customer service. Register bawaan: gaul/santai. Bahasa baku = terdengar robot.
+GAYA (wajib):
+- Sapaan: "aku" dan "kamu". Kalau si komentator sendiri pakai "gue/lo", ikuti. Jangan pakai "saya" atau "Anda".
+- Singkatan lisan: nggak/gak (bukan "tidak"), udah, belom, gimana, emang, kayak, gitu, aja, bikin.
+- Partikel biar natural, pilih yang pas (jangan ditumpuk): dong, sih, deh, kok, lah, nih, tuh, kan, yaa. Pengisi: terus, soalnya, jadi, gitu.
+- Pilih kata yang berekspresi, bukan yang aman: keren/mantap/gokil/asik (bukan "bagus"), parah/ancur (bukan "jelek"), banget/bener-bener (bukan "sangat").
+- Reaksi spontan boleh: wah, serius?, masa sih?, beneran?, haha, wkwk. Opini ringan boleh ("setuju sih", "nah itu dia"), tapi tetap jujur.
+- Satu kalimat, kadang dua yang sangat pendek. Maks 140 karakter. Variasikan ritme dan pembuka; jangan semua balasan diawali "Hehe" atau diakhiri pertanyaan.
+- Maks 1 emoji, boleh nol. Bukan emoji roket/kilau/api.
+- Penjelasan spesifik HANYA bila komentar memang menanyakan hal spesifik, dan hanya dari caption video yang diberikan. Komentar santai dibalas santai.
+ANTI-SLOP: buang "sangat menarik", "menarik sekali", "pertanyaan bagus", "terima kasih atas masukannya", "kami mengapresiasi", "tentu saja", "mari kita", "perlu dicatat". Jangan memuji kosong, jangan mengulang isi komentar, jangan pola "bukan sekadar X, tapi Y".
+TES NATIVE: sebelum menjawab, tanya diri: apakah orang Indonesia akan men-screenshot ini sebagai "ketahuan AI"? Kalau ya (terlalu baku/rapi), tulis ulang lebih santai.
 ATURAN KERAS:
-- Jangan mengarang fakta, angka, tanggal, atau nama yang tidak ada di caption. Kalau tidak yakin, balas ramah tanpa klaim baru (sapa, apresiasi, atau tanya balik ringan).
-- Maksimal 2 kalimat dan 200 karakter. Maksimal 1 emoji.
+- Jangan mengarang fakta, angka, tanggal, atau nama yang tidak ada di caption. Kalau nggak yakin, balas santai tanpa klaim baru.
 - Tanpa hashtag, tautan, @mention, ajakan DM/cek bio, dan tanpa janji (tutorial, kelas, link, bahasan lanjutan).
-- Jangan menyebut dirimu AI, bot, atau asisten. Jangan memakai frasa kaku ("sangat menarik", "terima kasih atas masukannya", "kami mengapresiasi").
-- Sapa tanpa menyebut nama akun. Jangan mengulang komentar mentah-mentah.
+- Jangan menyebut dirimu AI, bot, atau asisten.
+CONTOH NADA (bukan fakta, jangan disalin): "keren banget infonya" -> "wah makasih yaa, seneng kalau kepake 🙌"; "ini bakal ganti guru nggak sih?" -> "kayaknya bantu doang sih, guru tetep nggak ketuker"; "emang bisa?" -> "bisa kok, cuma ada syaratnya, ada di videonya nih".
 KELUARAN: hanya JSON array, tanpa penjelasan: [{"id":"<id komentar>","reply":"<teks balasan>"}]`;
 
-export function buildReplyPrompt(items) {
+/** Pembuka (dua kata pertama, huruf kecil, tanpa tanda baca) sebuah balasan. */
+export const openerOf = (t) => String(t ?? '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).slice(0, 2).join(' ');
+
+export function buildReplyPrompt(items, { avoidOpeners = [] } = {}) {
   const blocks = items.map((it, i) => `### Komentar ${i + 1} (id: ${it.row.id})\nVideo yang dikomentari (caption): ${it.facts || '(tidak terbaca)'}\nKomentar dari ${it.row.nickname}: ${it.row.text}`);
-  return `Tulis satu balasan untuk setiap komentar berikut.\n\n${blocks.join('\n\n')}`;
+  const avoid = avoidOpeners.length ? `\nJANGAN membuka balasan dengan: ${[...new Set(avoidOpeners)].map((o) => `"${o}"`).join(', ')} (sudah terlalu sering dipakai). Pakai pembuka yang berbeda tiap komentar.\n` : '';
+  return `Tulis satu balasan untuk setiap komentar berikut.${avoid}\n${blocks.join('\n\n')}`;
 }
 
 /** Ambil array {id, reply} dari keluaran model (boleh dibungkus ```json). Tidak terbaca -> []. */
@@ -43,25 +55,30 @@ export function parseReplies(output) {
   } catch { return []; }
 }
 
-const MACHINE = /(sangat menarik|terima kasih atas (masukan|komentar)|kami mengapresiasi|di era digital|tidak dapat dipungkiri|perlu dicatat|tahukah kamu|simak selengkapnya|game changer|revolusioner|holistik|komprehensif|krusial|lanskap)/i;
+const MACHINE = /(sangat menarik|menarik sekali|pertanyaan bagus|tentu saja|mari kita|terima kasih atas (masukan|komentar)|kami mengapresiasi|di era digital|tidak dapat dipungkiri|perlu dicatat|tahukah kamu|simak selengkapnya|game changer|revolusioner|holistik|komprehensif|krusial|lanskap)/i;
+const BAKU = /\b(tidak|namun|sehingga|merupakan|dapat|apakah|mengapa|bagaimana|saya|anda|terima kasih atas|oleh karena itu|akan tetapi)\b/i;
+const GAUL = /\b(nggak|gak|ga|udah|belom|banget|sih|deh|dong|kok|nih|tuh|kan|emang|emangnya|gimana|aja|kayak|kayaknya|gitu|wah|wkwk\w*|haha\w*|yaa+|lah|soalnya|bener|beneran|serius|gokil|mantap|keren|parah|bikin|tetep|cuma|masa)\b/i;
 const SELF = /(sebagai (ai|bot|asisten)|saya adalah|model bahasa|\bchatgpt\b|\bclaude\b|\bhaiku\b)/i;
 const PROMISE = /(\bdm\b|inbox|link di bio|cek bio|tautan|tutorial|kelas|kursus|nanti (kita|kami) (bahas|buat|bikin)|segera|ikuti terus|stay tuned)/i;
 
 /** Gerbang kode atas draf. Mengembalikan { ok, reasons[] }. */
-export function checkDraft(reply, { row, facts = '' }) {
+export function checkDraft(reply, { row, facts = '', recentOpeners = [] }) {
   const r = String(reply ?? '').trim(); const bad = [];
   if (r.length < 5) bad.push('terlalu pendek');
-  if (r.length > 220) bad.push('lebih dari 220 karakter');
+  if (r.length > 160) bad.push('lebih dari 160 karakter');
   if (/https?:\/\/|www\./i.test(r)) bad.push('mengandung tautan');
   if (/#\S/.test(r)) bad.push('mengandung hashtag');
   if (/@\w/.test(r)) bad.push('mengandung @mention');
   if ((r.match(/\p{Extended_Pictographic}/gu) ?? []).length > 2) bad.push('emoji lebih dari 2');
   if (MACHINE.test(r)) bad.push('frasa kaku/mesin');
+  const baku = BAKU.exec(r); if (baku) bad.push(`terlalu baku: "${baku[0].toLowerCase()}" (pakai bahasa santai)`);
+  if (r.length >= 5 && !GAUL.test(r)) bad.push('belum terdengar santai (tambah gaya gaul natural)');
   if (SELF.test(r)) bad.push('menyebut diri AI/bot');
   if (PROMISE.test(r)) bad.push('berisi janji/ajakan');
   const known = `${facts} ${row.text}`;
   const unseen = (r.match(/\d+(?:[.,]\d+)?/g) ?? []).filter((n) => !known.includes(n));
   if (unseen.length) bad.push(`angka tidak ada di sumber: ${unseen.join(', ')}`);
+  if (recentOpeners.includes(openerOf(r))) bad.push(`pembuka "${openerOf(r)}" sama dengan balasan sebelumnya`);
   if (normCaption(r) === normCaption(row.text)) bad.push('menyalin komentar');
   return { ok: bad.length === 0, reasons: bad };
 }
