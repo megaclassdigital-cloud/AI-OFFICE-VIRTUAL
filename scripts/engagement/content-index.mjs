@@ -25,3 +25,9 @@ export function buildContentIndex({ outputs = OUTPUTS, ledgerFile = path.join(ou
   }
   return out.sort((a, b) => String(b.postedAt).localeCompare(String(a.postedAt)));
 }
+
+/** carousel.json (versi terbaru) sebuah konten, atau null. Dipakai membuat JSON konten ringkas untuk balasan komentar. */
+export function readContentJson(content, { outputs = OUTPUTS } = {}) {
+  if (!/^EDU-\d+$/.test(String(content))) return null;
+  return readJson(path.join(runDirOf(outputs, latestRunKey(outputs, content)), 'carousel.json'));
+}
