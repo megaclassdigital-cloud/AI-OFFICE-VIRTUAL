@@ -128,6 +128,14 @@
             "null"
           ],
           "maxLength": 60
+        },
+        "funnelStage": {
+          "type": "string",
+          "enum": [
+            "tofu",
+            "mofu",
+            "bofu"
+          ]
         }
       }
     }

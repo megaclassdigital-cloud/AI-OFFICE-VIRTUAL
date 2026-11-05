@@ -15,6 +15,7 @@ export const RULES = Object.freeze([
   { id: 'R-ANGLE', owner: 'copywriter', check: 'kode', text: 'Satu angle per konten (tribalism, job_threat, hot_take) sesuai penugasan brief; syarat per angle ditegakkan scripts/content-rules-v2.mjs.' },
   { id: 'R-HOOK', owner: 'copywriter', check: 'kode', text: 'Slide 1 pertanyaan atau pernyataan yang menyentil audiens, bukan judul berita formal.' },
   { id: 'R-CTA', owner: 'copywriter', check: 'kode', text: 'Slide terakhir sesuai ctaType; CTA kata kunci dilarang sampai owner memutuskan.' },
+  { id: 'R-FUNNEL', owner: 'copywriter', check: 'kode', text: 'contentMeta.funnelStage (tofu, mofu, bofu) wajib dan valid; dasar komposisi funnel dan KPI per tahap.' },
   { id: 'R-KLAIM', owner: 'qa', check: 'llm', text: 'Angle provokatif tidak melewati batas fakta (tanpa serangan personal, tanpa menakut-nakuti tanpa sumber, opini berlabel).' },
   { id: 'R-SLOP', owner: 'copywriter', check: 'kode', text: 'Anti AI-slop: tanpa frasa klise/khas mesin, tanda pisah dan tanda seru terbatas, tanpa emoji klise; klaim spesifik.' },
   { id: 'R-KLISE-VISUAL', owner: 'designer', check: 'kode', text: 'Saran visual bukan klise AI generik; pakai bukti nyata (tangkapan layar, foto sumber, grafik).' },

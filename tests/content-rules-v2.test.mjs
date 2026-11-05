@@ -59,6 +59,15 @@ describe('angleErrors', () => {
     expect(angleErrors(c, rules).filter((x) => x.includes('opini'))).toEqual([]);
   });
 
+  it('R-FUNNEL: funnelStage wajib valid bila aturan funnel aktif', () => {
+    const fr = { ...rules, funnelStages: ['tofu', 'mofu', 'bofu'] };
+    expect(angleErrors(good(), fr).some((x) => x.includes('[R-FUNNEL]'))).toBe(true);
+    const g = good(); g.contentMeta.funnelStage = 'mofu';
+    expect(angleErrors(g, fr).some((x) => x.includes('[R-FUNNEL]'))).toBe(false);
+    const b = good(); b.contentMeta.funnelStage = 'viral';
+    expect(angleErrors(b, fr).some((x) => x.startsWith('slide 1: [R-FUNNEL]'))).toBe(true);
+  });
+
   it('R-HOOK: slide 1 tidak boleh berupa judul berita formal', () => {
     const g = good(); g.slides[0].heading = 'Berita AI: Anthropic meluncurkan model baru';
     expect(angleErrors(g, rules).some((x) => x.startsWith('slide 1: [R-HOOK]'))).toBe(true);

@@ -27,7 +27,7 @@ JSON yang lolos `schemas/carousel.json` **dan** cek kode `scripts/check-carousel
 | `visualIdea` | Opsional, <=160 karakter: saran visual (mis. "logo OpenAI", "foto produk Claude Opus 5"). Hanya saran; Designer yang menetapkan dan KODE yang mengambil gambarnya |
 | `caption` | Caption posting, bahasa Indonesia |
 | `hashtags` | Relevan, tidak berlebihan, diawali `#` |
-| `contentMeta` | Wajib untuk konten v2: `{ angleType, hookType, ctaType, topic, productTag }`. `angleType` mengikuti angle yang DITUGASKAN brief (tribalism, job_threat, hot_take); `hookType` question/statement/contrast; `ctaType` ab_choice/question/save_share; `topic` slug singkat; `productTag` null kecuali brief menyebut kandidat produk |
+| `contentMeta` | Wajib untuk konten v2: `{ angleType, funnelStage, hookType, ctaType, topic, productTag }`. `angleType` mengikuti angle yang DITUGASKAN brief (tribalism, job_threat, hot_take); `funnelStage` tofu/mofu/bofu mengikuti tahap yang DITUGASKAN brief; `hookType` question/statement/contrast; `ctaType` ab_choice/question/save_share; `topic` slug singkat; `productTag` null kecuali brief menyebut kandidat produk |
 | `sources` | Hanya kandidat `verified`, URL persis sama dengan hasil Verifier, tanpa duplikat |
 
 Batas panjang (karakter) yang akan diperiksa kode:
@@ -97,6 +97,7 @@ Pesan galat dan catatan revisi selalu berformat `slide N: [R-xx] seharusnya ...,
 | R-ANGLE | Copywriter | kode | Satu angle per konten sesuai `contentMeta.angleType` yang ditugaskan brief (tribalism, job_threat, hot_take). Tribalism: pembanding di slide 1 dan CTA A/B. Job_threat: tanpa angka pekerjaan tanpa sumber. Hot_take: berlabel opini. |
 | R-HOOK | Copywriter | kode | Slide 1 berupa pertanyaan atau pernyataan yang menyentil audiens, bukan judul berita formal; saran visual slide 1 tanpa logo. |
 | R-CTA | Copywriter | kode | Slide terakhir sesuai `contentMeta.ctaType` (ab_choice, question, save_share). CTA kata kunci ("Komen KATA buat dapat link") dilarang sampai owner memutuskan mekanisme pemenuhannya. |
+| R-FUNNEL | Copywriter | kode | Setiap konten membawa `contentMeta.funnelStage` (tofu, mofu, bofu) sesuai tahap yang ditugaskan brief; dipakai untuk komposisi funnel dan KPI per tahap (docs/AGENCY-PLAYBOOK.md). |
 | R-KLAIM | QA | llm | Angle provokatif tidak melewati batas fakta: tidak menyerang individu, tidak menakut-nakuti tanpa sumber, opini tidak dibingkai sebagai fakta. Dinilai QA setelah semua cek kode lolos. |
 | R-SLOP | Copywriter | kode | Anti AI-slop: tanpa frasa klise/khas mesin ("di era digital", "tidak dapat dipungkiri", "revolusioner", "holistik", "lanskap"), maks 1 tanda pisah panjang, tanpa emoji klise, maks 1 tanda seru per slide, pola "bukan sekadar X, tapi Y" maks sekali, judul tidak diawali kata sama 3x. Ganti dengan klaim spesifik (angka, nama, contoh). |
 | R-KLISE-VISUAL | Designer | kode | Saran visual dan kueri gambar bukan klise AI (robot menyentuh otak biru, neon, hologram, sirkuit, angka biner, bohlam). Minta tangkapan layar produk, foto sumber, atau diagram data nyata. |

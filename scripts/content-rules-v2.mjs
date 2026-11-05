@@ -34,6 +34,9 @@ export function angleErrors(carousel, rules) {
   if (!angleOk) errors.push(`slide ${idx(first)}: [R-ANGLE] angleType "${meta.angleType}" bukan salah satu dari ${(rules.angleTypes ?? []).join(', ')}`);
   if (!(rules.ctaTypes ?? []).includes(meta.ctaType)) errors.push(`slide ${idx(last)}: [R-CTA] ctaType "${meta.ctaType}" tidak diizinkan; pilih ${(rules.ctaTypes ?? []).join(', ')}`);
 
+  // R-FUNNEL: setiap konten membawa tahap funnel (playbook agency) agar komposisi dan KPI per tahap bisa dihitung
+  if ((rules.funnelStages ?? []).length && !rules.funnelStages.includes(meta.funnelStage)) errors.push(`slide ${idx(first)}: [R-FUNNEL] funnelStage "${meta.funnelStage}" tidak valid; pilih ${rules.funnelStages.join(', ')} sesuai tahap yang ditugaskan brief`);
+
   // R-HOOK
   const h = String(first?.heading ?? '');
   if (FORMAL_HOOK.test(h) || !HOOK_MARKS.test(h)) errors.push(`slide ${idx(first)}: [R-HOOK] heading slide 1 harus pertanyaan atau pernyataan yang menyentil audiens, bukan judul berita formal (sekarang: "${h.slice(0, 70)}")`);
