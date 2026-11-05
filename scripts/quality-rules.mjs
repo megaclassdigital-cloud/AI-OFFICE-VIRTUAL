@@ -16,6 +16,9 @@ export const RULES = Object.freeze([
   { id: 'R-HOOK', owner: 'copywriter', check: 'kode', text: 'Slide 1 pertanyaan atau pernyataan yang menyentil audiens, bukan judul berita formal.' },
   { id: 'R-CTA', owner: 'copywriter', check: 'kode', text: 'Slide terakhir sesuai ctaType; CTA kata kunci dilarang sampai owner memutuskan.' },
   { id: 'R-KLAIM', owner: 'qa', check: 'llm', text: 'Angle provokatif tidak melewati batas fakta (tanpa serangan personal, tanpa menakut-nakuti tanpa sumber, opini berlabel).' },
+  { id: 'R-SLOP', owner: 'copywriter', check: 'kode', text: 'Anti AI-slop: tanpa frasa klise/khas mesin, tanda pisah dan tanda seru terbatas, tanpa emoji klise; klaim spesifik.' },
+  { id: 'R-KLISE-VISUAL', owner: 'designer', check: 'kode', text: 'Saran visual bukan klise AI generik; pakai bukti nyata (tangkapan layar, foto sumber, grafik).' },
+  { id: 'R-SUDUT-LUAR', owner: 'qa', check: 'llm', text: 'Uji sudut pandang orang luar: berhenti, paham, beraksi, beda; skor 1-5, di bawah 3 = revisi.' },
   { id: 'R-VISUAL', owner: 'qa', check: 'llm', text: 'Layout, foto, dan font cocok dengan gambar acuan owner (hanya dinilai QA setelah semua cek kode lolos).' },
 ]);
 

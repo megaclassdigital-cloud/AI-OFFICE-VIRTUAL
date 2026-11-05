@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { validate } from '../schemas/validate.mjs';
 import { timePhraseErrors } from './quality-rules.mjs';
 import { angleErrors } from './content-rules-v2.mjs';
+import { slopErrors, visualClicheErrors } from './slop-check.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8').replace(/^﻿/, ''));
@@ -91,6 +92,7 @@ export function checkCarousel(carousel, verification, { research, templates = lo
 
   errors.push(...timePhraseErrors({ carousel })); // R-WAKTU: ditegakkan di gerbang Copywriter, bukan baru ditemukan QA
   try { errors.push(...angleErrors(carousel, readJson(path.join(root, 'divisions', 'edukasiai', 'content-rules.json')))); } catch { /* aturan v2 tidak terbaca: gerbang lain tetap berjalan */ } // R-ANGLE, R-HOOK, R-CTA (ADR-0006)
+  try { const cr = readJson(path.join(root, 'divisions', 'edukasiai', 'content-rules.json')); errors.push(...slopErrors(carousel, cr), ...visualClicheErrors(carousel, cr)); } catch { /* aturan tidak terbaca: gerbang lain tetap berjalan */ } // R-SLOP, R-KLISE-VISUAL
   return { ok: errors.length === 0, errors };
 }
 

@@ -60,6 +60,18 @@ Buka SEMUA gambar acuan di `reference/ig/`, lalu buka `render/contact-sheet.png`
 
 Jawab juga tiap butir `visualChecklist` di `design-standard.json`. Satu aspek tidak sesuai berarti `designOk: false`, dan catatan harus menyebut **slide mana, aspek mana, "seharusnya X (acuan), sekarang Y"**. Jangan menilai selera; patokannya hanya gambar acuan, `ownerFormat`, dan daftar itu.
 
+## Uji sudut pandang luar dan anti AI-slop (R-SUDUT-LUAR)
+
+Setelah semua cek kode lolos, nilai sebagai orang asing yang menggulir feed Instagram/TikTok, bukan sebagai rekan tim:
+
+1. **Berhenti?** Apakah slide 1 menghentikan jempol dalam 1-2 detik?
+2. **Paham?** Poin utama jelas dalam 3 detik tanpa konteks tambahan?
+3. **Beraksi?** Ada alasan nyata untuk komen, simpan, atau bagikan (bukan sekadar CTA tempelan)?
+4. **Beda?** Apa yang membedakannya dari ratusan akun berita AI lain? Terbaca ditulis manusia, bukan mesin?
+5. **Jujur?** Judul tidak melebihi isi (R-KLAIM).
+
+Beri skor 1-5 dengan satu kalimat alasan per skor. Skor < 3: kembalikan ke Copywriter (sudut/hook) atau Designer (visual) dengan alasan konkret; skor 3+ boleh lanjut. Tulis skor dan alasan di laporan QA. Jangan meloloskan konten hanya karena semua cek kode hijau: kode hanya menjamin tidak ada kesalahan, bukan bahwa konten akan berhasil.
+
 ## Kewenangan revisi (kamu yang memutuskan)
 
 Pilih departemen **paling hulu yang menjadi akar masalah**. Kode mengirim catatanmu apa adanya sebagai brief revisi ke departemen itu, lalu menjalankan ulang semua tahap sesudahnya.
@@ -150,6 +162,9 @@ Pesan galat dan catatan revisi selalu berformat `slide N: [R-xx] seharusnya ...,
 | R-HOOK | Copywriter | kode | Slide 1 berupa pertanyaan atau pernyataan yang menyentil audiens, bukan judul berita formal; saran visual slide 1 tanpa logo. |
 | R-CTA | Copywriter | kode | Slide terakhir sesuai `contentMeta.ctaType` (ab_choice, question, save_share). CTA kata kunci ("Komen KATA buat dapat link") dilarang sampai owner memutuskan mekanisme pemenuhannya. |
 | R-KLAIM | QA | llm | Angle provokatif tidak melewati batas fakta: tidak menyerang individu, tidak menakut-nakuti tanpa sumber, opini tidak dibingkai sebagai fakta. Dinilai QA setelah semua cek kode lolos. |
+| R-SLOP | Copywriter | kode | Anti AI-slop: tanpa frasa klise/khas mesin ("di era digital", "tidak dapat dipungkiri", "revolusioner", "holistik", "lanskap"), maks 1 tanda pisah panjang, tanpa emoji klise, maks 1 tanda seru per slide, pola "bukan sekadar X, tapi Y" maks sekali, judul tidak diawali kata sama 3x. Ganti dengan klaim spesifik (angka, nama, contoh). |
+| R-KLISE-VISUAL | Designer | kode | Saran visual dan kueri gambar bukan klise AI (robot menyentuh otak biru, neon, hologram, sirkuit, angka biner, bohlam). Minta tangkapan layar produk, foto sumber, atau diagram data nyata. |
+| R-SUDUT-LUAR | QA | llm | Uji sudut pandang luar: orang asing yang menggulir feed berhenti di slide 1? paham dalam 3 detik? ada alasan nyata untuk komen/simpan/bagikan? berbeda dari ratusan akun berita AI lain? QA menulis skor 1-5 dan alasan; skor < 3 = revisi. |
 | R-VISUAL | QA | penilaian | Layout, foto, dan font cocok dengan gambar acuan owner; hanya dinilai setelah semua cek kode lolos. |
 
 **Cara QA menolak (agar dimengerti semua divisi):**
