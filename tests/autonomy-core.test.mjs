@@ -160,7 +160,9 @@ describe('brief otomatis: pembawaan topik tidak kaku terhadap info waktu', () =>
     expect(b).toMatch(/Hindari frasa kaku/);
     expect(b).toMatch(/Contoh pembawaan yang sudah terbukti/);
     expect(b).toMatch(/"Anthropic memperkuat keamanan AI"/);
-    expect(b).not.toMatch(/#Anthropic/);
+    // hashtag boleh muncul di catatan profil audiens (istilah populer), tetapi tidak di contoh pembawaan
+    const sec = b.split('## Contoh pembawaan')[1].split(/\n## /)[0];
+    expect(sec).not.toMatch(/#/);
   });
   it('tanpa data analitik: tidak ada bagian contoh pembawaan (tidak mengarang)', () => {
     expect(buildAutoBrief({ nowMs: NOW, insights: null })).not.toMatch(/Contoh pembawaan/);

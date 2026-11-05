@@ -46,26 +46,27 @@ function thumbImg(p, attrs = {}) {
 function freeThumbs() { for (const u of thumbUrls.splice(0)) URL.revokeObjectURL(u); thumbCache.clear(); thumbChain = Promise.resolve(); }
 // Unduh SATU gambar per slide (bukan gabungan): tiap berkas diunduh terpisah dengan jeda singkat agar browser tidak memblokir.
 async function downloadAll(slides) { for (const s of slides) { const a = document.createElement('a'); a.href = dlUrl(s.image); a.download = ''; document.body.append(a); a.click(); a.remove(); await new Promise((r) => setTimeout(r, 450)); } }
-const TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['manager', '🧭 Manager'], ['researcher', '🔎 Researcher'], ['verifier', '🛡️ Verifier'], ['copywriter', '✍️ Copywriter'], ['designer', '🎨 Designer'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['otonom', '🤖 Otonom']];
+const TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['manager', '🧭 Manager'], ['researcher', '🔎 Researcher'], ['verifier', '🛡️ Verifier'], ['copywriter', '✍️ Copywriter'], ['designer', '🎨 Designer'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['otonom', '🤖 Otonom'], ['token', '🔢 Token']];
 
 // Tab yang memakai dokumen produksi (besar); 'Semua Konten', Publikasi, dan Otonom hanya butuh papan/status ringan.
-const NEEDS_PROD = (tab) => !['all', 'publikasi', 'otonom'].includes(tab);
+const NEEDS_PROD = (tab) => !['all', 'publikasi', 'otonom', 'token'].includes(tab);
 const st = { prod: null, rev: '', tab: 'all', data: null, slide: 0, sig: '', board: [] };
 const sel = h('select', { id: 'tvProd', 'aria-label': 'Pilih produksi', onchange: () => { st.prod = sel.value; st.rev = ''; st.slide = 0; load(true); } });
 const revSel = h('select', { id: 'tvRev', 'aria-label': 'Pilih versi', hidden: true, onchange: () => { st.rev = revSel.value; st.slide = 0; load(true); } });
 const chip = h('span', { class: 'tv-chip' });
 const main = h('main', { id: 'tvMain' });
 const stages = h('footer', { id: 'tvStages' });
+const retryBar = h('div', { class: 'tv-retry', hidden: true, role: 'status' });
 const tabs = h('nav', { class: 'tv-tabs', role: 'tablist' }, TABS.map(([k, l]) => h('button', { type: 'button', role: 'tab', 'data-tab': k, onclick: () => { st.tab = k; render(); if (NEEDS_PROD(k)) load(false); } }, l)));
 const overlay = h('div', { id: 'tv', hidden: true, role: 'dialog', 'aria-label': 'Dashboard Papan Tayang' },
   h('div', { class: 'tv-bezel' },
     h('header', {}, h('div', { class: 'tv-title' }, '📺 PAPAN TAYANG'), sel, revSel, chip, h('button', { type: 'button', class: 'tv-x', title: 'Tutup (Esc)', onclick: () => close() }, '✕')),
-    tabs, main, stages));
+    tabs, retryBar, main, stages));
 document.body.append(overlay);
 const tvBtn = h('button', { type: 'button', id: 'bTV', title: 'Buka dashboard Papan Tayang', onclick: () => open() }, '📺 TV');
 document.querySelector('#bar .ctl')?.prepend(tvBtn);
 
-function open() { overlay.hidden = false; load(true); }
+function open() { overlay.hidden = false; load(true); loadBlocked(); }
 function close() { overlay.hidden = true; main.replaceChildren(); stages.replaceChildren(); st.sig = ''; st.bsig = ''; freeThumbs(); } // melepas gambar terdekode dari memori
 addEventListener('office:select', (e) => { if (e.detail?.type === 'board') open(); });
 addEventListener('keydown', (e) => {
@@ -124,6 +125,7 @@ function render() {
   if (st.tab === 'all') { setKids(main, allContents()); return; }
   if (st.tab === 'publikasi') { setKids(main, publikasi()); loadPub(); return; }
   if (st.tab === 'otonom') { setKids(main, otonom()); loadAuto(); return; }
+  if (st.tab === 'token') { setKids(main, tokenTab()); loadUsage(); return; }
   if (!d) { setKids(main, empty(st.prod ? 'Memuat…' : 'Belum ada produksi yang bisa ditayangkan.')); return; }
   const view = { show, manager, researcher, verifier, copywriter, designer, qa }[st.tab];
   // replaceChildren(null) menulis teks "null": susun daftar anak tanpa nilai kosong.
@@ -179,7 +181,7 @@ async function loadAuto() {
   try { st.auto = await jget('/api/inspect/autonomy'); } catch { st.auto = { error: true }; }
   if (st.tab === 'otonom' && !overlay.hidden) setKids(main, otonom());
 }
-const AUTO_LABEL = { aktif: 'Bertindak', 'brief-dibuat': 'Brief dibuat', 'menunggu-analitik': 'Membaca analitik akun', sibuk: 'Produksi berjalan', 'antrean-owner': 'Menunggu approval owner', 'batas-harian': 'Batas harian tercapai', jeda: 'Jeda antar brief', 'jam-tenang': 'Jam tenang', pemutus: 'Berhenti sementara (gagal berturut-turut)', dijeda: 'Dijeda owner', offline: 'Offline', nonaktif: 'Dimatikan' };
+const AUTO_LABEL = { aktif: 'Bertindak', 'brief-dibuat': 'Brief dibuat', 'menunggu-analitik': 'Membaca analitik akun', sibuk: 'Produksi berjalan', 'antrean-owner': 'Menunggu approval owner', 'antrean-penuh': 'Antrean penuh (brief ditahan)', 'batas-harian': 'Batas harian tercapai', jeda: 'Jeda antar brief', 'jam-tenang': 'Jam tenang', pemutus: 'Berhenti sementara (gagal berturut-turut)', dijeda: 'Dijeda owner', offline: 'Offline', nonaktif: 'Dimatikan' };
 function otonom() {
   const d = st.auto; if (!d) return empty('Memuat…');
   if (d.error) return empty('Tidak bisa memuat status kantor otonom.');
@@ -193,7 +195,7 @@ function otonom() {
     h('div', { class: 'tv-grid' },
       card(h('h4', {}, 'Status sekarang'), chip(s.enabled ? (AUTO_LABEL[s.code] ?? s.code) : 'DIMATIKAN', s.enabled ? tone : 'bad'), h('p', {}, s.reason ?? ''),
         s.retryAtMs ? h('p', { class: 'sub' }, `Dicek lagi setelah ${tgl(s.retryAtMs)}`) : null,
-        h('p', { class: 'sub' }, `Brief otomatis 24 jam terakhir: ${s.briefsToday} · menunggu approval owner: ${s.awaitingOwner}`)),
+        h('p', { class: 'sub' }, `Brief otomatis 24 jam terakhir: ${s.briefsToday} · menunggu approval owner: ${s.awaitingOwner} · disetujui, menunggu diposting: ${s.postingWaiting ?? 0} · batas antrean: ${s.maxQueued ?? '-'}`)),
       card(h('h4', {}, 'Pagar'), h('p', {}, `Maks ${s.settings?.maxPerDay} brief/hari · jeda ${s.settings?.minGapMinutes} menit · maks ${s.settings?.maxAwaitingOwner} menunggu approval`),
         h('p', { class: 'sub' }, `Jam tenang (WIB): ${(s.settings?.quietHours ?? []).join(', ') || '-'}. Ubah di workspace/agent/autonomy/settings.json (enabled: false untuk mematikan).`))),
     card(h('h4', {}, 'Profil audiens (dari performa akun)'),
@@ -202,6 +204,40 @@ function otonom() {
     card(h('h4', {}, 'Brief otomatis terakhir'), (d.recent ?? []).length ? h('ul', {}, d.recent.map((e) => h('li', {}, `${tgl(e.atMs)} · ${e.file}${e.withInsights ? '' : ' (tanpa profil audiens)'}`))) : h('p', { class: 'sub' }, 'Belum ada.')));
 }
 setInterval(() => { if (!overlay.hidden && st.tab === 'otonom') { st.autoAt = 0; loadAuto(); } }, 15000);
+
+// Tab Token: pemakaian token SEMUA divisi sejak run pertama (dihitung kode dari data run Paperclip), plus temuan pemborosan berbasis bukti. Baca-saja.
+async function loadUsage() {
+  if (st.usageAt && Date.now() - st.usageAt < 20000) return;
+  st.usageAt = Date.now();
+  try { st.usage = await jget(`/api/inspect/usage?period=${st.usePeriod ?? 'hari'}&range=${st.useRange ?? '30'}`); } catch { st.usage = { error: true }; }
+  if (st.tab === 'token' && !overlay.hidden) setKids(main, tokenTab());
+}
+const nf = (n) => Math.round(n ?? 0).toLocaleString('id-ID');
+const short = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' jt' : n >= 1e3 ? Math.round(n / 1e3) + ' rb' : String(Math.round(n ?? 0)));
+function bars(rows, labelOf, valOf, max) { return h('div', { class: 'tv-bars' }, rows.map((r) => h('div', { class: 'tv-bar-row', style: 'display:flex;align-items:center;gap:8px;margin:3px 0' }, h('span', { style: 'width:110px;flex:none' }, labelOf(r)), h('span', { style: `height:10px;border-radius:5px;background:#6aa9ff;width:${Math.max(2, Math.round((valOf(r) / (max || 1)) * 100))}%;max-width:55%` }), h('span', { class: 'sub' }, short(valOf(r)))))); }
+const PERIODS = [['hari', 'Per hari'], ['minggu', 'Per minggu'], ['bulan', 'Per bulan']];
+const RANGES = [['hari-ini', 'Hari ini'], ['7', '7 hari'], ['30', '30 hari'], ['semua', 'Semua']];
+const filterBtns = (list, key, cur) => h('span', { style: 'display:inline-flex;gap:4px;margin-right:12px' }, list.map(([k, l]) => h('button', { type: 'button', class: k === cur ? 'on' : '', style: 'cursor:pointer;border-radius:8px;padding:4px 10px;border:1px solid #334;background:' + (k === cur ? '#2563eb' : 'transparent') + ';color:#fff', onclick: () => { st[key] = k; st.usageAt = 0; loadUsage(); } }, l)));
+function tokenTab() {
+  const d = st.usage; if (!d) return empty('Memuat…');
+  if (d.error) return empty('Tidak bisa menghitung pemakaian token. Pastikan Paperclip hidup.');
+  if (!d.divisions?.length) return empty('Belum ada run yang tercatat.');
+  const per = st.usePeriod ?? 'hari'; const rng = st.useRange ?? '30';
+  return h('div', {}, h('div', { style: 'margin:0 0 10px' }, filterBtns(PERIODS, 'usePeriod', per), filterBtns(RANGES, 'useRange', rng)), lead('Token dihitung dari run PERTAMA yang pernah tercatat, bukan hanya sejak hari ini. "Terbuang" = token di run yang gagal. Run langganan tertentu bisa melaporkan 0 token (tidak terukur).'),
+    ...d.divisions.map((v) => {
+      const t = v.total; const maxA = Math.max(...v.byAgent.map((a) => a.total), 1); const days = (v.series ?? v.byDay).slice(-31); const maxD = Math.max(...days.map((x) => x.total), 1); const ir = v.inRange ?? t;
+      return h('div', {},
+        h('h3', {}, `${v.division} · ${nf(t.total)} token`),
+        h('div', { class: 'tv-grid' },
+          card(h('h4', {}, 'Total'), h('p', {}, `Masuk ${nf(t.input)} · keluar ${nf(t.output)}`), h('p', { class: 'sub' }, `Cache dibaca ${nf(t.cached)} · ${t.runs} run · ${v.first?.slice(0, 10)} s/d ${v.last?.slice(0, 10)}`), h('p', { class: 'sub' }, `Terbuang di run gagal: ${nf(t.wastedTokens)} (${Math.round((t.wastedTokens / (t.total || 1)) * 100)}%)`)),
+          card(h('h4', {}, 'Per agent'), bars(v.byAgent, (a) => a.key, (a) => a.total, maxA)),
+          card(h('h4', {}, 'Per model'), bars(v.byModel, (m) => m.key.replace(/^google\//, '').replace(/^opencode\//, ''), (m) => m.total, Math.max(...v.byModel.map((m) => m.total), 1))),
+          card(h('h4', {}, per === 'hari' ? 'Per hari (31 terakhir)' : per === 'minggu' ? 'Per minggu (mulai Senin)' : 'Per bulan'), bars(days, (x) => (per === 'bulan' ? x.key : x.key.slice(5)), (x) => x.total, maxD))),
+        card(h('h4', {}, `Token per konten · ${RANGES.find((r) => r[0] === rng)?.[1] ?? rng} · total ${nf(ir.total)} (${ir.runs} run)`), (v.contents ?? []).length ? h('ul', {}, v.contents.map((c) => h('li', {}, `${c.key} · ${nf(c.total)} token · ${c.runs} run${c.wasted ? ` · terbuang ${nf(c.wasted)}` : ''} · ` + Object.entries(c.agents).sort((a, b) => b[1] - a[1]).map(([a, n]) => `${a} ${short(n)}`).join(', ')))) : h('p', { class: 'sub' }, 'Tidak ada run terpetakan pada rentang ini.')),
+        card(h('h4', {}, 'Yang terasa boros'), (v.findings ?? []).length ? h('ul', {}, v.findings.map((f) => h('li', {}, h('b', {}, `[${f.severity}] `), `${f.finding}. ${f.evidence}. Saran: ${f.suggestion}.`))) : h('p', { class: 'sub' }, 'Tidak ada temuan.')));
+    }));
+}
+setInterval(() => { if (!overlay.hidden && st.tab === 'token') { st.usageAt = 0; loadUsage(); } }, 60000);
 
 // Daftar SEMUA konten (tidak ada yang disembunyikan), terbaru dibuat di atas, lengkap dengan tanggal dibuat dan status.
 function allContents() {
@@ -327,3 +363,43 @@ function qa(d) {
     q.checks.length ? card(h('h4', {}, 'Pemeriksaan'), h('ul', { class: 'tick' }, q.checks.map((c) => h('li', { class: c.ok ? 'ok' : 'bad' }, `${c.ok ? '✔' : '✖'} ${c.label}`)))) : null,
     q.notes.length ? card(h('h4', {}, 'Catatan QA'), h('ul', {}, q.notes.map((n) => h('li', {}, n)))) : null);
 }
+
+// Konten terblokir (merah): satu tombol konfirmasi untuk mengulang semuanya. Hanya mengantrekan retry (aman, tanpa PIN); orkestrator menerapkannya saat ada slot.
+let retrySkip = ''; let leaveNote = '';
+async function loadBlocked() {
+  let d = null; try { d = await jget('/api/owner/blocked'); } catch { /* owner belum aktif */ }
+  const todo = (d?.blocked ?? []).filter((b) => !b.queued); const waiting = (d?.blocked ?? []).filter((b) => b.queued);
+  const sig = todo.map((b) => b.identifier).join(',');
+  if (!todo.length && !waiting.length) { retryBar.hidden = true; return; }
+  if (!todo.length) { retryBar.hidden = false; setKids(retryBar, h('span', {}, '🔁 Retry diantrekan untuk ' + waiting.map((b) => b.identifier).join(', ') + ': dimulai otomatis saat ada slot kosong.')); return; }
+  if (sig === retrySkip) { retryBar.hidden = true; return; }
+  const msg = h('span', { class: 'sub' }); msg.textContent = leaveNote;
+  const yes = h('button', { type: 'button', class: 'owner-approve', onclick: async () => {
+    yes.disabled = true; msg.textContent = 'Mengantrekan…';
+    try {
+      const r = await fetch('/api/owner/retry-blocked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifiers: todo.map((b) => b.identifier) }) });
+      const j = await r.json().catch(() => ({}));
+      msg.textContent = r.ok ? 'Diantrekan: ' + (j.queued ?? []).join(', ') : (j.error ?? 'Gagal (' + r.status + ')');
+      if (r.ok) setTimeout(loadBlocked, 1500);
+    } catch { msg.textContent = 'Gagal menghubungi server.'; }
+    yes.disabled = false;
+  } }, 'Ya, retry semua (' + todo.length + ')');
+  // "Biarkan" = tidak diulang agen; konten dibawa ke antrean approval owner dengan seluruh isinya (naskah, desain, hasil QA) bila paketnya lengkap. Owner yang memutuskan.
+  const no = h('button', { type: 'button', onclick: async () => {
+    no.disabled = true; yes.disabled = true; msg.textContent = 'Membawa ke approval…';
+    try {
+      const r = await fetch('/api/owner/leave-blocked', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifiers: todo.map((b) => b.identifier) }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { msg.textContent = j.error ?? 'Gagal (' + r.status + ')'; no.disabled = false; yes.disabled = false; return; }
+      const lines = [];
+      if ((j.toApproval ?? []).length) lines.push('✔ Dibawa ke antrean approval (isi lengkap bisa ditinjau di tab Approval): ' + j.toApproval.join(', '));
+      for (const n of j.notEligible ?? []) lines.push('✖ ' + n.identifier + ' tidak bisa dibawa ke approval: ' + n.why + '. Pilih "Ya, retry" untuk konten ini.');
+      msg.textContent = leaveNote = lines.join(' · ');
+      if (!(j.notEligible ?? []).length) { retrySkip = sig; leaveNote = ''; }
+      setTimeout(() => { if (!(j.notEligible ?? []).length) loadBlocked(); }, 3000);
+    } catch { msg.textContent = 'Gagal menghubungi server.'; no.disabled = false; yes.disabled = false; }
+  } }, 'Tidak, biarkan (ke approval owner)');
+  retryBar.hidden = false;
+  setKids(retryBar, h('b', {}, '⛔ ' + todo.length + ' konten terblokir: ' + todo.map((b) => b.identifier).join(', ') + '. '), 'Ulangi tahap yang macet?', ' ', yes, ' ', no, ' ', msg);
+}
+setInterval(() => { if (!overlay.hidden && !document.hidden) loadBlocked(); }, 15000);

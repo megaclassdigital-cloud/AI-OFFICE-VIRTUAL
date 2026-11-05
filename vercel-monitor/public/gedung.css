@@ -1,0 +1,23 @@
+/* Navigasi ruang + panel Mega Class (dunia tunggal di kanvas; kamera yang pindah). */
+#rooms { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; z-index: 20; }
+#rooms button { padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+#rooms button.on { background: #2b3a5c; border-color: #60a5fa; }
+#megaplan { position: absolute; left: 16px; bottom: 16px; z-index: 18; width: min(340px, calc(100% - 32px)); background: #121827ee; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 28px #0008; font-size: 13px; }
+#megaplan[hidden] { display: none; }
+#megaplan b { color: #f5c542; letter-spacing: .04em; }
+#megaplan p { margin: 6px 0; color: var(--muted); }
+#megaplan ul { margin: 0; padding-left: 18px; color: var(--muted); }
+
+/* ───── Kerapihan header (ringan: tanpa efek berat, hanya CSS statis) ───── */
+#bar { gap: 10px 14px; padding: 8px 14px; flex-wrap: wrap; background: linear-gradient(#0b0e14f2 70%, #0b0e1400); }
+.brandline { min-width: 0; margin-right: 4px; } .brandline b { font-size: 15px; } .brandline span { font-size: 11px; }
+.mode, .mode.live, .mode.sim { flex: 0 0 auto; margin: 0; max-width: none; font-size: 11px; letter-spacing: .08em; padding: 4px 10px; border-radius: 999px; box-shadow: none; order: 3; }
+#rooms { order: 2; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex-wrap: nowrap; background: #0f1524; }
+#rooms button { border: 0; border-radius: 0; padding: 5px 12px; font-size: 12px; background: transparent; }
+#rooms button + button { border-left: 1px solid var(--line); }
+.ctl { order: 4; margin-left: auto; gap: 6px; flex-wrap: wrap; }
+.ctl button { padding: 5px 10px; font-size: 12px; }
+.ctl .seg button { padding: 5px 9px; }
+#log { height: 64px; bottom: 8px; background: #0f1524d9; font-size: 12px; padding: 4px 12px; }
+#log div:nth-last-child(n+3) { display: none; }
+#bar { pointer-events: none; } #bar > * { pointer-events: auto; }

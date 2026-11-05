@@ -18,11 +18,12 @@ describe('limits', () => {
   it('default 6 run / 60 menit / WIB', () => {
     expect(DEFAULT_LIMITS).toMatchObject({ maxRunsPerAgentPerDay: 6, maxMinutesPerAgentPerDay: 60, timezoneOffsetMinutes: 420 });
   });
-  it('file limits.json EdukasiAI valid (batas umum 30, Manager 40 lewat perAgent)', () => {
+  it('file limits.json EdukasiAI valid (umum 60 run/480 menit; Manager 40 dan Designer 120 lewat perAgent)', () => {
     const f = JSON.parse(readFileSync(path.join(repoRoot, 'divisions', 'edukasiai', 'limits.json'), 'utf8'));
     const l = normalizeLimits(f);
-    expect(l).toMatchObject({ maxRunsPerAgentPerDay: 30, maxMinutesPerAgentPerDay: 240, timezoneOffsetMinutes: 420 });
+    expect(l).toMatchObject({ maxRunsPerAgentPerDay: 60, maxMinutesPerAgentPerDay: 480, timezoneOffsetMinutes: 420 });
     expect(l.perAgent.Manager).toEqual({ maxRunsPerAgentPerDay: 40, maxMinutesPerAgentPerDay: 240 });
+    expect(l.perAgent.Designer).toEqual({ maxRunsPerAgentPerDay: 120, maxMinutesPerAgentPerDay: 600 }); // f52d7eb: run gagal tanpa token ikut terhitung
   });
   it('nilai tidak valid ditolak, bukan diam-diam longgar', () => {
     expect(() => normalizeLimits({ maxRunsPerAgentPerDay: 0 })).toThrow();

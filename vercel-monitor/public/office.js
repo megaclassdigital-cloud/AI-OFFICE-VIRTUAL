@@ -40,22 +40,28 @@ function drawStatic(layout, mode, S = 1) {
     c.fillStyle = r.floor; const topRow = r.door.y <= layout.corridorY;
     c.fillRect(r.door.x - 48, (topRow ? r.y + r.h : r.y) - 8, 96, 16);
     // papan nama ruang
-    c.fillStyle = '#0d1017cc'; rr(c, r.x + 12, r.y + 12, c.measureText(r.name).width + 40, 34, 8); c.fill();
+    c.font = '700 20px "Segoe UI", sans-serif';
+    c.fillStyle = '#0d1017cc'; rr(c, r.x + 12, r.y + 12, c.measureText(r.name).width + 28, 34, 8); c.fill();
     label(c, r.name, r.x + 24, r.y + 18, 20);
   }
   for (const p of layout.plants) { c.fillStyle = '#6b4a2f'; c.fillRect(p.x - 12, p.y + 14, 24, 22); c.fillStyle = '#2f8f4e'; c.beginPath(); c.arc(p.x, p.y, 22, 0, 7); c.fill(); c.fillStyle = '#3fb868'; c.beginPath(); c.arc(p.x - 8, p.y - 8, 12, 0, 7); c.fill(); }
-  for (const d of layout.desks) drawDesk(c, d.desk, d);
+  // meja: satu ruang terbuka, label "divisi · peran" + garis warna divisi
+  for (const d of layout.desks) {
+    drawDesk(c, d.desk, d);
+    if (d.tint) { c.fillStyle = d.tint; c.fillRect(d.desk.x, d.desk.y - 4, d.desk.w, 4); }
+    label(c, d.label ?? d.key.toUpperCase(), d.desk.x + 8, d.desk.y + 14, 11, '#2c1d10');
+  }
   // meja owner + kotak approval
-  drawDesk(c, layout.ownerDesk, null); label(c, 'OWNER', layout.ownerDesk.x + 12, layout.ownerDesk.y + 12, 16, '#2c1d10');
-  const md = layout.desks.find((d) => d.key === 'manager'); if (md) label(c, 'MANAGER', md.desk.x + 12, md.desk.y + 12, 16, '#2c1d10');
-  const pd = layout.desks.find((d) => d.key === 'publikasi'); if (pd) label(c, 'PUBLIKASI', pd.desk.x + 12, pd.desk.y + 12, 16, '#2c1d10');
+  drawDesk(c, layout.ownerDesk, null); label(c, 'OWNER', layout.ownerDesk.x + 8, layout.ownerDesk.y + 14, 11, '#2c1d10');
   const b = layout.ownerBox; c.fillStyle = '#d6c7a1'; rr(c, b.x, b.y, b.w, b.h, 6); c.fill(); c.fillStyle = '#b8a673'; c.fillRect(b.x + 8, b.y + 8, b.w - 16, 12); label(c, 'approval · Manager', b.x - 30, b.y + b.h + 4, 13, '#ffe9b0');
   // lounge
   const s = layout.sofa; c.fillStyle = '#7a3f56'; rr(c, s.x, s.y, s.w, s.h, 14); c.fill(); c.fillStyle = '#93506b'; for (let i = 0; i < 3; i++) { rr(c, s.x + 10 + i * 96, s.y + 10, 88, s.h - 20, 10); c.fill(); }
   const cf = layout.coffee; c.fillStyle = '#2b2f3a'; rr(c, cf.x, cf.y, cf.w, cf.h, 8); c.fill(); c.fillStyle = '#e45858'; c.fillRect(cf.x + 12, cf.y + 12, 36, 14); c.fillStyle = '#fff'; c.fillRect(cf.x + 18, cf.y + 44, 24, 24); label(c, '☕', cf.x + 14, cf.y - 28, 24);
   // pojok bug
   const bd = layout.bugDesk; drawDesk(c, bd, null); c.fillStyle = '#facc15'; c.save(); c.translate(bd.x + 20, bd.y - 54); c.beginPath(); c.moveTo(0, 46); c.lineTo(26, 0); c.lineTo(52, 46); c.closePath(); c.fill(); c.restore(); label(c, '!', bd.x + 40, bd.y - 36, 26, '#111');
-  c.strokeStyle = '#ef444488'; c.setLineDash([14, 10]); c.lineWidth = 4; c.strokeRect(1610, 900, 240, 62); c.setLineDash([]);
+  if (layout.bugZone) { const z = layout.bugZone; c.strokeStyle = '#ef444488'; c.setLineDash([14, 10]); c.lineWidth = 4; c.strokeRect(z.x, z.y, z.w, z.h); c.setLineDash([]); label(c, 'POJOK BUG', z.x + 10, z.y + 8, 14, '#fca5a5'); }
+  // meja bundar rapat
+  if (layout.table) { const t = layout.table; c.fillStyle = '#00000040'; c.beginPath(); c.ellipse(t.x + 6, t.y + 10, t.r, t.r * 0.9, 0, 0, 7); c.fill(); c.fillStyle = '#8a6a48'; c.beginPath(); c.arc(t.x, t.y, t.r, 0, 7); c.fill(); c.fillStyle = '#a07e57'; c.beginPath(); c.arc(t.x, t.y, t.r - 12, 0, 7); c.fill(); }
   // papan tayang
   const bo = layout.board;
   c.fillStyle = '#1b1f2b'; rr(c, bo.x - 14, bo.y - 14, bo.w + 28, bo.h + 28, 14); c.fill();
@@ -69,6 +75,13 @@ function drawStatic(layout, mode, S = 1) {
     c.fillStyle = '#0a0d14b8'; c.fillRect(r.x, r.y, r.w, r.h);
     c.font = '700 26px "Segoe UI", sans-serif'; c.fillStyle = '#e6eaf2'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText((r.dimLabel ?? 'segera aktif').toUpperCase(), r.x + r.w / 2, r.y + r.h / 2); c.textAlign = 'left';
+  }
+  // TV statis di ruang lain (TV hidup EdukasiAI = papan tayang di atas)
+  for (const tv of layout.tvs ?? []) {
+    c.fillStyle = '#1b1f2b'; rr(c, tv.x - 8, tv.y - 8, tv.w + 16, tv.h + 16, 10); c.fill();
+    c.fillStyle = '#080b12'; c.fillRect(tv.x, tv.y, tv.w, tv.h);
+    c.fillStyle = '#2b3140'; c.fillRect(tv.x + tv.w / 2 - 30, tv.y + tv.h + 8, 60, 8);
+    c.font = '800 18px "Segoe UI", sans-serif'; c.fillStyle = '#6b7a93'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tv.text ?? '', tv.x + tv.w / 2, tv.y + tv.h / 2); c.textAlign = 'left';
   }
   return off;
 }
@@ -226,6 +239,20 @@ function zoomAt(clientX, clientY, factor) {
   const r = cv.getBoundingClientRect(); const nx = ((clientX - r.left) / r.width - 0.5) * W / z, ny = ((clientY - r.top) / r.height - 0.5) * H / z;
   applyCam(z, before.x - nx, before.y - ny);
 }
+// Terbang kamera (zoom-in ke ruang / zoom-out ke gedung). Murni kamera: dunia dan agent tidak tersentuh.
+let fly = null;
+function flyTo(z, cx, cy, ms = 650) { fly = { z0: cam.zoom, x0: cam.cx, y0: cam.cy, z1: z, x1: cx, y1: cy, t0: performance.now(), ms }; }
+function stepFly(now) {
+  if (!fly) return;
+  const p = Math.min(1, (now - fly.t0) / fly.ms), e = p < 0.5 ? 2 * p * p : 1 - ((-2 * p + 2) ** 2) / 2;
+  applyCam(fly.z0 + (fly.z1 - fly.z0) * e, fly.x0 + (fly.x1 - fly.x0) * e, fly.y0 + (fly.y1 - fly.y0) * e);
+  if (p >= 1) fly = null;
+}
+function flyToRoom(id) {
+  const r = app.layout?.rooms.find((x) => x.id === id);
+  if (!r) { flyTo(1, W / 2, H / 2); app.focus = 'all'; } else { const f = r.focus ?? { zoom: 1.6, cx: r.x + r.w / 2, cy: r.y + r.h / 2 }; flyTo(f.zoom, f.cx, f.cy); app.focus = id; }
+  dispatchEvent(new CustomEvent('office:focus', { detail: { room: app.focus } }));
+}
 const zoomCenter = (factor) => { const r = cv.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, factor); };
 
 function render() {
@@ -369,6 +396,7 @@ const covered = () => { const t = document.getElementById('tv'); return !!t && !
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden || covered()) { last = now; return; } // tidak ada yang melihat kanvas: jangan menggambar dan jangan menggerakkan dunia
+  stepFly(now);
   const camKey = cam.zoom + ',' + cam.cx + ',' + cam.cy;
   if (camKey !== lastCamKey) { lastCamKey = camKey; lastMoveAt = now; }
   // ±60 fps saat digeser/zoom, ±30 fps selebihnya (gerak karakter tetap halus), ±10 fps bila jendela tidak sedang aktif (tidak diperhatikan; GPU laptop berbagi RAM)
@@ -470,10 +498,10 @@ function hitTest(p) {
 }
 cv.addEventListener('mousemove', (e) => { cv.style.cursor = hitTest(worldPoint(e)) ? 'pointer' : 'default'; });
 // zoom: roda mouse (di bawah kursor), tombol, papan ketik; geser: seret; pinch: dua jari; dobel klik ruang kosong: zoom 2x / kembali
-cv.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); }, { passive: false });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); fly = null; zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); }, { passive: false });
 const ptrs = new Map(); let drag = null; let pinch0 = 0; let moved = false;
 cv.addEventListener('pointerdown', (e) => {
-  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture?.(e.pointerId); moved = false;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture?.(e.pointerId); moved = false; fly = null;
   if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, cx: cam.cx, cy: cam.cy };
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); drag = null; }
 });
@@ -490,15 +518,20 @@ cv.addEventListener('pointermove', (e) => {
 });
 const endPtr = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = 0; if (!ptrs.size) drag = null; };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
-cv.addEventListener('dblclick', (e) => { if (hitTest(worldPoint(e))) return; if (cam.zoom > 1.05) applyCam(1, W / 2, H / 2); else zoomAt(e.clientX, e.clientY, 2); });
-$('zIn').onclick = () => zoomCenter(1.4); $('zOut').onclick = () => zoomCenter(1 / 1.4); $('zFit').onclick = () => applyCam(1, W / 2, H / 2);
+cv.addEventListener('dblclick', (e) => { if (hitTest(worldPoint(e))) return; if (cam.zoom > 1.05) flyToRoom('all'); else zoomAt(e.clientX, e.clientY, 2); });
+$('zIn').onclick = () => { fly = null; zoomCenter(1.4); }; $('zOut').onclick = () => { fly = null; zoomCenter(1 / 1.4); }; $('zFit').onclick = () => flyToRoom('all');
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey) return;
-  if (e.key === '+' || e.key === '=') zoomCenter(1.4); else if (e.key === '-' || e.key === '_') zoomCenter(1 / 1.4); else if (e.key === '0') applyCam(1, W / 2, H / 2);
+  if (e.key === '+' || e.key === '=') { fly = null; zoomCenter(1.4); } else if (e.key === '-' || e.key === '_') { fly = null; zoomCenter(1 / 1.4); } else if (e.key === '0' || e.key === 'Escape') flyToRoom('all');
 });
 cv.addEventListener('click', (e) => {
   if (moved) { moved = false; return; } // seretan bukan klik
   const h = hitTest(worldPoint(e));
+  // Overview (zoom-out): klik ruang mana pun (selain karakter) = kamera masuk ke ruang itu; panel TV/approval baru terbuka saat sudah masuk.
+  if (cam.zoom < 1.25 && !fly && h?.type !== 'agent') {
+    const room = roomAt(app.layout, toWorld(e.clientX, e.clientY));
+    if (room) { flyToRoom(room.id); return; }
+  }
   app.selectedId = h?.type === 'agent' ? h.id : null;
   dispatchEvent(new CustomEvent('office:select', { detail: h ?? { type: 'none' } }));
 });
@@ -506,7 +539,9 @@ cv.addEventListener('click', (e) => {
 // Untuk bukti/otomasi (read-only): keadaan karakter dan metrik jeda event→render
 window.__office = {
   cam: () => ({ zoom: cam.zoom, cx: cam.cx, cy: cam.cy, k: cam.k, canvas: [cv.width, cv.height] }),
-  zoomTo: (z, cx = W / 2, cy = H / 2) => applyCam(z, cx, cy),
+  zoomTo: (z, cx = W / 2, cy = H / 2) => { fly = null; applyCam(z, cx, cy); },
+  flyToRoom,
+  focus: () => app.focus ?? 'all',
   select: (name) => { const c = [...app.world.chars.values()].find((x) => x.name.toLowerCase() === String(name).toLowerCase()); app.selectedId = c ? c.id : null; return !!c; },
   clickAt: (x, y) => { const h = hitTest({ x, y }); app.selectedId = h?.type === 'agent' ? h.id : null; dispatchEvent(new CustomEvent('office:select', { detail: h ?? { type: 'none' } })); return h; },
   mode: () => app.mode,
