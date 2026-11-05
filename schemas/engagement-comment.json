@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-agent-office.local/schemas/engagement-comment.json",
+  "title": "Satu komentar audiens pada satu video/posting",
+  "description": "Satu baris di workspace/agent/engagement/comments.jsonl. Diisi KODE (kolektor teks, tanpa tangkapan layar). Memuat nickname, isi komentar, dan konten yang dikomentari. Klasifikasi (kind) dari aturan kode; LLM tidak mengisi berkas ini. Kunci idempoten: id.",
+  "type": "object",
+  "required": ["id", "platform", "post", "nickname", "text", "kind", "own", "capturedAt"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "platform": { "type": "string", "enum": ["instagram", "tiktok"] },
+    "content": { "type": ["string", "null"], "pattern": "^EDU-[0-9]+$", "description": "Kode konten kita bila caption video cocok dengan paket yang pernah diposting; null bila tidak dikenali (video lama/di luar sistem)." },
+    "post": {
+      "type": "object",
+      "required": ["key", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Pengenal video di platform: kode pendek IG (/p/<kode>) atau kunci caption TikTok." },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Awal caption video yang dikomentari." },
+        "url": { "type": ["string", "null"] }
+      }
+    },
+    "nickname": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "likes": { "type": ["integer", "null"], "minimum": 0 },
+    "ago": { "type": ["string", "null"], "description": "Teks waktu relatif apa adanya ('44m ago', '5h')." },
+    "commentedAt": { "type": ["string", "null"], "format": "date-time", "description": "Perkiraan waktu komentar (capturedAt dikurangi umur relatif); null bila tak terbaca." },
+    "kind": { "type": "string", "enum": ["minat", "pertanyaan", "keluhan", "pujian", "spam", "lain"] },
+    "signals": { "type": "array", "items": { "type": "string" }, "maxItems": 8 },
+    "needsOwner": { "type": "boolean", "description": "Minat dan keluhan tidak boleh dibalas otomatis." },
+    "own": { "type": "boolean", "description": "Komentar dari akun kita sendiri (balasan sebelumnya): tidak perlu dibalas." },
+    "capturedAt": { "type": "string", "format": "date-time" }
+  }
+}

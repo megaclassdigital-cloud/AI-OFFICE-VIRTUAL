@@ -190,3 +190,12 @@ Label: `AUTO` (mudah dibalik) · `REVIEW-OWNER` (owner perlu melihat di laporan 
 - REVIEW-OWNER: persetujuan atas ADR-0006 dan tiga keputusan di OWNER-QUEUE O-010..O-012.
 - Biaya membalik: rendah (dokumen dan modul kode baru; tidak mengubah kode Paperclip)
 - Label: REVIEW-OWNER
+
+## D-022 — Kolektor engagement berbasis TEKS, komentar per video; Haiku membalas setelah data ada (2026-11-05)
+- Sumber: instruksi owner (5 Nov 2026). Menggantikan "bukti tangkapan layar" di D-021 untuk komentar: snapshot komentar hanya teks (nickname, isi, video yang dikomentari), tanpa gambar, supaya ringan.
+- Komentar dikelompokkan per video dan dipetakan ke kode EDU-n lewat caption paket yang pernah diposting; video di luar sistem bertanda content null.
+- Klasifikasi jenis komentar (minat/pertanyaan/keluhan/pujian/spam/lain) oleh aturan KODE; minat dan keluhan selalu needsOwner. Akun sendiri ditandai own.
+- Balasan dibuat model Haiku HANYA setelah data komentar terkumpul; tahap itu terpisah dan belum dibangun. Pengiriman balasan tetap keputusan owner (draf dulu).
+- Format komentar Instagram belum terverifikasi dengan komentar nyata (semua posting masih 0 komentar); parser menandai perlu_manual bila halaman tampak berkomentar tetapi tak terurai.
+- Biaya membalik: rendah (modul dan skema baru di scripts/engagement/ dan schemas/)
+- Label: REVIEW-OWNER

@@ -101,6 +101,11 @@ const valid = {
     metrics: { views: 1200, likes: 34, comments: 2, shares: 1, saves: 5, profileVisits: 18, followersDelta: 3 },
     topComments: ['Pakai yang mana ya?'], evidenceDir: 'workspace/agent/engagement/evidence/EDU-281/tiktok/24h', note: 'contoh',
   },
+  'engagement-comment': {
+    id: 'db704946c656af6a', platform: 'tiktok', content: 'EDU-449', post: { key: 'tt:google mengumumkan', title: 'Google mengumumkan bahwa sekolah K-12', url: null },
+    nickname: 'blackzero0702', text: 'link kelasnya dimana kak?', likes: 0, ago: '44m ago', commentedAt: '2026-11-05T07:36:00.000Z',
+    kind: 'minat', signals: ['link'], needsOwner: true, own: false, capturedAt: '2026-11-05T08:20:00.000Z',
+  },
 };
 
 valid['asset-requests'] = { requests: [{ slide: 1, file: 'openai-logo.png', kind: 'brand', brand: 'OpenAI', query: 'OpenAI official logo transparent background' }] };
@@ -166,6 +171,12 @@ const invalid = {
     ['angka negatif', (d) => (d.metrics.likes = -1), /must be >= 0|minimum/],
     ['properti tidak dikenal', (d) => (d.engagement = 9), /tidak dikenal "engagement"/],
     ['konten bukan EDU-n', (d) => (d.content = 'X-1'), /pattern/],
+  ],
+  'engagement-comment': [
+    ['jenis di luar enum', (d) => (d.kind = 'ngawur'), /allowed values|enum/],
+    ['id bukan 16 heksadesimal', (d) => (d.id = 'xyz'), /pattern/],
+    ['teks komentar kosong', (d) => (d.text = ''), /fewer than 1|minLength|at least/],
+    ['properti tidak dikenal', (d) => (d.foto = 'x.png'), /tidak dikenal "foto"/],
   ],
 };
 
