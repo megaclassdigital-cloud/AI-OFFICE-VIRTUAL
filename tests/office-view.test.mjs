@@ -35,7 +35,7 @@ describe('denah (layout.json)', () => {
     }
     for (const s of layout.loungeSlots) expect(roomAt(layout, s)?.id).toBe('lounge');
     const z = layout.bugZone; const inBug = (p) => p.x >= z.x && p.x <= z.x + z.w && p.y >= z.y && p.y <= z.y + z.h;
-    for (const s of layout.bugSlots) { expect(roomAt(layout, s)?.id).toBe('edu'); expect(inBug(s)).toBe(true); }
+    for (const s of layout.bugSlots) { expect(roomAt(layout, s)?.id).toBe('lounge'); expect(inBug(s)).toBe(true); }
     expect(roomAt(layout, layout.ownerSeat)?.id).toBe('edu');
     expect(roomAt(layout, layout.ownerDrop)?.id).toBe('edu');
   });

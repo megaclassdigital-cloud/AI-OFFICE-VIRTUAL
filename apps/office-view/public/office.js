@@ -59,7 +59,7 @@ function drawStatic(layout, mode, S = 1) {
   const cf = layout.coffee; c.fillStyle = '#2b2f3a'; rr(c, cf.x, cf.y, cf.w, cf.h, 8); c.fill(); c.fillStyle = '#e45858'; c.fillRect(cf.x + 12, cf.y + 12, 36, 14); c.fillStyle = '#fff'; c.fillRect(cf.x + 18, cf.y + 44, 24, 24); label(c, '☕', cf.x + 14, cf.y - 28, 24);
   // pojok bug
   const bd = layout.bugDesk; drawDesk(c, bd, null); c.fillStyle = '#facc15'; c.save(); c.translate(bd.x + 20, bd.y - 54); c.beginPath(); c.moveTo(0, 46); c.lineTo(26, 0); c.lineTo(52, 46); c.closePath(); c.fill(); c.restore(); label(c, '!', bd.x + 40, bd.y - 36, 26, '#111');
-  if (layout.bugZone) { const z = layout.bugZone; c.strokeStyle = '#ef444488'; c.setLineDash([14, 10]); c.lineWidth = 4; c.strokeRect(z.x, z.y, z.w, z.h); c.setLineDash([]); }
+  if (layout.bugZone) { const z = layout.bugZone; c.strokeStyle = '#ef444488'; c.setLineDash([14, 10]); c.lineWidth = 4; c.strokeRect(z.x, z.y, z.w, z.h); c.setLineDash([]); label(c, 'POJOK BUG', z.x + 10, z.y + 8, 14, '#fca5a5'); }
   // meja bundar rapat
   if (layout.table) { const t = layout.table; c.fillStyle = '#00000040'; c.beginPath(); c.ellipse(t.x + 6, t.y + 10, t.r, t.r * 0.9, 0, 0, 7); c.fill(); c.fillStyle = '#8a6a48'; c.beginPath(); c.arc(t.x, t.y, t.r, 0, 7); c.fill(); c.fillStyle = '#a07e57'; c.beginPath(); c.arc(t.x, t.y, t.r - 12, 0, 7); c.fill(); }
   // papan tayang

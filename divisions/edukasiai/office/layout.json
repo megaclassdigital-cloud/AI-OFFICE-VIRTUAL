@@ -1,45 +1,367 @@
 {
   "_catatan": "Denah gedung (docs/ui/OFFICE-VIEW.md). Koordinat dalam piksel kanvas logis 1920x1080. Satu dunia, tiga ruang: kantor terbuka EdukasiAI (semua divisi dalam satu ruang tanpa sekat), Mega Class Digital (kosong, dibangun), Ruang Meeting/Istirahat. Overview = kamera zoom-out; klik ruang = kamera zoom-in. 'stand' = titik di lajur antar-meja tempat agent berdiri/lewat.",
   "division": "EdukasiAI",
-  "canvas": { "width": 1920, "height": 1080 },
+  "canvas": {
+    "width": 1920,
+    "height": 1080
+  },
   "corridorY": 600,
   "rooms": [
-    { "id": "edu", "name": "EdukasiAI · Kantor Utama", "x": 40, "y": 60, "w": 1240, "h": 500, "door": { "x": 640, "y": 560 }, "aisleY": 515, "floor": "#3b4a5c", "live": true, "focus": { "zoom": 1.5, "cx": 660, "cy": 310 } },
-    { "id": "mega", "name": "Mega Class Digital", "x": 1400, "y": 60, "w": 480, "h": 500, "door": { "x": 1640, "y": 560 }, "aisleY": 515, "floor": "#3a3f55", "live": false, "dimLabel": "sedang dibangun", "focus": { "zoom": 2, "cx": 1640, "cy": 310 } },
-    { "id": "lounge", "name": "Ruang Meeting / Istirahat", "x": 460, "y": 640, "w": 1000, "h": 380, "door": { "x": 960, "y": 640 }, "aisleY": 670, "floor": "#4f4a3c", "live": true, "focus": { "zoom": 1.8, "cx": 960, "cy": 830 } }
+    {
+      "id": "edu",
+      "name": "EdukasiAI · Kantor Utama",
+      "x": 40,
+      "y": 60,
+      "w": 1240,
+      "h": 500,
+      "door": {
+        "x": 640,
+        "y": 560
+      },
+      "aisleY": 515,
+      "floor": "#3b4a5c",
+      "live": true,
+      "focus": {
+        "zoom": 1.5,
+        "cx": 660,
+        "cy": 310
+      }
+    },
+    {
+      "id": "mega",
+      "name": "Mega Class Digital",
+      "x": 1400,
+      "y": 60,
+      "w": 480,
+      "h": 500,
+      "door": {
+        "x": 1640,
+        "y": 560
+      },
+      "aisleY": 515,
+      "floor": "#3a3f55",
+      "live": false,
+      "dimLabel": "sedang dibangun",
+      "focus": {
+        "zoom": 2,
+        "cx": 1640,
+        "cy": 310
+      }
+    },
+    {
+      "id": "lounge",
+      "name": "Ruang Meeting / Istirahat",
+      "x": 460,
+      "y": 640,
+      "w": 1000,
+      "h": 380,
+      "door": {
+        "x": 960,
+        "y": 640
+      },
+      "aisleY": 670,
+      "floor": "#4f4a3c",
+      "live": true,
+      "focus": {
+        "zoom": 1.8,
+        "cx": 960,
+        "cy": 830
+      }
+    }
   ],
   "desks": [
-    { "key": "researcher", "room": "edu", "label": "RISET · RESEARCHER", "tint": "#38bdf8", "desk": { "x": 60, "y": 150, "w": 150, "h": 60 }, "seat": { "x": 135, "y": 242 }, "stand": { "x": 240, "y": 242 } },
-    { "key": "verifier", "room": "edu", "label": "RISET · VERIFIER", "tint": "#38bdf8", "desk": { "x": 270, "y": 150, "w": 150, "h": 60 }, "seat": { "x": 345, "y": 242 }, "stand": { "x": 450, "y": 242 } },
-    { "key": "copywriter", "room": "edu", "label": "KONTEN · COPYWRITER", "tint": "#f472b6", "desk": { "x": 480, "y": 150, "w": 150, "h": 60 }, "seat": { "x": 555, "y": 242 }, "stand": { "x": 660, "y": 242 } },
-    { "key": "designer", "room": "edu", "label": "KONTEN · DESIGNER", "tint": "#f472b6", "desk": { "x": 690, "y": 150, "w": 150, "h": 60 }, "seat": { "x": 765, "y": 242 }, "stand": { "x": 660, "y": 280 } },
-    { "key": "qa", "room": "edu", "label": "MUTU · QA", "tint": "#4ade80", "desk": { "x": 60, "y": 320, "w": 150, "h": 60 }, "seat": { "x": 135, "y": 412 }, "stand": { "x": 240, "y": 412 } },
-    { "key": "publikasi", "room": "edu", "label": "PUBLIKASI", "tint": "#fb923c", "desk": { "x": 270, "y": 320, "w": 150, "h": 60 }, "seat": { "x": 345, "y": 412 }, "stand": { "x": 450, "y": 412 } },
-    { "key": "manager", "room": "edu", "label": "MANAJEMEN · MANAGER", "tint": "#c084fc", "desk": { "x": 480, "y": 320, "w": 150, "h": 60 }, "seat": { "x": 555, "y": 412 }, "stand": { "x": 660, "y": 412 } }
+    {
+      "key": "researcher",
+      "room": "edu",
+      "label": "RISET · RESEARCHER",
+      "tint": "#38bdf8",
+      "desk": {
+        "x": 60,
+        "y": 150,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 135,
+        "y": 242
+      },
+      "stand": {
+        "x": 240,
+        "y": 242
+      }
+    },
+    {
+      "key": "verifier",
+      "room": "edu",
+      "label": "RISET · VERIFIER",
+      "tint": "#38bdf8",
+      "desk": {
+        "x": 270,
+        "y": 150,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 345,
+        "y": 242
+      },
+      "stand": {
+        "x": 450,
+        "y": 242
+      }
+    },
+    {
+      "key": "copywriter",
+      "room": "edu",
+      "label": "KONTEN · COPYWRITER",
+      "tint": "#f472b6",
+      "desk": {
+        "x": 480,
+        "y": 150,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 555,
+        "y": 242
+      },
+      "stand": {
+        "x": 660,
+        "y": 242
+      }
+    },
+    {
+      "key": "designer",
+      "room": "edu",
+      "label": "KONTEN · DESIGNER",
+      "tint": "#f472b6",
+      "desk": {
+        "x": 690,
+        "y": 150,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 765,
+        "y": 242
+      },
+      "stand": {
+        "x": 660,
+        "y": 280
+      }
+    },
+    {
+      "key": "qa",
+      "room": "edu",
+      "label": "MUTU · QA",
+      "tint": "#4ade80",
+      "desk": {
+        "x": 60,
+        "y": 320,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 135,
+        "y": 412
+      },
+      "stand": {
+        "x": 240,
+        "y": 412
+      }
+    },
+    {
+      "key": "publikasi",
+      "room": "edu",
+      "label": "PUBLIKASI",
+      "tint": "#fb923c",
+      "desk": {
+        "x": 270,
+        "y": 320,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 345,
+        "y": 412
+      },
+      "stand": {
+        "x": 450,
+        "y": 412
+      }
+    },
+    {
+      "key": "manager",
+      "room": "edu",
+      "label": "MANAJEMEN · MANAGER",
+      "tint": "#c084fc",
+      "desk": {
+        "x": 480,
+        "y": 320,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 555,
+        "y": 412
+      },
+      "stand": {
+        "x": 660,
+        "y": 412
+      }
+    }
   ],
-  "roleToDeskKey": { "researcher": "researcher", "designer": "designer", "qa": "qa", "general": "copywriter", "pm": "manager", "publikasi": "publikasi" },
-  "ownerSeat": { "x": 765, "y": 412 },
-  "ownerDesk": { "x": 690, "y": 320, "w": 150, "h": 60 },
-  "ownerBox": { "x": 852, "y": 330, "w": 56, "h": 56 },
-  "ownerDrop": { "x": 880, "y": 422 },
-  "board": { "x": 920, "y": 120, "w": 340, "h": 240 },
+  "roleToDeskKey": {
+    "researcher": "researcher",
+    "designer": "designer",
+    "qa": "qa",
+    "general": "copywriter",
+    "pm": "manager",
+    "publikasi": "publikasi"
+  },
+  "ownerSeat": {
+    "x": 765,
+    "y": 412
+  },
+  "ownerDesk": {
+    "x": 690,
+    "y": 320,
+    "w": 150,
+    "h": 60
+  },
+  "ownerBox": {
+    "x": 852,
+    "y": 330,
+    "w": 56,
+    "h": 56
+  },
+  "ownerDrop": {
+    "x": 880,
+    "y": 422
+  },
+  "board": {
+    "x": 920,
+    "y": 120,
+    "w": 340,
+    "h": 240
+  },
   "loungeSlots": [
-    { "x": 880, "y": 748 }, { "x": 1040, "y": 748 },
-    { "x": 790, "y": 800 }, { "x": 1130, "y": 800 },
-    { "x": 830, "y": 890 }, { "x": 1090, "y": 890 },
-    { "x": 790, "y": 975 }, { "x": 1130, "y": 975 }
+    {
+      "x": 880,
+      "y": 748
+    },
+    {
+      "x": 1040,
+      "y": 748
+    },
+    {
+      "x": 790,
+      "y": 800
+    },
+    {
+      "x": 1130,
+      "y": 800
+    },
+    {
+      "x": 830,
+      "y": 890
+    },
+    {
+      "x": 1090,
+      "y": 890
+    },
+    {
+      "x": 790,
+      "y": 975
+    },
+    {
+      "x": 1130,
+      "y": 975
+    }
   ],
-  "sofa": { "x": 480, "y": 700, "w": 300, "h": 70 },
-  "coffee": { "x": 1360, "y": 690, "w": 60, "h": 80 },
-  "table": { "x": 960, "y": 845, "r": 92 },
+  "sofa": {
+    "x": 480,
+    "y": 700,
+    "w": 300,
+    "h": 70
+  },
+  "coffee": {
+    "x": 1380,
+    "y": 930,
+    "w": 60,
+    "h": 80
+  },
+  "table": {
+    "x": 960,
+    "y": 845,
+    "r": 92
+  },
   "tvs": [
-    { "x": 1560, "y": 120, "w": 160, "h": 90, "text": "SEGERA" },
-    { "x": 860, "y": 948, "w": 200, "h": 64, "text": "RAPAT" }
+    {
+      "x": 1560,
+      "y": 120,
+      "w": 160,
+      "h": 90,
+      "text": "SEGERA"
+    },
+    {
+      "x": 860,
+      "y": 948,
+      "w": 200,
+      "h": 64,
+      "text": "RAPAT"
+    }
   ],
   "bugSlots": [
-    { "x": 940, "y": 548 }, { "x": 1000, "y": 548 }, { "x": 1060, "y": 548 }, { "x": 1120, "y": 548 }, { "x": 1180, "y": 548 }
+    {
+      "x": 1210,
+      "y": 780
+    },
+    {
+      "x": 1260,
+      "y": 780
+    },
+    {
+      "x": 1310,
+      "y": 780
+    },
+    {
+      "x": 1360,
+      "y": 780
+    },
+    {
+      "x": 1410,
+      "y": 780
+    }
   ],
-  "bugDesk": { "x": 1000, "y": 440, "w": 160, "h": 56 },
-  "bugZone": { "x": 920, "y": 426, "w": 320, "h": 130 },
-  "plants": [{ "x": 64, "y": 524 }, { "x": 1256, "y": 524 }, { "x": 490, "y": 990 }, { "x": 1440, "y": 1000 }]
+  "bugDesk": {
+    "x": 1250,
+    "y": 840,
+    "w": 160,
+    "h": 56
+  },
+  "bugZone": {
+    "x": 1190,
+    "y": 700,
+    "w": 260,
+    "h": 210
+  },
+  "plants": [
+    {
+      "x": 64,
+      "y": 524
+    },
+    {
+      "x": 1256,
+      "y": 524
+    },
+    {
+      "x": 490,
+      "y": 990
+    },
+    {
+      "x": 1440,
+      "y": 1000
+    }
+  ]
 }
