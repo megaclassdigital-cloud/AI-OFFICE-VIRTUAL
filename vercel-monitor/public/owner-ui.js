@@ -8,6 +8,8 @@ function h(tag, attrs = {}, ...kids) {
   for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
   return el;
 }
+// replaceChildren(null) menulis teks "null" di DOM: saring nilai kosong dan ratakan array.
+const setKids = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
 const post = async (path, body) => {
   const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const data = await r.json().catch(() => ({}));
@@ -67,7 +69,7 @@ export function ownerDecisionPanel({ issueId, cmdFallback, wrapClass = 'owner-pa
       if (!mode) { form.replaceChildren(); msg.textContent = ''; return; }
       const go = h('button', { type: 'button', class: mode === 'approve' ? 'owner-approve' : 'owner-reject', onclick: () => send(mode) }, mode === 'approve' ? 'Konfirmasi setuju' : 'Kirim penolakan');
       const back = h('button', { type: 'button', class: 'ghost sm', onclick: () => showForm(null) }, 'Batal');
-      form.replaceChildren(
+      setKids(form,
         mode === 'reject' ? h('label', { class: 'sub' }, 'Alasan penolakan (wajib)') : null, mode === 'reject' ? note : null,
         mode === 'reject' ? h('label', { class: 'sub' }, 'Revisi dimulai dari') : null, mode === 'reject' ? stage : null,
         pin, h('div', { class: 'owner-actions' }, go, back));
@@ -111,7 +113,7 @@ export function ownerDecisionPanel({ issueId, cmdFallback, wrapClass = 'owner-pa
 
     approve.addEventListener('click', () => showForm('approve'));
     reject.addEventListener('click', () => showForm('reject'));
-    root.replaceChildren(
+    setKids(root,
       h('p', { class: 'sub' }, 'Paket sudah lolos QA dan diserahkan. Keputusan Anda dicatat dan terikat pada isi paket saat ini.'),
       h('div', { class: 'owner-actions' }, approve, reject), form, cancelBox, msg);
   };

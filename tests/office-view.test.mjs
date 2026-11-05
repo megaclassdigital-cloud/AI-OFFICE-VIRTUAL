@@ -519,3 +519,13 @@ describe('run selesai lalu dihentikan (SIGTERM) bukan kegagalan kerja', () => {
     }
   });
 });
+
+describe('owner-ui: tidak merender teks "null" di DOM', () => {
+  it('replaceChildren dengan elemen kosong lewat setKids (penyaring), bukan langsung', async () => {
+    const src = (await import('node:fs')).readFileSync(new URL('../apps/office-view/public/owner-ui.js', import.meta.url), 'utf8');
+    expect(src).toMatch(/const setKids = /);
+    // formulir keputusan memuat ekspresi bersyarat yang bisa null: wajib lewat setKids
+    expect(src).toMatch(/setKids\(form,/);
+    expect(src).not.toMatch(/form\.replaceChildren\(\s*mode === /);
+  });
+});
