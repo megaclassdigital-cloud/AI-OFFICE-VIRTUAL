@@ -86,3 +86,14 @@ describe('antrean persetujuan balasan', () => {
     expect(readJsonl(s)).toHaveLength(1); expect(readJsonl(path.join(dir, 'tidak-ada.jsonl'))).toEqual([]);
   });
 });
+
+describe('pengirim balasan', () => {
+  it('tanpa keputusan owner tidak ada yang dikirim dan browser tidak dibuka', async () => {
+    const { publishReplies } = await import('../scripts/engagement/reply-publish.mjs');
+    const dir = mkdtempSync(path.join(tmpdir(), 'rp-'));
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(path.join(dir, 'reply-drafts.jsonl'), JSON.stringify(draft('a1')) + '\n');
+    expect(await publishReplies({ dir })).toEqual({ ok: true, sent: 0 });
+    expect(readJsonl(path.join(dir, 'reply-sent.jsonl'))).toEqual([]);
+  });
+});
