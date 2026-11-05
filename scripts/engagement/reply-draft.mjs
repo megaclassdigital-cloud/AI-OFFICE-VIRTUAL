@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { ENGAGEMENT_DIR } from './store.mjs';
 import { readComments } from './comments-store.mjs';
 import { buildContentIndex } from './content-index.mjs';
-import { SYSTEM_PROMPT, buildReplyPrompt, checkDraft, eligibleForDraft, openerOf, parseReplies, videoFacts } from './reply-core.mjs';
+import { SYSTEM_PROMPT, buildReplyPrompt, checkDraft, eligibleForDraft, openerOf, parseReplies, videoFacts, wantsPromo } from './reply-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DRAFT_FILE = path.join(ENGAGEMENT_DIR, 'reply-drafts.jsonl');
@@ -53,20 +53,22 @@ export async function draftReplies({ dry = false, max = 5, call = callHaiku, com
   const saved = readDrafts(draftFile);
   const have = new Set(saved.filter((d) => d.status !== 'ditolak-gerbang').map((d) => d.commentId));
   const recentOpeners = saved.filter((d) => d.status === 'draf' && d.draft).slice(-8).map((d) => openerOf(d.draft)); // variasi: pembuka 8 draf terakhir tidak boleh diulang
+  const recentPromo = saved.filter((d) => d.status === 'draf').map((d) => /\b(follow|ikutin|ikuti)\b/i.test(d.draft ?? '')); // ajakan yang benar-benar dipakai: maks 1 dari 3 draf
   const skipped = []; const items = [];
   for (const row of readComments(commentFile)) {
     if (have.has(row.id)) continue;
     const e = eligibleForDraft(row);
     if (!e.ok) { skipped.push({ id: row.id, why: e.why }); continue; }
-    if (items.length < max) items.push({ row, facts: videoFacts(row, index) });
+    if (items.length < max) { const promo = wantsPromo(row, recentPromo); if (promo) recentPromo.push(true); items.push({ row, facts: videoFacts(row, index), promo }); }
   }
   if (!items.length) return { called: false, drafts: [], skipped };
-  const r = await call(buildReplyPrompt(items, { avoidOpeners: recentOpeners }));
+  const prompt = buildReplyPrompt(items, { avoidOpeners: recentOpeners });
+  let r; try { r = await call(prompt); } catch (e) { if (!/batas waktu/.test(e.message)) throw e; r = await call(prompt); } // timeout sesekali: satu percobaan ulang
   const byId = new Map(parseReplies(r.text).map((x) => [x.id, x.reply]));
-  const drafts = items.map(({ row, facts }) => {
+  const drafts = items.map(({ row, facts, promo }) => {
     const reply = byId.get(row.id) ?? null;
-    const gate = reply ? checkDraft(reply, { row, facts, recentOpeners }) : { ok: false, reasons: ['model tidak membalas komentar ini'] };
-    return { commentId: row.id, content: row.content, platform: row.platform, nickname: row.nickname, comment: row.text, draft: reply, model: 'haiku', status: gate.ok ? 'draf' : 'ditolak-gerbang', reasons: gate.reasons, costUsd: r.costUsd, createdAt: new Date().toISOString() };
+    const gate = reply ? checkDraft(reply, { row, facts, recentOpeners, promo }) : { ok: false, reasons: ['model tidak membalas komentar ini'] };
+    return { commentId: row.id, content: row.content, platform: row.platform, nickname: row.nickname, comment: row.text, draft: reply, promoAllowed: promo, model: 'haiku', status: gate.ok ? 'draf' : 'ditolak-gerbang', reasons: gate.reasons, costUsd: r.costUsd, createdAt: new Date().toISOString() };
   });
   if (!dry) { mkdirSync(path.dirname(draftFile), { recursive: true }); appendFileSync(draftFile, drafts.map((d) => JSON.stringify(d)).join('\n') + '\n', 'utf8'); }
   return { called: true, drafts, skipped, costUsd: r.costUsd, tokens: r.tokens };
@@ -78,6 +80,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const r = await draftReplies({ dry: a.includes('--dry'), max: i >= 0 ? Number(a[i + 1]) : 5 });
     log(r.called ? `Haiku dipanggil sekali: ${r.drafts.length} draf · ${r.tokens} token · $${r.costUsd}` : 'tidak ada komentar layak (tanpa panggilan model)');
     for (const s of r.skipped) log(`   lewati ${s.id}: ${s.why}`);
-    for (const d of r.drafts) log(`   [${d.status}] ${d.nickname}: "${d.comment.slice(0, 70)}"\n      ⇒ ${d.draft ?? '(kosong)'}${d.reasons.length ? `\n      alasan ditolak: ${d.reasons.join('; ')}` : ''}`);
+    for (const d of r.drafts) log(`   [${d.status}${d.promoAllowed ? ' · peluang follow' : ''}] ${d.nickname}: "${d.comment.slice(0, 70)}"\n      ⇒ ${d.draft ?? '(kosong)'}${d.reasons.length ? `\n      alasan ditolak: ${d.reasons.join('; ')}` : ''}`);
   } catch (e) { log(`gagal: ${e.message}`); process.exitCode = 2; }
 }

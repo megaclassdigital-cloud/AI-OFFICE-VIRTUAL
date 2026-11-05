@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildReplyPrompt, checkDraft, eligibleForDraft, openerOf, parseReplies, videoFacts } from '../scripts/engagement/reply-core.mjs';
+import { buildReplyPrompt, checkDraft, eligibleForDraft, openerOf, parseReplies, videoFacts, wantsPromo } from '../scripts/engagement/reply-core.mjs';
 import { draftReplies, readDrafts } from '../scripts/engagement/reply-draft.mjs';
 
 const CAP = 'Google mengumumkan bahwa sekolah K-12 yang menolak alat AI akan kehilangan akses Google Search. Sumber: ABC News. #GoogleK12 #AI';
@@ -64,6 +64,35 @@ describe('gerbang kode atas draf model', () => {
   });
   it('menyalin komentar mentah-mentah ditolak', () => {
     expect(ok('bukannya ai google itu malah rugi besar ya ?').reasons.join()).toMatch(/menyalin/);
+  });
+});
+
+describe('ajakan follow: hanya bila konteks komentar membuka peluang (bukan jadwal acak)', () => {
+  const w = (text, kind = 'pujian', recent = []) => wantsPromo(row({ text, kind }), recent);
+  it('peluang: komentator menghargai info atau tertarik info/tren berikutnya', () => {
+    expect(w('makasih infonya kak, bermanfaat banget')).toBe(true);
+    expect(w('wah baru tau, kapan ada bahasan lagi?', 'pertanyaan')).toBe(true);
+    expect(w('keren, nungguin update tren AI berikutnya')).toBe(true);
+  });
+  it('bukan peluang: debat/skeptis, komentar biasa tanpa minat, atau jenis lain', () => {
+    expect(w('bukannya ai google itu malah rugi besar ya ?', 'pertanyaan')).toBe(false);
+    expect(w('emang bener ini terbaru? masa sih', 'pertanyaan')).toBe(false);
+    expect(w('wkwk lucu')).toBe(false);
+    expect(wantsPromo(row({ text: 'update dong', kind: 'keluhan', needsOwner: true }))).toBe(false);
+  });
+  it('batas: tidak lebih dari satu ajakan dalam tiga draf terakhir, walau peluangnya ada', () => {
+    expect(w('makasih infonya kak, bermanfaat', 'pujian', [false, true, false])).toBe(false);
+    expect(w('makasih infonya kak, bermanfaat', 'pujian', [true, false, false, false])).toBe(true);
+  });
+  it('prompt menandai BOLEH/TIDAK; gerbang: follow saat TIDAK ditolak, jualan selalu ditolak, BOLEH tidak wajib dipakai', () => {
+    const p = buildReplyPrompt([{ row: row(), facts: '', promo: true }, { row: row({ id: 'bbbbbbbbbbbbbbbb' }), facts: '', promo: false }]);
+    expect(p).toContain('Ajakan follow: BOLEH'); expect(p).toContain('Ajakan follow: TIDAK');
+    const base = { row: row(), facts: '' };
+    expect(checkDraft('follow aja lah biar nggak ketinggalan tren AI-nya', { ...base, promo: true }).ok).toBe(true);
+    expect(checkDraft('sama-sama yaa, seneng kalau kepake', { ...base, promo: true }).ok).toBe(true);
+    expect(checkDraft('follow dong biar tau kabarnya, emang seru', { ...base, promo: false }).reasons.join()).toMatch(/follow padahal tidak/);
+    expect(checkDraft('follow aja, nanti ada diskon kelas lho', { ...base, promo: true }).ok).toBe(false);
+    expect(checkDraft('mau beli produknya? emang keren sih', { ...base }).reasons.join()).toMatch(/jualan/);
   });
 });
 
