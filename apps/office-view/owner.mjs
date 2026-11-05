@@ -7,6 +7,7 @@ import { awayView } from '../../scripts/away-core.mjs';
 import { existsSync, mkdirSync, writeFileSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { verifyPin, readPinHash, createLimiter, hashPin, writePinHash, MIN_PIN } from '../../scripts/owner-pin.mjs';
+import { appendDecision, loadQueue, makeDecision, ReplyError } from '../../scripts/engagement/reply-queue.mjs';
 import { decide, httpClient, DecideError } from '../../scripts/owner-decide.mjs';
 import { ApprovalError, readOwnerToken, initOwnerToken, defaultApprovalDir } from '../../scripts/owner-approval.mjs';
 import { routingDirFor, cancelFile, doneFile, ROUTE_STAGES } from '../../scripts/revision-router.mjs';
@@ -31,6 +32,9 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
 
   // Mode pergi (tombol "Matikan aman"): menjalankan scripts/away-mode.mjs terpisah (proses ini ikut dimatikan pengawas setelah semua pekerjaan selesai). Dapat diganti di tes.
   const runAway = deps.runAway ?? ((args) => { const p = spawn(process.execPath, [path.join(repoRoot, 'scripts', 'away-mode.mjs'), ...args], { cwd: repoRoot, detached: true, stdio: 'ignore', windowsHide: true }); p.on('error', () => {}); p.unref(); });
+  // Pengirim balasan (browser) berjalan terpisah dan lepas dari server; dapat diganti di tes lewat deps.runPublish.
+  const runPublish = deps.runPublish ?? (() => { const c = spawn(process.execPath, [path.join(repoRoot, 'scripts', 'engagement', 'reply-publish.mjs')], { cwd: repoRoot, detached: true, stdio: 'ignore', windowsHide: true }); c.unref(); });
+  const engDir = path.join(repoRoot, 'workspace', 'agent', 'engagement');
   const readJsonFile = async (rel) => { try { return JSON.parse((await readFile(path.join(repoRoot, ...rel), 'utf8')).replace(/^\uFEFF/, '')); } catch { return null; } };
   async function awayState() {
     const [away, settings, autoPause, launcher] = await Promise.all([readJsonFile(['workspace', 'away.json']), readJsonFile(['workspace', 'orchestrator-settings.json']), readJsonFile(['workspace', 'auto-pause.json']), readJsonFile(['workspace', 'launcher-status.json'])]);
@@ -207,6 +211,24 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
           json(res, 200, { ok: true, decision, status: r.issueStatus, returnedTo: r.returnedTo, record: r.record?.record_id ?? null });
         } catch (e) {
           json(res, e instanceof DecideError || e instanceof ApprovalError ? 409 : 502, { error: String(e?.message ?? e).slice(0, 300) });
+        }
+        return true;
+      }
+
+      // Keputusan atas draf balasan komentar: approve (pakai draf), edit (owner menulis perbaikan; langsung siap kirim), skip. Butuh PIN.
+      if (u.pathname === '/api/owner/reply-decide') {
+        const { commentId, action, text, pin } = body;
+        if (!/^[0-9a-f]{16}$/.test(String(commentId ?? ''))) { json(res, 400, { error: 'commentId tidak valid' }); return true; }
+        if (String(text ?? '').length > 4000) { json(res, 400, { error: 'teks terlalu panjang' }); return true; }
+        const pc = checkPin(pin);
+        if (!pc.ok) { json(res, pc.status, { error: pc.error }); return true; }
+        try {
+          const rec = makeDecision({ queue: loadQueue(engDir).queue, commentId, action, text, nowMs: now() });
+          appendDecision(rec, path.join(engDir, 'reply-decisions.jsonl'));
+          if (rec.action !== 'skip') { try { runPublish(); } catch { /* pengirim dijalankan ulang oleh pemicu berikutnya */ } }
+          json(res, 200, { ok: true, state: rec.action === 'skip' ? 'dilewati' : 'siap-kirim', text: rec.text });
+        } catch (e) {
+          if (e instanceof ReplyError) json(res, e.code, { error: e.message }); else json(res, 500, { error: String(e?.message ?? e).slice(0, 300) });
         }
         return true;
       }

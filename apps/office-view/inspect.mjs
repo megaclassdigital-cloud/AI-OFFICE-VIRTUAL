@@ -6,6 +6,7 @@ import { activityTimeline } from './status.mjs';
 import { summarizeProduction, productionStatus, cleanTitle, applyLive } from './production.mjs';
 import { buildUsageReport } from '../../scripts/usage-report.mjs';
 import { groupByPeriod, perContent, dayOf } from '../../scripts/usage-core.mjs';
+import { loadQueue } from '../../scripts/engagement/reply-queue.mjs';
 import { CONTENT_RE, RUN_KEY_RE, runDirOf, runKeyFor, latestRunKey, listRevisions, masterIdentifierOf, labelOf, revisionOf } from '../../scripts/run-registry.mjs';
 
 const TEXT_EXT = new Set(['.json', '.md', '.txt']);
@@ -150,6 +151,17 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
     const ins = await readJsonSafe(path.join(dir, 'insights.json'));
     const settings = await readJsonSafe(path.join(dir, 'settings.json'));
     return { status: 200, body: { status, settings, recent: log.slice(-8).reverse(), insights: ins ? { at: ins.at, source: ins.source, posts: (ins.posts ?? []).length, analysis: ins.analysis ?? null } : null } };
+  }
+
+  /** Antrean balasan komentar + ringkasan engagement untuk tab TV "Komentar". Isi mentah (nickname audiens), jadi rute ini TIDAK ada di daftar putih mode review. */
+  async function repliesView() {
+    const dir = path.join(outputRoot, 'engagement');
+    const { queue } = loadQueue(dir);
+    const byVideo = await readJsonSafe(path.join(dir, 'comments-by-video.json'));
+    const ins = await readJsonSafe(path.join(outputRoot, 'autonomy', 'insights.json'));
+    const posts = (ins?.posts ?? []).slice(0, 8).map((x) => ({ title: String(x.title ?? '').slice(0, 90), views: x.views ?? null, likes: x.likes ?? null, comments: x.comments ?? null }));
+    const counts = {}; for (const x of queue) counts[x.state] = (counts[x.state] ?? 0) + 1;
+    return { status: 200, body: { queue, counts, videos: (byVideo?.videos ?? []).slice(0, 12), videosAt: byVideo?.at ?? null, posts, postsAt: ins?.at ?? null } };
   }
 
   async function issueView(id) {
@@ -326,6 +338,7 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
       else if (p === '/api/inspect/approvals') r = await approvalsView();
       else if (p === '/api/inspect/autopost') r = await autopostView();
       else if (p === '/api/inspect/autonomy') r = await autonomyView();
+      else if (p === '/api/inspect/replies') r = await repliesView();
       else if (p === '/api/inspect/usage') r = await usageView(q('period'), q('range'));
       else if (p === '/api/inspect/issue') r = await issueView(q('id'));
       else if (p === '/api/inspect/files') r = await filesView(q('prod'), q('rev'));

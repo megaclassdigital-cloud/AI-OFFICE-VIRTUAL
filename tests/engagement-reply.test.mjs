@@ -37,7 +37,8 @@ describe('JSON konten dan urutan baca', () => {
   });
   it('prompt sistem: persona dulu, lalu aturan keras dan format keluaran; persona asli memuat karakter dan urutan kerja', () => {
     const persona = loadPersona();
-    expect(persona).toMatch(/^## Siapa kamu/); expect(persona).toContain('sarkas'); expect(persona).toMatch(/Urutan kerja/);
+    expect(persona).toMatch(/^## Siapa kamu/); expect(persona).toContain('sarkas'); expect(persona).toMatch(/"gue" dan "lo"/);
+    expect(checkDraft('lo bisa cek sendiri sumbernya, gue taruh di slide terakhir', { row: row(), facts: BRIEF }).ok).toBe(true); // gue/lo dikenali sebagai bahasa santai expect(persona).toMatch(/Urutan kerja/);
     const sys = buildSystemPrompt(persona);
     expect(sys.indexOf('## Siapa kamu')).toBeLessThan(sys.indexOf('ATURAN KERAS')); expect(sys.indexOf('ATURAN KERAS')).toBeLessThan(sys.indexOf('KELUARAN'));
     expect(sys).toContain('jualan'); // pagar jualan tidak bisa hilang lewat persona
@@ -61,7 +62,7 @@ describe('gerbang kode atas draf model', () => {
   it('menolak: tautan, hashtag, @mention, janji/ajakan DM, frasa kaku, menyebut diri AI, terlalu panjang, emoji kebanyakan, baku', () => {
     const bad = [
       ['cek https://x.co ya', 'tautan'], ['seru #AI', 'hashtag'], ['halo @kak', '@mention'], ['DM aja ya kak', 'janji'], ['nanti kita bahas tutorialnya', 'janji'],
-      ['Sangat menarik pendapat kamu', 'kaku'], ['Sebagai AI saya setuju', 'AI'], ['ya ' + 'a'.repeat(230), '160'], ['mantap 😄😄😄', 'emoji'],
+      ['Sangat menarik pendapat kamu', 'kaku'], ['Sebagai AI saya setuju', 'AI'], ['ya ' + 'a'.repeat(230), '150'], ['mantap 😄😄😄', 'emoji'],
       ['Hal ini tidak benar', 'baku'], ['Namun menurut saya begitu', 'baku'],
     ];
     for (const [t, key] of bad) { const r = ok(t); expect(r.ok, t).toBe(false); expect(r.reasons.join(' ')).toMatch(new RegExp(key, 'i')); }

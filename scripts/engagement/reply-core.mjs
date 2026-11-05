@@ -37,7 +37,7 @@ export const HARD_RULES = `ATURAN KERAS (di atas karakter dan gaya):
 - Jangan menawarkan atau menyinggung jualan, produk, kelas, harga, diskon. Itu urusan owner.
 - Jangan membalas hinaan dengan hinaan, tanpa kata kasar/makian, tanpa menyerang SARA atau pribadi.
 - Jangan menyebut dirimu AI, bot, atau asisten.
-- Panjang: maks 160 karakter (serius boleh sampai 200). Maks 1 emoji.`;
+- Panjang: maks 160 karakter (serius boleh sampai 200), TAPI komentar TikTok maks 150 karakter. Maks 1 emoji.`;
 
 const OUTPUT_RULES = `KELUARAN: hanya JSON array, tanpa penjelasan: [{"id":"<id komentar>","reply":"<teks balasan, kosong bila dilewati>","tone":"santai|sarkas|serius","follow":true|false}]`;
 
@@ -67,12 +67,14 @@ export function parseReplies(output) {
 
 const MACHINE = /(sangat menarik|menarik sekali|pertanyaan bagus|tentu saja|mari kita|terima kasih atas (masukan|komentar)|kami mengapresiasi|di era digital|tidak dapat dipungkiri|perlu dicatat|tahukah kamu|simak selengkapnya|game changer|revolusioner|holistik|komprehensif|krusial|lanskap)/i;
 const BAKU = /\b(tidak|namun|sehingga|merupakan|dapat|apakah|mengapa|bagaimana|saya|anda|terima kasih atas|oleh karena itu|akan tetapi)\b/i;
-const GAUL = /\b(nggak|gak|ga|udah|belom|banget|sih|deh|dong|kok|nih|tuh|kan|emang|emangnya|gimana|aja|kayak|kayaknya|gitu|wah|wkwk\w*|haha\w*|yaa+|lah|soalnya|bener|beneran|serius|gokil|mantap|keren|parah|bikin|tetep|cuma|masa)\b/i;
+const GAUL = /\b(gue|gw|lo|lu|nggak|gak|ga|udah|belom|banget|sih|deh|dong|kok|nih|tuh|kan|emang|emangnya|gimana|aja|kayak|kayaknya|gitu|wah|wkwk\w*|haha\w*|yaa+|lah|soalnya|bener|beneran|serius|gokil|mantap|keren|parah|bikin|tetep|cuma|masa)\b/i;
 const FOLLOW = /\b(follow|ikutin|ikuti)\b/i;
 const SALES = /\b(beli|jual|jualan|dijual|diskon|promo|order|produk|harga|murah|gratis|checkout)\b/i;
 const INSULT = /\b(anjing|anjir|bangsat|goblok|tolol|bodoh|bego|idiot|kontol|memek|tai|babi|monyet|kampret|asu|sialan|brengsek|jancok|bajingan)\b/i;
 const SELF = /(sebagai (ai|bot|asisten)|saya adalah|model bahasa|\bchatgpt\b|\bclaude\b|\bhaiku\b)/i;
 const PROMISE = /(\bdm\b|inbox|link di bio|cek bio|tautan|tutorial|kelas|kursus|nanti (kita|kami) (bahas|buat|bikin)|segera|ikuti terus|stay tuned)/i;
+
+const PLATFORM_LIMIT = { tiktok: 150, instagram: 2200 };
 
 /** Berapa draf terakhir yang dihitung untuk batas ajakan follow, dan maksimal ajakan di dalamnya. Ubah di sini bila ingin lebih longgar. */
 export const FOLLOW_WINDOW = 3;
@@ -88,7 +90,8 @@ export function checkDraft(reply, { row, facts = '', recentOpeners = [], recentF
   if (r === '') return { ok: true, reasons: [], skipped: true };
   const serious = tone === 'serius' || row.kind === 'keluhan';
   if (r.length < 5) bad.push('terlalu pendek');
-  if (r.length > (serious ? 200 : 160)) bad.push(`lebih dari ${serious ? 200 : 160} karakter`);
+  const maxLen = Math.min(serious ? 200 : 160, PLATFORM_LIMIT[row.platform] ?? 2200); // TikTok membatasi komentar ±150 karakter
+  if (r.length > maxLen) bad.push(`lebih dari ${maxLen} karakter`);
   if (/https?:\/\/|www\./i.test(r)) bad.push('mengandung tautan');
   if (/#\S/.test(r)) bad.push('mengandung hashtag');
   if (/@\w/.test(r)) bad.push('mengandung @mention');
