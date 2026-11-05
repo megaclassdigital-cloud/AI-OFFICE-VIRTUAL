@@ -1,0 +1,92 @@
+import { describe, it, expect } from 'vitest';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { buildReplyPrompt, checkDraft, eligibleForDraft, parseReplies, videoFacts } from '../scripts/engagement/reply-core.mjs';
+import { draftReplies, readDrafts } from '../scripts/engagement/reply-draft.mjs';
+
+const CAP = 'Google mengumumkan bahwa sekolah K-12 yang menolak alat AI akan kehilangan akses Google Search. Sumber: ABC News. #GoogleK12 #AI';
+const row = (o = {}) => ({ id: 'aaaaaaaaaaaaaaaa', platform: 'tiktok', content: 'EDU-449', post: { key: 'k', title: CAP.slice(0, 60) }, nickname: 'blackzero0702', text: 'bukannya ai google itu malah rugi besar ya ?', kind: 'pertanyaan', needsOwner: false, own: false, ...o });
+
+describe('gerbang kelayakan: siapa yang boleh dibalas model', () => {
+  it('pertanyaan, pujian, lain boleh', () => {
+    for (const kind of ['pertanyaan', 'pujian', 'lain']) expect(eligibleForDraft(row({ kind })).ok).toBe(true);
+  });
+  it('minat dan keluhan (ke owner), spam, dan akun sendiri tidak', () => {
+    expect(eligibleForDraft(row({ kind: 'minat', needsOwner: true })).ok).toBe(false);
+    expect(eligibleForDraft(row({ kind: 'keluhan', needsOwner: true })).ok).toBe(false);
+    expect(eligibleForDraft(row({ kind: 'spam' })).ok).toBe(false);
+    expect(eligibleForDraft(row({ own: true })).ok).toBe(false);
+  });
+});
+
+describe('bahan fakta dan prompt', () => {
+  it('fakta = caption video tanpa hashtag/tautan; komentar ikut di prompt dengan id', () => {
+    const facts = videoFacts(row(), [{ content: 'EDU-449', caption: CAP }]);
+    expect(facts).toBe('Google mengumumkan bahwa sekolah K-12 yang menolak alat AI akan kehilangan akses Google Search. Sumber: ABC News.');
+    const p = buildReplyPrompt([{ row: row(), facts }]);
+    expect(p).toContain('id: aaaaaaaaaaaaaaaa'); expect(p).toContain('bukannya ai google');
+  });
+  it('parseReplies membaca JSON polos atau dalam blok kode; sampah -> []', () => {
+    expect(parseReplies('```json\n[{"id":"a","reply":" halo "}]\n```')).toEqual([{ id: 'a', reply: 'halo' }]);
+    expect(parseReplies('maaf tidak bisa')).toEqual([]);
+    expect(parseReplies('[{"id":1}]')).toEqual([]);
+  });
+});
+
+describe('gerbang kode atas draf model', () => {
+  const ok = (t) => checkDraft(t, { row: row(), facts: videoFacts(row(), [{ content: 'EDU-449', caption: CAP }]) });
+  it('balasan ramah dan singkat lolos', () => {
+    expect(ok('Haha bisa jadi, soal ini memang banyak yang beda pendapat. Menurutmu gimana? 😄')).toEqual({ ok: true, reasons: [] });
+  });
+  it('menolak: tautan, hashtag, @mention, janji/ajakan, frasa kaku, menyebut diri AI, terlalu panjang, emoji kebanyakan', () => {
+    const bad = [
+      ['cek https://x.co ya', 'tautan'], ['seru #AI', 'hashtag'], ['halo @kak', '@mention'], ['DM aja ya kak', 'janji'], ['nanti kita bahas tutorialnya', 'janji'],
+      ['Sangat menarik pendapat kamu', 'kaku'], ['Sebagai AI saya setuju', 'AI'], ['ya ' + 'a'.repeat(230), '220'], ['mantap 😄😄😄', 'emoji'],
+    ];
+    for (const [t, key] of bad) { const r = ok(t); expect(r.ok, t).toBe(false); expect(r.reasons.join(' ')).toMatch(new RegExp(key, 'i')); }
+  });
+  it('angka yang tidak ada di caption atau komentar ditolak (tidak mengarang fakta)', () => {
+    const r = ok('Katanya kerugiannya 40 persen lho'); expect(r.ok).toBe(false); expect(r.reasons.join()).toMatch(/angka tidak ada di sumber: 40/);
+    expect(ok('Di K-12 itu memang kebijakan baru ya').ok).toBe(true);
+  });
+  it('menyalin komentar mentah-mentah ditolak', () => {
+    expect(ok('bukannya ai google itu malah rugi besar ya ?').reasons.join()).toMatch(/menyalin/);
+  });
+});
+
+describe('draftReplies (model palsu)', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'rd-'));
+  const commentFile = path.join(dir, 'comments.jsonl'); const draftFile = path.join(dir, 'drafts.jsonl');
+  const rows = [row(), row({ id: 'bbbbbbbbbbbbbbbb', kind: 'minat', needsOwner: true, text: 'link kelasnya mana' }), row({ id: 'cccccccccccccccc', own: true })];
+  writeFileSync(commentFile, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  const index = [{ content: 'EDU-449', caption: CAP }];
+
+  it('satu panggilan untuk komentar layak saja; minat dan akun sendiri dilewati; draf lolos gerbang disimpan', async () => {
+    let prompts = 0;
+    const call = async (p) => { prompts++; expect(p).not.toContain('link kelasnya'); return { text: '[{"id":"aaaaaaaaaaaaaaaa","reply":"Bisa jadi sih! Menurutmu sisi mana yang lebih kuat?"}]', costUsd: 0.0003, tokens: 1700 }; };
+    const r = await draftReplies({ call, commentFile, draftFile, index });
+    expect(prompts).toBe(1); expect(r.called).toBe(true);
+    expect(r.drafts).toHaveLength(1); expect(r.drafts[0]).toMatchObject({ status: 'draf', commentId: 'aaaaaaaaaaaaaaaa', model: 'haiku' });
+    expect(r.skipped.map((s) => s.id).sort()).toEqual(['bbbbbbbbbbbbbbbb', 'cccccccccccccccc']);
+    expect(readDrafts(draftFile)).toHaveLength(1);
+  });
+  it('dijalankan ulang: sudah ada draf -> tidak ada panggilan model sama sekali (biaya 0)', async () => {
+    const call = async () => { throw new Error('tidak boleh dipanggil'); };
+    const r = await draftReplies({ call, commentFile, draftFile, index });
+    expect(r.called).toBe(false); expect(readDrafts(draftFile)).toHaveLength(1);
+  });
+  it('draf yang melanggar gerbang disimpan sebagai ditolak-gerbang dengan alasan, dan boleh dicoba lagi', async () => {
+    const d2 = path.join(dir, 'drafts2.jsonl');
+    const bad = async () => ({ text: '[{"id":"aaaaaaaaaaaaaaaa","reply":"Cek link di bio ya"}]', costUsd: 0, tokens: 1 });
+    const r = await draftReplies({ call: bad, commentFile, draftFile: d2, index });
+    expect(r.drafts[0]).toMatchObject({ status: 'ditolak-gerbang' }); expect(r.drafts[0].reasons.join()).toMatch(/janji/);
+    const good = async () => ({ text: '[{"id":"aaaaaaaaaaaaaaaa","reply":"Bisa jadi, banyak yang mikir gitu juga."}]', costUsd: 0, tokens: 1 });
+    expect((await draftReplies({ call: good, commentFile, draftFile: d2, index })).drafts[0].status).toBe('draf');
+  });
+  it('--dry tidak menulis berkas', async () => {
+    const d3 = path.join(dir, 'drafts3.jsonl');
+    await draftReplies({ dry: true, call: async () => ({ text: '[]', costUsd: 0, tokens: 1 }), commentFile, draftFile: d3, index });
+    expect(readDrafts(d3)).toEqual([]);
+  });
+});
