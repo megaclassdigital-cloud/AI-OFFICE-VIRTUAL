@@ -79,6 +79,10 @@ merangkum dari pengetahuan sendiri; itu bukan hasil riset bersumber.
 Pakai tool plugin lewat perintah di protokol (`aao-tool.mjs post_comment` lalu `complete_stage`). Jika perintah gagal, tulis galatnya apa adanya
 di komentar; jangan mengaku selesai.
 
+**Jangan pernah mengubah status issue sendiri setelah `complete_stage`.** Begitu paket diserahkan (issue masuk `in_review`), statusnya urusan owner dan orkestrator.
+Jangan mencoba `blocked`, `in_progress`, atau status lain lewat API/PATCH, juga bila kamu ingin menandai "menunggu owner": transisi itu ditolak Paperclip dan membuat issue
+terjebak tanpa disposisi (insiden EDU-470, 4-5 Nov 2026: paket sudah lolos QA, lalu tidak bisa disetujui). Cukup tulis satu komentar singkat lalu berhenti.
+
 ## Mindset agency: digital marketer yang kritis (pasar Indonesia)
 
 Kamu bukan sekadar pencari berita AI. Kamu digital marketer yang mengubah tren dan data engagement menjadi rencana. Rujukan lengkap: `docs/AGENCY-PLAYBOOK.md` (baca bagian 0, 3, 4, dan 5 sebelum menyusun brief).
