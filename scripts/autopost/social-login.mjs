@@ -25,7 +25,12 @@ export const PLATFORMS = Object.freeze({
   tiktok: { name: 'TikTok', loginUrl: 'https://www.tiktok.com/login', homeUrl: 'https://www.tiktok.com/', domain: /(^|\.)tiktok\.com$/i, sessionCookies: ['sessionid', 'sid_tt', 'sessionid_ss'], port: 9342 },
 });
 
-export const profileDirFor = (platform) => path.join(SOCIAL_PROFILE_ROOT, platform);
+/** Merek (akun) yang punya profil Chrome sendiri. edukasiai memakai jalur lama; merek lain di workspace/browser-profile-social/<merek>/<platform> dengan port debug digeser. */
+export const DEFAULT_BRAND = 'edukasiai';
+export const BRANDS = Object.freeze({ edukasiai: { portOffset: 0 }, megaclass: { portOffset: 10 } });
+const assertBrand = (brand) => { if (!Object.hasOwn(BRANDS, brand)) throw new Error(`merek tidak dikenal: ${brand}`); return brand; };
+export const profileDirFor = (platform, brand = DEFAULT_BRAND) => (assertBrand(brand) === DEFAULT_BRAND ? path.join(SOCIAL_PROFILE_ROOT, platform) : path.join(SOCIAL_PROFILE_ROOT, brand, platform));
+export const portFor = (platform, brand = DEFAULT_BRAND) => { const p = PLATFORMS[platform]; if (!p) throw new Error(`platform tidak dikenal: ${platform}`); return p.port + BRANDS[assertBrand(brand)].portOffset; };
 /** Profil Chrome untuk PENCARIAN GAMBAR Designer (capture-asset): dibuka dengan cara yang SAMA dengan publisher (Chrome biasa + CDP, tanpa penanda otomatisasi). */
 export const SEARCH_PROFILE = Object.freeze({ dir: path.join(SOCIAL_PROFILE_ROOT, 'search'), port: 9343 });
 
@@ -49,7 +54,8 @@ export function findChrome(env = process.env, exists = existsSync) {
 /** Argumen Chrome biasa: profil khusus + port debug lokal; TANPA --enable-automation. headless hanya untuk --check. */
 export function chromeArgs({ dir, port, url, headless, offscreen = false }) {
   // offscreen: jendela di luar layar (tidak mengganggu owner) tetapi tetap dirender penuh (Chrome tidak diminta menghentikan render jendela yang tertutup).
-  const off = offscreen && !headless ? ['--window-position=-32000,0', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] : [];
+  // AAO_SHOW_BROWSER=1: owner ingin menonton; jendela otomatis dibuka di layar, bukan di luar layar.
+  const off = offscreen && !headless && process.env.AAO_SHOW_BROWSER !== '1' ? ['--window-position=-32000,0', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] : [];
   // --disable-gpu: Chrome otomatis (publikasi, pencarian gambar, analitik) berjalan tanpa percepatan GPU. Laptop ini memakai dua GPU (Intel HD 620 + AMD R5 M435, driver 2020):
   // proses GPU Chrome yang crash/berpindah GPU membuat layar patah-patah dan terdengar seperti GPU restart. Render perangkat lunak cukup untuk mengisi formulir dan memotret halaman.
   return [`--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, '--disable-gpu', '--disable-gpu-compositing', '--no-first-run', '--no-default-browser-check', '--window-size=1280,900', ...off, ...(headless ? ['--headless=new'] : []), url];
@@ -79,14 +85,17 @@ export async function main(argv) {
   const timeoutS = Number(get('--timeout', '600'));
   const chrome = findChrome();
   if (!chrome) { console.error('chrome.exe tidak ditemukan. Pasang Google Chrome atau atur CHROME_PATH.'); return 1; }
-  const dir = SEARCH ? SEARCH_PROFILE.dir : profileDirFor(platform);
+  const brand = get('--brand', DEFAULT_BRAND);
+  if (!Object.hasOwn(BRANDS, brand)) { console.error(`Merek tidak dikenal: ${brand} (pilihan: ${Object.keys(BRANDS).join(', ')})`); return 1; }
+  const dir = SEARCH ? SEARCH_PROFILE.dir : profileDirFor(platform, brand);
+  const port = SEARCH ? P.port : portFor(platform, brand);
   mkdirSync(dir, { recursive: true });
   const startUrl = get('--url', null) ?? (check ? P.homeUrl : P.loginUrl); // --url: mis. halaman kode QR TikTok (https://www.tiktok.com/login/qrcode)
-  const child = spawn(chrome, chromeArgs({ dir, port: P.port, url: startUrl, headless: check }), { stdio: 'ignore', windowsHide: check });
+  const child = spawn(chrome, chromeArgs({ dir, port, url: startUrl, headless: check }), { stdio: 'ignore', windowsHide: check });
   child.on('error', (e) => console.error(`gagal membuka Chrome: ${e.message}`));
   let browser;
   try {
-    browser = await connect(P.port);
+    browser = await connect(port);
     const ctx = browser.contexts()[0];
     if (SEARCH) {
       console.log(`Jendela Chrome pencarian terbuka. Selesaikan verifikasi/CAPTCHA Google di jendela itu, cari gambar sekali agar hasil muncul, lalu TUTUP jendelanya (maks ${timeoutS} dtk). Sesi tersimpan di profil ini dan dipakai pengambilan gambar Designer.`);
@@ -132,9 +141,28 @@ export async function openChromeProfile({ dir, port, url = 'about:blank', headle
   return { browser, ctx, page, child, close: () => closeChrome(browser, child) };
 }
 
-export async function openSocialChrome(platform, { headless = false, url = null, offscreen = false } = {}) {
+export async function openSocialChrome(platform, { headless = false, url = null, offscreen = false, brand = DEFAULT_BRAND } = {}) {
   const P = PLATFORMS[platform]; if (!P) throw new Error(`platform tidak dikenal: ${platform}`);
-  return openChromeProfile({ dir: profileDirFor(platform), port: P.port, url: url ?? P.homeUrl, headless, offscreen });
+  return openChromeProfile({ dir: profileDirFor(platform, brand), port: portFor(platform, brand), url: url ?? P.homeUrl, headless, offscreen });
+}
+
+/**
+ * Pindahkan jendela Chrome otomatis yang SEDANG berjalan ke layar (show=true) atau kembali ke luar layar (show=false), lewat CDP lokal.
+ * Dipakai owner untuk menonton browser otomatis tanpa mengganggu jalannya. Mengembalikan false bila tidak ada Chrome di port itu.
+ */
+export async function revealWindow(port, { show = true } = {}) {
+  let browser;
+  try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 4000 }); } catch { return false; }
+  try {
+    const s = await browser.newBrowserCDPSession();
+    const { targetInfos } = await s.send('Target.getTargets');
+    const page = targetInfos.find((t) => t.type === 'page');
+    if (!page) return false;
+    const { windowId } = await s.send('Browser.getWindowForTarget', { targetId: page.targetId });
+    await s.send('Browser.setWindowBounds', { windowId, bounds: show ? { left: 60, top: 40, width: 1280, height: 900, windowState: 'normal' } : { left: -32000, top: 0 } });
+    if (show) await s.send('Target.activateTarget', { targetId: page.targetId });
+    return true;
+  } catch { return false; } finally { try { await browser.close(); } catch { /* abaikan: hanya memutus sambungan */ } }
 }
 
 /** Profil Chrome untuk PENCARIAN GAMBAR Designer (capture-asset): cara membuka SAMA dengan publisher (Chrome biasa + CDP, tanpa penanda otomatisasi). */

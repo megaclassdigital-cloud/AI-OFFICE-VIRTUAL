@@ -8,6 +8,7 @@ export const DEFAULT_RULES = Object.freeze({
   mix: { tofu: 0.5, mofu: 0.35, bofu: 0.15 },
   mixTolerance: 0.15, // selisih mutlak yang masih diterima per tahap (peringatan, bukan galat)
   minBofuPerWeek: 1,
+  maxPerWeek: 4, // posting tiap 2 hari = 4 slot per minggu (keputusan owner 6 Nov 2026): lebih dari itu menumpuk
   minPerCell: 3, // konten minimal per nilai variabel sebelum sel boleh dinilai
   minViewsPerCell: 1000,
   killBelow: 0.5, // sel dengan skor < 50% skor terbaik dihentikan
@@ -36,6 +37,7 @@ export function validatePlan(items, rules = DEFAULT_RULES) {
   // Slot BOFU per minggu
   const weeks = {};
   for (const it of valid) { (weeks[it.week] ??= { total: 0, tofu: 0, mofu: 0, bofu: 0 }); weeks[it.week].total++; weeks[it.week][it.funnel]++; }
+  for (const [w, c] of Object.entries(weeks)) if (c.total > rules.maxPerWeek) errors.push(`${w}: ${c.total} konten melebihi ${rules.maxPerWeek} slot posting per minggu (jeda 2 hari)`);
   for (const [w, c] of Object.entries(weeks)) if (c.bofu < rules.minBofuPerWeek) errors.push(`${w}: butuh minimal ${rules.minBofuPerWeek} konten BOFU (ada ${c.bofu})`);
   // Komposisi keseluruhan
   const n = valid.length || 1;

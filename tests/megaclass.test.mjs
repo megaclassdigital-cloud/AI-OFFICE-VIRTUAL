@@ -5,6 +5,7 @@ import path from 'node:path';
 import { DEFAULT_RULES, evaluateExperiment, scoreContent, validatePlan } from '../scripts/megaclass/plan-core.mjs';
 import { extractCode, readLeads, recordLead, summarizeLeads, waLink } from '../scripts/megaclass/leads.mjs';
 
+const vp = (items) => validatePlan(items, { ...DEFAULT_RULES, maxPerWeek: 99 }); // uji aturan lain tanpa batas slot mingguan
 const H = 'Kami yakin cerita biaya website sebenarnya menghasilkan simpan lebih banyak karena pemilik usaha takut harga tersembunyi.';
 let n = 0;
 const item = (o = {}) => ({ id: `MC-${String(++n).padStart(3, '0')}`, week: '2026-W46', platforms: ['tiktok'], funnel: 'tofu', segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', style: 'edukasi', cta: 'follow', hypothesis: H, ...o });
@@ -12,48 +13,54 @@ const week = (w, extra = []) => [item({ week: w }), item({ week: w }), item({ we
 
 describe('validasi rencana konten', () => {
   it('rencana sehat: lolos, komposisi dihitung', () => {
-    const r = validatePlan(week('2026-W46'));
+    const r = vp(week('2026-W46'));
     expect(r.errors).toEqual([]); expect(r.ok).toBe(true);
     expect(r.weeks['2026-W46']).toMatchObject({ total: 4, bofu: 1 });
     expect(r.mix.tofu).toBeCloseTo(0.5);
   });
 
+  it('lebih dari 4 konten dalam satu minggu = galat (posting tiap 2 hari, tidak menumpuk)', () => {
+    const r = validatePlan([...week('2026-W46'), item({ week: '2026-W46', funnel: 'mofu', cta: 'simpan' })]);
+    expect(r.ok).toBe(false); expect(r.errors.join()).toMatch(/2026-W46: 5 konten melebihi 4 slot posting/);
+    expect(validatePlan(week('2026-W46')).ok).toBe(true);
+  });
+
   it('tanpa BOFU di sebuah minggu = galat (slot BOFU dijaga kode)', () => {
-    const r = validatePlan([...week('2026-W46'), item({ week: '2026-W47' }), item({ week: '2026-W47', funnel: 'mofu', cta: 'simpan' })]);
+    const r = vp([...week('2026-W46'), item({ week: '2026-W47' }), item({ week: '2026-W47', funnel: 'mofu', cta: 'simpan' })]);
     expect(r.ok).toBe(false); expect(r.errors.join()).toMatch(/2026-W47: butuh minimal 1 konten BOFU/);
   });
 
   it('BOFU wajib CTA wa/web; TOFU menjual langsung hanya peringatan; kode ganda dan butir cacat ditolak', () => {
     const bad = item({ funnel: 'bofu', cta: 'follow', style: 'lead' });
-    const r = validatePlan([...week('2026-W46'), bad]);
+    const r = vp([...week('2026-W46'), bad]);
     expect(r.errors.join()).toMatch(new RegExp(`${bad.id}: konten BOFU harus punya CTA`));
-    const t = validatePlan([...week('2026-W46'), item({ cta: 'wa' })]);
+    const t = vp([...week('2026-W46'), item({ cta: 'wa' })]);
     expect(t.ok).toBe(true); expect(t.warnings.join()).toMatch(/TOFU sebaiknya tidak menjual langsung/);
     const dup = week('2026-W46'); dup.push({ ...dup[0] });
-    expect(validatePlan(dup).errors.join()).toMatch(/kode ganda/);
-    expect(validatePlan([...week('2026-W46'), item({ hypothesis: 'bagus' })]).errors.join()).toMatch(/hypothesis/);
-    expect(validatePlan([]).ok).toBe(false);
+    expect(vp(dup).errors.join()).toMatch(/kode ganda/);
+    expect(vp([...week('2026-W46'), item({ hypothesis: 'bagus' })]).errors.join()).toMatch(/hypothesis/);
+    expect(vp([]).ok).toBe(false);
   });
 
   it('komposisi jauh dari target hanya memberi peringatan', () => {
-    const r = validatePlan([item({ funnel: 'bofu', cta: 'wa', style: 'lead' }), item({ funnel: 'bofu', cta: 'web', style: 'lead' })]);
+    const r = vp([item({ funnel: 'bofu', cta: 'wa', style: 'lead' }), item({ funnel: 'bofu', cta: 'web', style: 'lead' })]);
     expect(r.ok).toBe(true); expect(r.warnings.join()).toMatch(/komposisi tofu/);
   });
 
   it('satu variabel per eksperimen: variabel lain ikut berbeda = galat; kurang dari 2 nilai = galat', () => {
     const e = (o) => item({ experiment: { id: 'uji-segmen-01', variable: 'segment' }, ...o });
     const ok = [e({ segment: 'kontraktor' }), e({ segment: 'dealer' })];
-    expect(validatePlan([...week('2026-W46'), ...ok]).errors).toEqual([]);
+    expect(vp([...week('2026-W46'), ...ok]).errors).toEqual([]);
     const campur = [e({ segment: 'kontraktor' }), e({ segment: 'dealer', angle: 'tantangan-24-jam' })];
-    expect(validatePlan([...week('2026-W46'), ...campur]).errors.join()).toMatch(/menguji segment tetapi angle ikut berbeda/);
-    expect(validatePlan([...week('2026-W46'), e({ segment: 'kontraktor' }), e({ segment: 'kontraktor' })]).errors.join()).toMatch(/minimal 2 nilai segment/);
+    expect(vp([...week('2026-W46'), ...campur]).errors.join()).toMatch(/menguji segment tetapi angle ikut berbeda/);
+    expect(vp([...week('2026-W46'), e({ segment: 'kontraktor' }), e({ segment: 'kontraktor' })]).errors.join()).toMatch(/minimal 2 nilai segment/);
     const beda = [e({ segment: 'a1' }), e({ segment: 'b1', experiment: { id: 'uji-segmen-01', variable: 'angle' } })];
-    expect(validatePlan([...week('2026-W46'), ...beda]).errors.join()).toMatch(/variabel uji harus sama/);
+    expect(vp([...week('2026-W46'), ...beda]).errors.join()).toMatch(/variabel uji harus sama/);
   });
 
   it('sel yang belum cukup konten memberi peringatan', () => {
     const e = (o) => item({ experiment: { id: 'uji-segmen-01', variable: 'segment' }, ...o });
-    const r = validatePlan([...week('2026-W46'), e({ segment: 'kontraktor' }), e({ segment: 'dealer' })]);
+    const r = vp([...week('2026-W46'), e({ segment: 'kontraktor' }), e({ segment: 'dealer' })]);
     expect(r.warnings.join()).toMatch(/segment=kontraktor baru 1 konten \(butuh 3/);
   });
 });
