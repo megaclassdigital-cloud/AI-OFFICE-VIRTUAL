@@ -1,0 +1,15 @@
+{
+  "brand": "Mega Class Digital",
+  "language": "id",
+  "site": "https://megaclassdigital.com",
+  "whatsapp": { "phone": "628987633469", "note": "Nomor dari situs. Owner membalas sendiri." },
+  "platforms": ["instagram", "tiktok"],
+  "platformsLater": ["x", "threads", "linkedin"],
+  "services": ["landing page", "company profile", "website katalog", "toko online", "website LMS"],
+  "proof": { "caseStudies": ["PT Baja Indah Mandiri", "Hino Profile", "Mitsubishi Profile"], "clientsClaim": "100+", "missing": ["testimoni", "harga indikatif"] },
+  "funnel": { "mix": { "tofu": 0.5, "mofu": 0.35, "bofu": 0.15 }, "minBofuPerWeek": 1 },
+  "experiments": { "minPerCell": 3, "minViewsPerCell": 1000, "killBelow": 0.5 },
+  "segmentHypotheses": ["kontraktor-bangunan", "dealer-otomotif", "lembaga-kursus", "toko-online-naik-kelas", "jasa-profesional", "umum"],
+  "contentStyles": ["edukasi", "challenge", "lead", "bukti"],
+  "budget": { "ads": 0 }
+}

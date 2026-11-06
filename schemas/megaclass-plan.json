@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-agent-office.local/schemas/megaclass-plan.json",
+  "title": "Satu butir rencana konten Mega Class Digital",
+  "description": "Satu elemen dari workspace/agent/megaclass/plan.json (items[]). Disusun Manager (strategist) dan DIVALIDASI KODE (scripts/megaclass/plan-core.mjs): komposisi funnel, slot BOFU mingguan, aturan satu variabel per eksperimen. LLM tidak memegang keputusan lanjut/hentikan sebuah sel uji.",
+  "type": "object",
+  "required": ["id", "week", "platforms", "funnel", "segment", "angle", "format", "style", "cta", "hypothesis"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^MC-[0-9]{3,4}$", "description": "Kode konten; tampil di pesan WhatsApp awal supaya lead bisa dilacak." },
+    "week": { "type": "string", "pattern": "^[0-9]{4}-W[0-9]{2}$", "description": "Minggu ISO rencana tayang, mis. 2026-W46." },
+    "platforms": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "enum": ["instagram", "tiktok"] } },
+    "funnel": { "type": "string", "enum": ["tofu", "mofu", "bofu"] },
+    "segment": { "type": "string", "pattern": "^[a-z0-9-]{2,40}$", "description": "Hipotesis segmen audiens yang diajak bicara, mis. kontraktor-bangunan, dealer-otomotif, lembaga-kursus, umum." },
+    "angle": { "type": "string", "pattern": "^[a-z0-9-]{2,40}$", "description": "Sudut cerita, mis. biaya-sebenarnya, tantangan-24-jam, kesalahan-umum." },
+    "format": { "type": "string", "enum": ["video-faceless", "single-design", "carousel"] },
+    "style": { "type": "string", "enum": ["edukasi", "challenge", "lead", "bukti"] },
+    "cta": { "type": "string", "enum": ["wa", "web", "follow", "simpan", "none"] },
+    "hypothesis": { "type": "string", "minLength": 30, "maxLength": 400, "description": "Kami yakin X menghasilkan Y karena Z." },
+    "experiment": {
+      "type": "object",
+      "required": ["id", "variable"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]{3,40}$" },
+        "variable": { "type": "string", "enum": ["segment", "angle", "format"], "description": "Satu-satunya hal yang berbeda antar butir dalam eksperimen yang sama." }
+      }
+    },
+    "status": { "type": "string", "enum": ["rencana", "produksi", "tayang", "dinilai"] }
+  }
+}

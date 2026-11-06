@@ -199,3 +199,10 @@ Label: `AUTO` (mudah dibalik) · `REVIEW-OWNER` (owner perlu melihat di laporan 
 - Format komentar Instagram belum terverifikasi dengan komentar nyata (semua posting masih 0 komentar); parser menandai perlu_manual bila halaman tampak berkomentar tetapi tak terurai.
 - Biaya membalik: rendah (modul dan skema baru di scripts/engagement/ dan schemas/)
 - Label: REVIEW-OWNER
+
+## D-023 — Mega Class Digital: konten terencana, uji audiens, lead berkode; Instagram + TikTok dulu (2026-11-06)
+- Sumber: instruksi owner (6 Nov 2026). Pasar Indonesia (situs berbahasa Indonesia, Jakarta); menggantikan catatan pasar global di playbook. Klien ideal belum diketahui: sistem menguji audiens (sel eksperimen satu variabel), bukan mematok persona.
+- KODE (scripts/megaclass/) memvalidasi rencana (komposisi funnel, minimal 1 BOFU per minggu, satu variabel per eksperimen) dan menilai sel uji; LLM menyusun rencana dan naskah saja. Lead dicatat owner dengan kode konten MC-n di pesan WhatsApp awal; bukan keyword CTA (O-011 tetap berlaku).
+- Detail: docs/decisions/ADR-0007-megaclass-uji-audiens.md. Belum dibangun: company/divisi di Paperclip, panel TV, pengumpul metrik per konten, renderer video, teks X/Threads/LinkedIn.
+- Biaya membalik: rendah (modul, skema, dan dokumen baru)
+- Label: REVIEW-OWNER

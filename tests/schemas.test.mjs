@@ -106,6 +106,11 @@ const valid = {
     nickname: 'blackzero0702', text: 'link kelasnya dimana kak?', likes: 0, ago: '44m ago', commentedAt: '2026-11-05T07:36:00.000Z',
     kind: 'minat', signals: ['link'], needsOwner: true, own: false, capturedAt: '2026-11-05T08:20:00.000Z',
   },
+  'megaclass-plan': {
+    id: 'MC-001', week: '2026-W46', platforms: ['instagram', 'tiktok'], funnel: 'tofu', segment: 'kontraktor-bangunan', angle: 'biaya-sebenarnya', format: 'video-faceless', style: 'edukasi', cta: 'follow',
+    hypothesis: 'Kami yakin cerita biaya website sebenarnya menghasilkan simpan lebih banyak karena pemilik usaha takut dibohongi harga.', experiment: { id: 'uji-segmen-01', variable: 'segment' }, status: 'rencana',
+  },
+  'megaclass-lead': { id: '0123456789abcdef', at: '2026-11-06T03:00:00.000Z', platform: 'tiktok', content: 'MC-001', segment: 'kontraktor-bangunan', outcome: 'ngobrol', note: 'minta contoh company profile' },
 };
 
 valid['asset-requests'] = { requests: [{ slide: 1, file: 'openai-logo.png', kind: 'brand', brand: 'OpenAI', query: 'OpenAI official logo transparent background' }] };
@@ -177,6 +182,17 @@ const invalid = {
     ['id bukan 16 heksadesimal', (d) => (d.id = 'xyz'), /pattern/],
     ['teks komentar kosong', (d) => (d.text = ''), /fewer than 1|minLength|at least/],
     ['properti tidak dikenal', (d) => (d.foto = 'x.png'), /tidak dikenal "foto"/],
+  ],
+  'megaclass-plan': [
+    ['funnel di luar enum', (d) => (d.funnel = 'ngawur'), /allowed values|enum/],
+    ['kode bukan MC-n', (d) => (d.id = 'EDU-1'), /pattern/],
+    ['hipotesis terlalu pendek', (d) => (d.hypothesis = 'bagus'), /fewer than 30|minLength|at least/],
+    ['properti tidak dikenal', (d) => (d.warna = 'x'), /tidak dikenal "warna"/],
+  ],
+  'megaclass-lead': [
+    ['hasil di luar enum', (d) => (d.outcome = 'kaya-raya'), /allowed values|enum/],
+    ['id bukan 16 heksadesimal', (d) => (d.id = 'xyz'), /pattern/],
+    ['properti tidak dikenal', (d) => (d.telepon = '08'), /tidak dikenal "telepon"/],
   ],
 };
 

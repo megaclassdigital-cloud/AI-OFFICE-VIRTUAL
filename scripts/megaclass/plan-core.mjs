@@ -1,0 +1,101 @@
+// plan-core.mjs — logika MURNI rencana konten Mega Class Digital (ADR-0007). Tanpa LLM, tanpa jaringan, tanpa berkas.
+// Manager (LLM) menyusun rencana; KODE ini memvalidasi: komposisi funnel, slot BOFU tiap minggu, hipotesis wajib,
+// aturan satu variabel per eksperimen, dan menilai sel uji (lanjut / hentikan / uji-lagi / belum-cukup-data).
+import { validate } from '../../schemas/validate.mjs';
+
+/** Komposisi funnel awal untuk jasa B2B organik. Bisa diubah di divisions/megaclassdigital/config.json. */
+export const DEFAULT_RULES = Object.freeze({
+  mix: { tofu: 0.5, mofu: 0.35, bofu: 0.15 },
+  mixTolerance: 0.15, // selisih mutlak yang masih diterima per tahap (peringatan, bukan galat)
+  minBofuPerWeek: 1,
+  minPerCell: 3, // konten minimal per nilai variabel sebelum sel boleh dinilai
+  minViewsPerCell: 1000,
+  killBelow: 0.5, // sel dengan skor < 50% skor terbaik dihentikan
+});
+
+const BOFU_CTAS = ['wa', 'web'];
+const VARIABLES = ['segment', 'angle', 'format'];
+
+/** Validasi rencana. items: array butir (skema megaclass-plan). Mengembalikan { ok, errors[], warnings[], mix, weeks }. */
+export function validatePlan(items, rules = DEFAULT_RULES) {
+  const errors = []; const warnings = [];
+  if (!Array.isArray(items) || items.length === 0) return { ok: false, errors: ['rencana kosong'], warnings, mix: null, weeks: {} };
+  const ids = new Set();
+  const valid = [];
+  for (const it of items) {
+    const v = validate('megaclass-plan', it);
+    if (!v.ok) { errors.push(`${it?.id ?? '?'}: ${v.errors.map((e) => `${e.path || '/'} ${e.message}`).join('; ')}`); continue; }
+    if (ids.has(it.id)) { errors.push(`${it.id}: kode ganda`); continue; }
+    ids.add(it.id); valid.push(it);
+  }
+  for (const it of valid) {
+    if (it.funnel === 'bofu' && !BOFU_CTAS.includes(it.cta)) errors.push(`${it.id}: konten BOFU harus punya CTA wa atau web (sekarang "${it.cta}")`);
+    if (it.funnel === 'tofu' && BOFU_CTAS.includes(it.cta)) warnings.push(`${it.id}: TOFU sebaiknya tidak menjual langsung (CTA ${it.cta}); pakai follow/simpan/none`);
+    if (it.style === 'lead' && it.funnel !== 'bofu') warnings.push(`${it.id}: gaya "lead" biasanya BOFU`);
+  }
+  // Slot BOFU per minggu
+  const weeks = {};
+  for (const it of valid) { (weeks[it.week] ??= { total: 0, tofu: 0, mofu: 0, bofu: 0 }); weeks[it.week].total++; weeks[it.week][it.funnel]++; }
+  for (const [w, c] of Object.entries(weeks)) if (c.bofu < rules.minBofuPerWeek) errors.push(`${w}: butuh minimal ${rules.minBofuPerWeek} konten BOFU (ada ${c.bofu})`);
+  // Komposisi keseluruhan
+  const n = valid.length || 1;
+  const mix = { tofu: 0, mofu: 0, bofu: 0 };
+  for (const it of valid) mix[it.funnel] += 1 / n;
+  for (const k of Object.keys(rules.mix)) if (Math.abs(mix[k] - rules.mix[k]) > rules.mixTolerance) warnings.push(`komposisi ${k} ${(mix[k] * 100).toFixed(0)}% jauh dari target ${(rules.mix[k] * 100).toFixed(0)}%`);
+  // Aturan satu variabel per eksperimen
+  const groups = new Map();
+  for (const it of valid) if (it.experiment) (groups.get(it.experiment.id) ?? groups.set(it.experiment.id, []).get(it.experiment.id)).push(it);
+  for (const [id, g] of groups) {
+    const variable = g[0].experiment.variable;
+    if (g.some((x) => x.experiment.variable !== variable)) { errors.push(`eksperimen ${id}: variabel uji harus sama di semua butir`); continue; }
+    for (const other of VARIABLES.filter((x) => x !== variable)) {
+      const vals = new Set(g.map((x) => x[other]));
+      if (vals.size > 1) errors.push(`eksperimen ${id}: menguji ${variable} tetapi ${other} ikut berbeda (${[...vals].join(', ')}); ubah SATU variabel saja`);
+    }
+    const tested = new Set(g.map((x) => x[variable]));
+    if (tested.size < 2) errors.push(`eksperimen ${id}: butuh minimal 2 nilai ${variable} untuk dibandingkan`);
+    for (const val of tested) { const c = g.filter((x) => x[variable] === val).length; if (c < rules.minPerCell) warnings.push(`eksperimen ${id}: ${variable}=${val} baru ${c} konten (butuh ${rules.minPerCell} untuk dinilai)`); }
+  }
+  return { ok: errors.length === 0, errors, warnings, mix, weeks };
+}
+
+/**
+ * Skor satu konten. metrics: { views, likes, comments, saves, shares } (null dihitung 0); leads: jumlah lead (ledger) untuk konten itu.
+ * leadsPerK utama (yang kita incar); keterlibatan berbobot jadi penentu seri dan indikator awal saat lead masih 0.
+ */
+export function scoreContent(metrics = {}, leads = 0) {
+  const g = (k) => Number(metrics?.[k]) || 0;
+  const views = g('views');
+  const weighted = g('likes') + 3 * g('comments') + 4 * g('saves') + 4 * g('shares');
+  return { views, leads, leadsPerK: views > 0 ? (leads / views) * 1000 : 0, engagement: weighted / Math.max(views, 100) };
+}
+
+/**
+ * Nilai satu eksperimen. rows: [{ item, metrics, leads }] (item = butir rencana dengan experiment).
+ * Per nilai variabel: n konten, total views, leads, skor. Verdict:
+ *  belum-cukup-data (n < minPerCell atau views < minViewsPerCell di sel mana pun), lanjut (terbaik), hentikan (< killBelow x terbaik), uji-lagi (di antaranya).
+ * Terbaik = leads per 1000 views tertinggi; bila semua 0 lead, keterlibatan tertinggi.
+ */
+export function evaluateExperiment(rows, rules = DEFAULT_RULES) {
+  if (!rows.length) return { cells: [], decided: false, reason: 'tidak ada data' };
+  const variable = rows[0].item.experiment?.variable;
+  const by = new Map();
+  for (const r of rows) {
+    const key = r.item[variable];
+    const c = by.get(key) ?? { value: key, n: 0, views: 0, leads: 0, eng: 0 };
+    const s = scoreContent(r.metrics, r.leads);
+    c.n++; c.views += s.views; c.leads += s.leads; c.eng += s.engagement; by.set(key, c);
+  }
+  const cells = [...by.values()].map((c) => ({ ...c, leadsPerK: c.views > 0 ? (c.leads / c.views) * 1000 : 0, engagement: c.eng / c.n }));
+  const enough = cells.length >= 2 && cells.every((c) => c.n >= rules.minPerCell && c.views >= rules.minViewsPerCell);
+  if (!enough) return { variable, cells: cells.map((c) => ({ ...c, verdict: 'belum-cukup-data' })), decided: false, reason: `butuh ≥${rules.minPerCell} konten dan ≥${rules.minViewsPerCell} views per nilai` };
+  const anyLeads = cells.some((c) => c.leads > 0);
+  const metric = (c) => (anyLeads ? c.leadsPerK : c.engagement);
+  const best = Math.max(...cells.map(metric));
+  const out = cells.map((c) => {
+    const m = metric(c);
+    const verdict = m === best && best > 0 ? 'lanjut' : best > 0 && m < best * rules.killBelow ? 'hentikan' : 'uji-lagi';
+    return { ...c, verdict };
+  });
+  return { variable, cells: out, decided: true, basis: anyLeads ? 'leads per 1000 views' : 'keterlibatan (belum ada lead)' };
+}

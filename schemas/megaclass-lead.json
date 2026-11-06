@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-agent-office.local/schemas/megaclass-lead.json",
+  "title": "Satu catatan lead Mega Class Digital",
+  "description": "Satu baris di workspace/agent/megaclass/leads.jsonl (append-only; catatan terbaru per id yang berlaku). Dibuat OWNER dari chat WhatsApp (kode konten MC-n ada di pesan awal), bukan oleh agent. Dipakai kode untuk menilai sel eksperimen.",
+  "type": "object",
+  "required": ["id", "at", "platform", "outcome"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "at": { "type": "string", "format": "date-time" },
+    "platform": { "type": "string", "enum": ["instagram", "tiktok", "web", "other"] },
+    "content": { "type": ["string", "null"], "pattern": "^MC-[0-9]{3,4}$" },
+    "segment": { "type": ["string", "null"], "pattern": "^[a-z0-9-]{2,40}$", "description": "Segmen bisnis lead menurut owner (boleh berbeda dari segmen yang ditargetkan konten)." },
+    "outcome": { "type": "string", "enum": ["baru", "ngobrol", "penawaran", "deal", "tidak-cocok"] },
+    "note": { "type": "string", "maxLength": 300 }
+  }
+}
