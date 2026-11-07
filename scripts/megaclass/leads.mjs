@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { assertValid } from '../../schemas/validate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const MEGACLASS_DIR = path.join(ROOT, 'workspace', 'agent', 'megaclass');
+export const MEGACLASS_DIR = process.env.AAO_MEGACLASS_DIR ? path.resolve(process.env.AAO_MEGACLASS_DIR) : path.join(ROOT, 'workspace', 'agent', 'megaclass');
 export const LEADS_FILE = path.join(MEGACLASS_DIR, 'leads.jsonl');
 export const CONTENT_CODE_RE = /\bMC-[0-9]{3,4}\b/;
 

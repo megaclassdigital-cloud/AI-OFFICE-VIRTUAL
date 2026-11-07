@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-agent-office.local/schemas/megaclass-design.json",
+  "title": "Rancangan visual satu konten Mega Class Digital",
+  "description": "Ditulis Designer (LLM, keluaran terstruktur) dari megaclass-brief. Hanya pilihan template, isi slot, penekanan, ikon, warna. Tata letak dan render dikerjakan KODE (scripts/megaclass/render.mjs). Batas karakter dan aturan lain diperiksa scripts/megaclass/checks.mjs terhadap brand/templates.json.",
+  "type": "object",
+  "required": ["id", "format", "colorVariant", "slides"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^MC-[0-9]{3,4}$" },
+    "format": { "type": "string", "enum": ["video-faceless", "single-design", "carousel"] },
+    "colorVariant": { "type": "string", "enum": ["gelap", "biru", "cyan"] },
+    "slides": {
+      "type": "array", "minItems": 1, "maxItems": 10,
+      "items": {
+        "type": "object", "required": ["template", "slots"], "additionalProperties": false,
+        "properties": {
+          "template": { "type": "string", "enum": ["hook", "statement", "list", "steps", "proof", "cta"] },
+          "slots": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "kicker": { "type": "string", "maxLength": 100 },
+              "title": { "type": "string", "maxLength": 200 },
+              "body": { "type": "string", "maxLength": 400 },
+              "source": { "type": "string", "maxLength": 100 },
+              "items": { "type": "array", "maxItems": 6, "items": { "type": "string", "maxLength": 200 } }
+            }
+          },
+          "emphasis": { "type": "array", "maxItems": 4, "items": { "type": "string", "minLength": 1, "maxLength": 40 } },
+          "icon": { "type": "string", "maxLength": 30 },
+          "seconds": { "type": "number", "minimum": 1, "maximum": 20 }
+        }
+      }
+    },
+    "notes": { "type": "string", "maxLength": 500 }
+  }
+}
