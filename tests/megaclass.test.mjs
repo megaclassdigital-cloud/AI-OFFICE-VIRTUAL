@@ -124,3 +124,16 @@ describe('buku lead dan tautan WhatsApp', () => {
     expect(DEFAULT_RULES.minBofuPerWeek).toBe(1);
   });
 });
+
+describe('penyimpan rencana', () => {
+  it('rencana sah disimpan dan diringkas; yang melanggar aturan tidak menyentuh berkas', async () => {
+    const { savePlan, readPlan, summarizePlan } = await import('../scripts/megaclass/plan-store.mjs');
+    const f = path.join(mkdtempSync(path.join(tmpdir(), 'mc-plan-')), 'plan.json');
+    const ok = savePlan(week('2026-W47'), { file: f });
+    expect(ok.saved).toBe(true); expect(readPlan(f)).toHaveLength(4);
+    expect(summarizePlan(readPlan(f))['2026-W47']).toMatchObject({ total: 4, bofu: 1 });
+    const bad = savePlan([...week('2026-W48'), item({ week: '2026-W48' })], { file: f });
+    expect(bad.saved).toBe(false); expect(bad.errors.join()).toMatch(/melebihi 4 slot/);
+    expect(readPlan(f).every((x) => x.week === '2026-W47')).toBe(true); // berkas lama utuh
+  });
+});
