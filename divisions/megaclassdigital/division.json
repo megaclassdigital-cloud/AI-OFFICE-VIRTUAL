@@ -1,0 +1,54 @@
+{
+  "key": "megaclassdigital",
+  "companyName": "Mega Class Digital",
+  "description": "Kantor kedua. Konten terencana (TOFU/MOFU/BOFU) untuk jasa pembuatan website dan software: strategi, naskah, desain, QA, approval owner. Indonesia, Instagram + TikTok, organik. Terpisah dari company Office Mega Class.",
+  "budgetMonthlyCents": 10000,
+  "defaultAdapterType": "codex_local",
+  "defaultAdapterConfig": {
+    "cwd": "D:\\AI-Memory\\AI-Agent-Office\\workspace\\agent",
+    "timeoutSec": 900,
+    "nonInteractivePermissions": "deny"
+  },
+  "sharedProtocolFile": "sop/agent-protocol.md",
+  "agents": [
+    {
+      "key": "manager",
+      "name": "Manager",
+      "role": "pm",
+      "title": "Strategist Konten Mega Class Digital",
+      "icon": "crown",
+      "capabilities": "Menyusun rencana konten mingguan (funnel TOFU/MOFU/BOFU, segmen, sudut, hipotesis, eksperimen satu variabel), maksimal 4 per minggu. Kode memvalidasi rencana. Tanpa otoritas approval.",
+      "instructionsFile": "agents/manager.md"
+    },
+    {
+      "key": "scriptwriter",
+      "name": "Scriptwriter",
+      "role": "general",
+      "title": "Penulis Brief dan Naskah",
+      "icon": "lightbulb",
+      "capabilities": "Mengubah satu butir rencana menjadi satu brief inti (megaclass-brief): hook, cerita, bukti nyata, CTA, adegan video faceless, dan teks desain tunggal.",
+      "instructionsFile": "agents/scriptwriter.md",
+      "reportsToKey": "manager"
+    },
+    {
+      "key": "designer",
+      "name": "Designer",
+      "role": "designer",
+      "title": "Desainer Visual (LLM, keluaran terstruktur)",
+      "icon": "wand",
+      "capabilities": "Memilih komposisi visual dari brief dan brand kit; keluaran JSON terstruktur yang dirender kode. Menerima umpan balik QA (maks 2 putaran).",
+      "instructionsFile": "agents/designer.md",
+      "reportsToKey": "manager"
+    },
+    {
+      "key": "qa",
+      "name": "QA",
+      "role": "qa",
+      "title": "Pemeriksa Mutu",
+      "icon": "eye",
+      "capabilities": "Memeriksa kepatuhan rencana, bukti, persona, dan hasil desain; memberi umpan balik ke Designer dan Scriptwriter (maks 2 putaran). Tanpa otoritas approval.",
+      "instructionsFile": "agents/qa.md",
+      "reportsToKey": "manager"
+    }
+  ]
+}
