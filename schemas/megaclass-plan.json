@@ -26,6 +26,6 @@
         "variable": { "type": "string", "enum": ["segment", "angle", "format"], "description": "Satu-satunya hal yang berbeda antar butir dalam eksperimen yang sama." }
       }
     },
-    "status": { "type": "string", "enum": ["rencana", "produksi", "tayang", "dinilai"] }
+    "status": { "type": "string", "enum": ["rencana", "produksi", "menunggu", "disetujui", "ditolak", "tayang", "dinilai"], "description": "rencana → produksi (agent bekerja) → menunggu (lolos QA, menunggu owner) → disetujui | ditolak (owner) → tayang → dinilai. Diatur KODE, bukan LLM." }
   }
 }

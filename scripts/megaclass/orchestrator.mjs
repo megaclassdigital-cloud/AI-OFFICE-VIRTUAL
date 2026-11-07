@@ -23,9 +23,9 @@ export const runDir = (id) => path.join(RUNS, id);
 
 const a = process.argv.slice(2);
 const arg = (n, d) => (a.includes(n) ? a[a.indexOf(n) + 1] : d);
-const API = arg('--api', 'http://127.0.0.1:3177/api');
+const API = arg('--api', process.env.AAO_PAPERCLIP_API ?? 'http://127.0.0.1:3177/api');
 const DRY = a.includes('--dry-run');
-const log = (m) => { const l = `${new Date().toISOString()} ${m}`; console.log(l); try { mkdirSync(path.dirname(LOG), { recursive: true }); writeFileSync(LOG, l + '\n', { flag: 'a' }); } catch { /* disk penuh: lanjut */ } };
+const log = (m) => { const l = `${new Date().toISOString()} ${m}`; if (!process.env.VITEST) console.log(l); if (!process.env.VITEST) try { mkdirSync(path.dirname(LOG), { recursive: true }); writeFileSync(LOG, l + '\n', { flag: 'a' }); } catch { /* disk penuh: lanjut */ } };
 const j = async (p, o) => { const r = await fetch(API + p, o); const t = await r.text(); try { return JSON.parse(t); } catch { return t; } };
 const jb = (method, body) => ({ method, headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(body), 'utf8') });
 

@@ -1,11 +1,11 @@
 # STATUS
 
 > File ini dibuat otomatis oleh `node scripts/loop-status.js --write-status`. Jangan diedit manual.
-> Terakhir diperbarui: 2026-11-04T16:45:49.326Z
+> Terakhir diperbarui: 2026-11-05T01:24:42.527Z
 
 **Status loop:** DONE — Selesai sejauh dapat tanpa owner. MVP BELUM terbukti (AC1.2, AC1.3, AC2.4): lihat reports/LOOP-FINAL.md dan loop/OWNER-QUEUE.md
 **Task berikutnya:** E5.2 — Collector Instagram (hanya baca) dengan bukti tangkapan layar
-**Ringkasan:** 64 DONE · 0 IN_PROGRESS · 7 TODO · 7 BLOCKED · 2 OWNER · 1 SKIPPED
+**Ringkasan:** 65 DONE · 0 IN_PROGRESS · 6 TODO · 7 BLOCKED · 2 OWNER · 1 SKIPPED
 **Antrian owner:** 10 item terbuka (loop/OWNER-QUEUE.md) · **Keputusan tercatat:** 21 (loop/DECISIONS.md)
 
 ## Progres per fase
@@ -22,7 +22,7 @@
 | 2 — Approval dan KPI | 13 | 16 |
 | 3 — Hardening dan serah terima | 8 | 9 |
 | 4 — Office View (UI kantor dinamis) | 5 | 7 |
-| 5 — Engagement dan perusahaan otonom | 3 | 11 |
+| 5 — Engagement dan perusahaan otonom | 4 | 11 |
 
 ## BLOCKED / menunggu owner
 

@@ -1,0 +1,80 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import http from 'node:http';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+// Paperclip palsu: hanya titik akhir yang dipakai orkestrator.
+function fakePaperclip() {
+  const issues = new Map(); let n = 0;
+  const company = { id: 'c1', name: 'Mega Class Digital' };
+  const agents = ['Manager', 'Scriptwriter', 'Designer', 'QA'].map((name) => ({ id: 'a-' + name, name, status: 'idle' }));
+  const srv = http.createServer((req, res) => {
+    let body = ''; req.on('data', (d) => { body += d; });
+    req.on('end', () => {
+      const u = new URL(req.url, 'http://x'); const p = u.pathname; const send = (o, c = 200) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (p === '/api/health') return send({ status: 'ok' });
+      if (p === '/api/companies') return send([company]);
+      if (p === '/api/companies/c1/agents') return send(agents);
+      if (p === '/api/companies/c1/projects') return send([{ id: 'p1', name: 'Konten Terencana' }]);
+      if (p === '/api/companies/c1/heartbeat-runs') return send([]);
+      if (p === '/api/companies/c1/issues' && req.method === 'POST') { const d = JSON.parse(body); const id = 'i' + (++n); const it = { id, identifier: 'MEG-' + n, status: 'todo', assigneeAgentId: d.assigneeAgentId, title: d.title, description: d.description }; issues.set(id, it); return send(it); }
+      let m = p.match(/^\/api\/issues\/([^/]+)$/); if (m) { const it = issues.get(m[1]); if (req.method === 'PATCH') Object.assign(it, JSON.parse(body)); return send(it); }
+      if (/^\/api\/issues\/[^/]+\/comments$/.test(p)) return send({ ok: true });
+      m = p.match(/^\/api\/agents\/([^/]+)/); if (m) return send(agents.find((a) => a.id === m[1]) ?? {});
+      return send({ error: 'tidak ada ' + p }, 404);
+    });
+  });
+  return { srv, issues, last: (stage) => [...issues.values()].filter((i) => i.title.includes(stage)).pop() };
+}
+
+const plan = { id: 'MC-001', week: '2026-W46', platforms: ['instagram'], funnel: 'bofu', segment: 'umum', angle: 'biaya-sebenarnya', format: 'carousel', style: 'lead', cta: 'wa', hypothesis: 'Kami yakin cerita biaya website sebenarnya menghasilkan lead lebih banyak karena harga tersembunyi ditakuti.' };
+const brief = JSON.parse(readFileSync(new URL('../fixtures/megaclass/brief.json', import.meta.url), 'utf8'));
+const designCarousel = { id: 'MC-001', format: 'carousel', colorVariant: 'biru', slides: [
+  { template: 'hook', slots: { kicker: 'Biaya website', title: 'Biaya website sebenarnya jarang dibahas di awal' }, emphasis: ['jarang dibahas'], icon: 'alert' },
+  { template: 'list', slots: { title: 'Biaya website bukan cuma desain', items: ['Domain dan hosting', 'Revisi desain', 'Perawatan berkala'] }, icon: 'checklist' },
+  { template: 'cta', slots: { title: 'Tanya kami untuk rincian biaya yang jelas', body: 'Ceritakan kebutuhan bisnis Anda.' }, icon: 'chat' },
+] };
+
+let fp; let dir; let orch;
+beforeAll(async () => {
+  fp = fakePaperclip(); await new Promise((r) => fp.srv.listen(0, '127.0.0.1', r));
+  dir = mkdtempSync(path.join(tmpdir(), 'mc-orch-'));
+  process.env.AAO_MEGACLASS_DIR = dir; process.env.AAO_PAPERCLIP_API = `http://127.0.0.1:${fp.srv.address().port}/api`;
+  const store = await import('../scripts/megaclass/plan-store.mjs');
+  expect(store.savePlan([plan]).saved).toBe(true);
+  orch = await import('../scripts/megaclass/orchestrator.mjs');
+});
+afterAll(() => fp.srv.close());
+
+const put = (file, obj) => { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(obj)); };
+const review = (stage) => { fp.last(stage).status = 'in_review'; };
+const planStatus = async () => (await import('../scripts/megaclass/plan-store.mjs')).readPlan()[0].status;
+
+describe('orkestrator Mega Class (Paperclip palsu)', () => {
+  it('jalur penuh: scriptwriter → designer → render (kode) → QA → menunggu owner', async () => {
+    const f = orch.filesFor('MC-001');
+    let s = await orch.once(); expect(s.jobs[0]).toMatchObject({ phase: 'running' }); expect(fp.last('Scriptwriter').description).toMatch(/megaclass-brief/);
+    expect(await planStatus()).toBe('produksi');
+    // Brief sah → designer
+    put(f.brief, brief); review('Scriptwriter'); s = await orch.once(); expect(fp.last('Designer')).toBeTruthy(); expect(fp.last('Designer').description).toMatch(/carousel/);
+    // Desain sah → render oleh kode
+    put(f.design, designCarousel); review('Designer'); s = await orch.once(); expect(s.jobs[0].phase).toBe('rendering');
+    s = await orch.once(); expect(s.jobs[0].phase).toBe('running'); expect(s.jobs[0].stageIndex).toBe(2);
+    const rr = JSON.parse(readFileSync(path.join(f.renderDir, 'render-result.json'), 'utf8')); expect(rr.ok).toBe(true); expect(rr.files).toHaveLength(3); expect(existsSync(path.join(f.renderDir, 'contact-sheet.png'))).toBe(true);
+    expect(fp.last('QA').description).toMatch(/qa-result\.json/);
+    // QA lolos → menunggu owner (BUKAN disetujui)
+    put(f.qa, { passed: true, notes: [], llmReview: { textOk: true, designOk: true }, designReview: { terbaca: true, brand: true, konsisten: true } });
+    review('QA'); s = await orch.once(); expect(s.jobs[0].phase).toBe('awaiting_owner'); expect(await planStatus()).toBe('menunggu');
+  }, 180_000);
+
+  it('keluaran tidak valid ditolak kode dan diulang dengan alasan', async () => {
+    const store = await import('../scripts/megaclass/plan-store.mjs');
+    const items = store.readPlan(); items.push({ ...plan, id: 'MC-002', status: undefined }); delete items[1].status; expect(store.savePlan(items).saved).toBe(true);
+    const f = orch.filesFor('MC-002');
+    let s = await orch.once(); const job = s.jobs.find((x) => x.id === 'MC-002'); expect(job.phase).toBe('running');
+    put(f.brief, { ...brief, id: 'MC-002', cta: 'web' }); fp.last('Scriptwriter').status = 'in_review';
+    s = await orch.once(); const again = fp.last('Scriptwriter'); expect(again.description).toMatch(/ditolak kode/); expect(again.description).toMatch(/CTA brief/);
+    expect(existsSync(path.join(f.dir, 'arsip'))).toBe(true);
+  }, 60_000);
+});

@@ -1042,10 +1042,10 @@
         "E5.5",
         "E5.6"
       ],
-      "status": "TODO",
+      "status": "DONE",
       "attempts": 0,
       "max_attempts": 3,
-      "evidence": "",
+      "evidence": "reports/build/E5.6.md",
       "notes": ""
     },
     {
