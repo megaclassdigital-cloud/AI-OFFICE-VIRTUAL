@@ -59,3 +59,29 @@ describe('keputusan balasan komentar (HTTP)', () => {
     expect(publishCalls).toBe(before);
   });
 });
+
+describe('catat lead Mega Class (HTTP)', () => {
+  let srv; let port; let root; let leadsFile; const PINL = 'rahasia-456';
+  const post = (body, headers = {}) => fetch(`http://127.0.0.1:${port}/api/owner/lead`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: Buffer.from(JSON.stringify(body)) });
+  beforeAll(async () => {
+    const { recordLead, readLeads } = await import('../scripts/megaclass/leads.mjs');
+    root = makeTmp('aao-lead-'); leadsFile = path.join(root, 'leads.jsonl');
+    writePinHash(hashPin(PINL), path.join(root, '.env'));
+    srv = http.createServer(); await new Promise((r) => srv.listen(0, '127.0.0.1', r)); port = srv.address().port;
+    const handle = createOwner({ base: 'http://127.0.0.1:1', port, repoRoot: root, envFile: path.join(root, '.env'), limiter: createLimiter({ max: 5, windowMs: 60_000 }), deps: { recordLead: (x, o) => recordLead(x, { ...o, file: leadsFile }) } });
+    const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+    srv.on('request', async (req, res) => { const u = new URL(req.url, 'http://x'); if (!(await handle(req, res, u, json))) json(res, 404, {}); });
+    globalThis.__readLeads = () => readLeads(leadsFile);
+  });
+  afterAll(() => srv?.close());
+
+  it('PIN salah dan origin asing ditolak; hasil rusak = 400; lead sah tercatat', async () => {
+    expect((await post({ platform: 'tiktok', content: 'MC-001', pin: 'salah-000' })).status).toBe(403);
+    expect((await post({ platform: 'tiktok', pin: PINL }, { origin: 'http://evil.example' })).status).toBe(403);
+    expect((await post({ platform: 'tiktok', outcome: 'kaya-raya', pin: PINL })).status).toBe(400);
+    expect(globalThis.__readLeads()).toEqual([]);
+    const ok = await post({ platform: 'tiktok', content: 'MC-001', outcome: 'ngobrol', note: 'minta contoh', pin: PINL });
+    expect(ok.status).toBe(200);
+    expect(globalThis.__readLeads()).toMatchObject([{ platform: 'tiktok', content: 'MC-001', outcome: 'ngobrol' }]);
+  });
+});

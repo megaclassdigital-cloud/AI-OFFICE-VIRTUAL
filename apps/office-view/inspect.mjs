@@ -7,6 +7,8 @@ import { summarizeProduction, productionStatus, cleanTitle, applyLive } from './
 import { buildUsageReport } from '../../scripts/usage-report.mjs';
 import { groupByPeriod, perContent, dayOf } from '../../scripts/usage-core.mjs';
 import { loadQueue } from '../../scripts/engagement/reply-queue.mjs';
+import { readPlan, summarizePlan } from '../../scripts/megaclass/plan-store.mjs';
+import { readLeads, summarizeLeads } from '../../scripts/megaclass/leads.mjs';
 import { CONTENT_RE, RUN_KEY_RE, runDirOf, runKeyFor, latestRunKey, listRevisions, masterIdentifierOf, labelOf, revisionOf } from '../../scripts/run-registry.mjs';
 
 const TEXT_EXT = new Set(['.json', '.md', '.txt']);
@@ -154,6 +156,11 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
   }
 
   /** Antrean balasan komentar + ringkasan engagement untuk tab TV "Komentar". Isi mentah (nickname audiens), jadi rute ini TIDAK ada di daftar putih mode review. */
+  // Mega Class: rencana tersimpan + ringkasan lead (hanya baca; berkas di workspace/agent/megaclass).
+  async function megaclassView() {
+    const items = readPlan(); const leads = readLeads();
+    return { status: 200, body: { plan: { items, summary: summarizePlan(items) }, leads: { summary: summarizeLeads(leads), recent: leads.slice(-10).reverse() } } };
+  }
   async function repliesView() {
     const dir = path.join(outputRoot, 'engagement');
     const { queue } = loadQueue(dir);
@@ -339,6 +346,7 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
       else if (p === '/api/inspect/autopost') r = await autopostView();
       else if (p === '/api/inspect/autonomy') r = await autonomyView();
       else if (p === '/api/inspect/replies') r = await repliesView();
+      else if (p === '/api/inspect/megaclass') r = await megaclassView();
       else if (p === '/api/inspect/usage') r = await usageView(q('period'), q('range'));
       else if (p === '/api/inspect/issue') r = await issueView(q('id'));
       else if (p === '/api/inspect/files') r = await filesView(q('prod'), q('rev'));

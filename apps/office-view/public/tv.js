@@ -1,5 +1,6 @@
 import { ownerDecisionPanel } from "./owner-ui.js";
 import { repliesTab } from "./reply-ui.js";
+import { megaclassTab } from "./megaclass-ui.js";
 // tv.js — "TV" dashboard opened by clicking the Papan Tayang. One tab per division, each showing its OUTPUT in plain language
 // (not logs), plus the slide viewer. Data comes from /api/inspect/production (built by code from the artifacts; no LLM).
 // All agent/Paperclip text is rendered with textContent only.
@@ -47,10 +48,10 @@ function thumbImg(p, attrs = {}) {
 function freeThumbs() { for (const u of thumbUrls.splice(0)) URL.revokeObjectURL(u); thumbCache.clear(); thumbChain = Promise.resolve(); }
 // Unduh SATU gambar per slide (bukan gabungan): tiap berkas diunduh terpisah dengan jeda singkat agar browser tidak memblokir.
 async function downloadAll(slides) { for (const s of slides) { const a = document.createElement('a'); a.href = dlUrl(s.image); a.download = ''; document.body.append(a); a.click(); a.remove(); await new Promise((r) => setTimeout(r, 450)); } }
-const TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['manager', '🧭 Manager'], ['researcher', '🔎 Researcher'], ['verifier', '🛡️ Verifier'], ['copywriter', '✍️ Copywriter'], ['designer', '🎨 Designer'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['komentar', '💬 Komentar'], ['otonom', '🤖 Otonom'], ['token', '🔢 Token']];
+const TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['manager', '🧭 Manager'], ['researcher', '🔎 Researcher'], ['verifier', '🛡️ Verifier'], ['copywriter', '✍️ Copywriter'], ['designer', '🎨 Designer'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['komentar', '💬 Komentar'], ['megaclass', '🏢 Mega Class'], ['otonom', '🤖 Otonom'], ['token', '🔢 Token']];
 
 // Tab yang memakai dokumen produksi (besar); 'Semua Konten', Publikasi, dan Otonom hanya butuh papan/status ringan.
-const NEEDS_PROD = (tab) => !['all', 'publikasi', 'otonom', 'token', 'komentar'].includes(tab);
+const NEEDS_PROD = (tab) => !['all', 'publikasi', 'otonom', 'token', 'komentar', 'megaclass'].includes(tab);
 const st = { prod: null, rev: '', tab: 'all', data: null, slide: 0, sig: '', board: [] };
 const sel = h('select', { id: 'tvProd', 'aria-label': 'Pilih produksi', onchange: () => { st.prod = sel.value; st.rev = ''; st.slide = 0; load(true); } });
 const revSel = h('select', { id: 'tvRev', 'aria-label': 'Pilih versi', hidden: true, onchange: () => { st.rev = revSel.value; st.slide = 0; load(true); } });
@@ -127,6 +128,7 @@ function render() {
   if (st.tab === 'publikasi') { setKids(main, publikasi()); loadPub(); return; }
   if (st.tab === 'otonom') { setKids(main, otonom()); loadAuto(); return; }
   if (st.tab === 'komentar') { setKids(main, komentar()); loadReplies(); return; }
+  if (st.tab === 'megaclass') { setKids(main, megaclass()); loadMega(); return; }
   if (st.tab === 'token') { setKids(main, tokenTab()); loadUsage(); return; }
   if (!d) { setKids(main, empty(st.prod ? 'Memuat…' : 'Belum ada produksi yang bisa ditayangkan.')); return; }
   const view = { show, manager, researcher, verifier, copywriter, designer, qa }[st.tab];
@@ -221,6 +223,21 @@ function komentar() {
   return repliesTab(st.rep, () => loadReplies(true), st.repOwner);
 }
 setInterval(() => { if (!overlay.hidden && st.tab === 'komentar') { st.repAt = 0; loadReplies(); } }, 20000);
+
+// Tab Mega Class: rencana konten + buku lead (lihat megaclass-ui.js). Tidak menyegarkan otomatis saat owner sedang mengetik.
+async function loadMega(force) {
+  if (!force && st.megaAt && Date.now() - st.megaAt < 4000) return;
+  if (!force && main.querySelector('input:focus, select:focus')) return;
+  st.megaAt = Date.now();
+  try { st.mega = await jget('/api/inspect/megaclass'); st.megaOwner = await jget('/api/owner/info').catch(() => null); } catch { st.mega = { error: true }; }
+  if (st.tab === 'megaclass' && !overlay.hidden) setKids(main, megaclass());
+}
+function megaclass() {
+  if (!st.mega) return empty('Memuat…');
+  if (st.mega.error) return empty('Tidak bisa memuat data Mega Class.');
+  return megaclassTab(st.mega, () => loadMega(true), st.megaOwner);
+}
+setInterval(() => { if (!overlay.hidden && st.tab === 'megaclass') { st.megaAt = 0; loadMega(); } }, 20000);
 
 // Tab Token: pemakaian token SEMUA divisi sejak run pertama (dihitung kode dari data run Paperclip), plus temuan pemborosan berbasis bukti. Baca-saja.
 async function loadUsage() {

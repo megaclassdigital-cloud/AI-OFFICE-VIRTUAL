@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, writeFileSync, readdirSync, readFileSync } from 
 import path from 'node:path';
 import { verifyPin, readPinHash, createLimiter, hashPin, writePinHash, MIN_PIN } from '../../scripts/owner-pin.mjs';
 import { appendDecision, loadQueue, makeDecision, ReplyError } from '../../scripts/engagement/reply-queue.mjs';
+import { recordLead } from '../../scripts/megaclass/leads.mjs';
 import { decide, httpClient, DecideError } from '../../scripts/owner-decide.mjs';
 import { ApprovalError, readOwnerToken, initOwnerToken, defaultApprovalDir } from '../../scripts/owner-approval.mjs';
 import { routingDirFor, cancelFile, doneFile, ROUTE_STAGES } from '../../scripts/revision-router.mjs';
@@ -19,6 +20,7 @@ const ID_RE = /^EDU-[0-9]+$/;
 const MAX_NOTE = 2000;
 
 export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot, '.env'), now = Date.now, limiter = createLimiter({ now }), deps = {} }) {
+  const recordLeadFn = deps.recordLead ?? recordLead;
   const decideFn = deps.decide ?? decide;
   const clientFn = deps.httpClient ?? httpClient;
   const tokenFn = deps.readOwnerToken ?? (() => readOwnerToken(path.join(repoRoot, '.env')));
@@ -212,6 +214,17 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
         } catch (e) {
           json(res, e instanceof DecideError || e instanceof ApprovalError ? 409 : 502, { error: String(e?.message ?? e).slice(0, 300) });
         }
+        return true;
+      }
+
+      // Catat lead Mega Class (owner, dari chat WhatsApp). Butuh PIN; validasi skema oleh recordLead.
+      if (u.pathname === '/api/owner/lead') {
+        const { platform, content, segment, outcome, note, pin } = body;
+        if (String(note ?? '').length > 500) { json(res, 400, { error: 'catatan terlalu panjang' }); return true; }
+        const pc = checkPin(pin);
+        if (!pc.ok) { json(res, pc.status, { error: pc.error }); return true; }
+        try { const l = recordLeadFn({ platform, content: content || null, segment: segment || null, outcome: outcome || 'baru', note: String(note ?? '') }, { now: new Date(now()) }); json(res, 200, { ok: true, id: l.id }); }
+        catch (e) { json(res, 400, { error: String(e?.message ?? e).slice(0, 200) }); }
         return true;
       }
 
