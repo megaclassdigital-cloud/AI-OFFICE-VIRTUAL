@@ -110,6 +110,10 @@ const valid = {
     id: 'MC-001', week: '2026-W46', platforms: ['instagram', 'tiktok'], funnel: 'tofu', segment: 'kontraktor-bangunan', angle: 'biaya-sebenarnya', format: 'video-faceless', style: 'edukasi', cta: 'follow',
     hypothesis: 'Kami yakin cerita biaya website sebenarnya menghasilkan simpan lebih banyak karena pemilik usaha takut dibohongi harga.', experiment: { id: 'uji-segmen-01', variable: 'segment' }, status: 'rencana',
   },
+  'megaclass-brief': {
+    id: 'MC-001', hook: 'Website Rp3 juta vs Rp30 juta: apa bedanya sebenarnya?', story: ['Pemilik usaha bingung membandingkan penawaran website.', 'Dua penawaran terlihat sama tetapi hasilnya berbeda jauh.', 'Yang menentukan adalah proses dan kecepatan halaman.'], proof: { source: 'studi-kasus', ref: 'Hino Profile' }, cta: 'follow',
+    video: { scenes: [{ narration: 'Dua penawaran website, harganya jauh berbeda.', visual: 'Dua kartu harga di layar', seconds: 4 }, { narration: 'Bedanya bukan di tampilan saja.', visual: 'Teks besar perbandingan', seconds: 4 }, { narration: 'Ikuti untuk cara membacanya.', visual: 'Ajakan ikuti', seconds: 3 }] }, design: { headline: 'Rp3 juta vs Rp30 juta', points: ['Proses', 'Kecepatan'] },
+  },
   'megaclass-lead': { id: '0123456789abcdef', at: '2026-11-06T03:00:00.000Z', platform: 'tiktok', content: 'MC-001', segment: 'kontraktor-bangunan', outcome: 'ngobrol', note: 'minta contoh company profile' },
 };
 
@@ -187,6 +191,12 @@ const invalid = {
     ['funnel di luar enum', (d) => (d.funnel = 'ngawur'), /allowed values|enum/],
     ['kode bukan MC-n', (d) => (d.id = 'EDU-1'), /pattern/],
     ['hipotesis terlalu pendek', (d) => (d.hypothesis = 'bagus'), /fewer than 30|minLength|at least/],
+    ['properti tidak dikenal', (d) => (d.warna = 'x'), /tidak dikenal "warna"/],
+  ],
+  'megaclass-brief': [
+    ['hook terlalu pendek', (d) => (d.hook = 'halo'), /fewer than 10|minLength|at least/],
+    ['sumber bukti di luar enum', (d) => (d.proof.source = 'katanya'), /allowed values|enum/],
+    ['adegan kurang dari 3', (d) => (d.video.scenes = d.video.scenes.slice(0, 2)), /fewer than 3|minItems|at least/],
     ['properti tidak dikenal', (d) => (d.warna = 'x'), /tidak dikenal "warna"/],
   ],
   'megaclass-lead': [

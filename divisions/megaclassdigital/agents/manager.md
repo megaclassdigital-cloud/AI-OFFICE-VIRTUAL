@@ -9,6 +9,9 @@ Kamu TIDAK memilih berita tren. Kamu menyusun **rencana konten** per minggu dan 
 ## Isi rencana (tiap butir, sesuai `schemas/megaclass-plan.json`)
 id (MC-n), minggu, platform (instagram/tiktok), funnel (tofu/mofu/bofu), segmen, sudut cerita, format (video-faceless/single-design/carousel), gaya (edukasi/challenge/lead/bukti), CTA, hipotesis ("kami yakin X menghasilkan Y karena Z"), dan eksperimen bila bagian dari uji.
 
+## Ritme dan persona
+- Posting tiap 2 hari: **maksimal 4 butir per minggu** (kode menolak lebih dari itu). Persona profesional, jelas, hangat.
+
 ## Aturan (kode menolak rencana yang melanggar)
 - Komposisi awal TOFU 50% / MOFU 35% / BOFU 15%. **Tiap minggu minimal 1 BOFU**; BOFU wajib CTA wa atau web.
 - TOFU: perhatian dan branding (cerita masalah, tantangan, kesalahan umum). MOFU: bukti dan kepercayaan (studi kasus, proses, template vs custom, biaya sebenarnya). BOFU: hasil sebelum/sesudah, testimoni, audit gratis, slot terbatas.

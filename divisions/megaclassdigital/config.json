@@ -2,14 +2,91 @@
   "brand": "Mega Class Digital",
   "language": "id",
   "site": "https://megaclassdigital.com",
-  "whatsapp": { "phone": "628987633469", "note": "Nomor dari situs. Owner membalas sendiri." },
-  "platforms": ["instagram", "tiktok"],
-  "platformsLater": ["x", "threads", "linkedin"],
-  "services": ["landing page", "company profile", "website katalog", "toko online", "website LMS"],
-  "proof": { "caseStudies": ["PT Baja Indah Mandiri", "Hino Profile", "Mitsubishi Profile"], "clientsClaim": "100+", "missing": ["testimoni", "harga indikatif"] },
-  "funnel": { "mix": { "tofu": 0.5, "mofu": 0.35, "bofu": 0.15 }, "minBofuPerWeek": 1 },
-  "experiments": { "minPerCell": 3, "minViewsPerCell": 1000, "killBelow": 0.5 },
-  "segmentHypotheses": ["kontraktor-bangunan", "dealer-otomotif", "lembaga-kursus", "toko-online-naik-kelas", "jasa-profesional", "umum"],
-  "contentStyles": ["edukasi", "challenge", "lead", "bukti"],
-  "budget": { "ads": 0 }
+  "whatsapp": {
+    "phone": "628987633469",
+    "note": "Nomor dari situs. Owner membalas sendiri."
+  },
+  "platforms": [
+    "instagram",
+    "tiktok"
+  ],
+  "platformsLater": [
+    "x",
+    "threads",
+    "linkedin"
+  ],
+  "services": [
+    "landing page",
+    "company profile",
+    "website katalog",
+    "toko online",
+    "website LMS"
+  ],
+  "proof": {
+    "caseStudies": [
+      "PT Baja Indah Mandiri",
+      "Hino Profile",
+      "Mitsubishi Profile"
+    ],
+    "clientsClaim": "100+",
+    "missing": [
+      "testimoni",
+      "harga indikatif"
+    ]
+  },
+  "funnel": {
+    "mix": {
+      "tofu": 0.5,
+      "mofu": 0.35,
+      "bofu": 0.15
+    },
+    "minBofuPerWeek": 1
+  },
+  "experiments": {
+    "minPerCell": 3,
+    "minViewsPerCell": 1000,
+    "killBelow": 0.5
+  },
+  "segmentHypotheses": [
+    "kontraktor-bangunan",
+    "dealer-otomotif",
+    "lembaga-kursus",
+    "toko-online-naik-kelas",
+    "jasa-profesional",
+    "umum"
+  ],
+  "contentStyles": [
+    "edukasi",
+    "challenge",
+    "lead",
+    "bukti"
+  ],
+  "budget": {
+    "ads": 0
+  },
+  "persona": {
+    "tone": "profesional",
+    "note": "Profesional, jelas, hangat; tanpa slang berlebihan. Berlaku untuk konten dan balasan komentar."
+  },
+  "cadence": {
+    "postEveryDays": 2,
+    "maxPerWeek": 4,
+    "note": "Keputusan owner 6 Nov 2026: jeda 2 hari agar tidak menumpuk (menggantikan 5/minggu)."
+  },
+  "agents": {
+    "manager": "strategist",
+    "scriptwriter": 1,
+    "designer": "llm-structured",
+    "qa": "terhubung-ke-designer",
+    "copywriterTeksLater": true
+  },
+  "browser": {
+    "brand": "megaclass",
+    "profiles": "workspace/browser-profile-social/megaclass/<platform>",
+    "ports": {
+      "instagram": 9351,
+      "tiktok": 9352
+    },
+    "view": "node scripts/autopost/browser-view.mjs --brand megaclass --platform <p> [--open|--hide]"
+  }
 }

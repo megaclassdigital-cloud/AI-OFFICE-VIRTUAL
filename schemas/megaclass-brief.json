@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-agent-office.local/schemas/megaclass-brief.json",
+  "title": "Brief inti satu konten Mega Class Digital",
+  "description": "Ditulis Scriptwriter dari satu butir rencana (megaclass-plan). SATU sumber untuk naskah video faceless, teks desain tunggal, dan kelak teks X/Threads/LinkedIn. Bukti hanya dari sumber nyata atau contoh yang ditandai fiktif; diperiksa kode, bukan LLM.",
+  "type": "object",
+  "required": ["id", "hook", "story", "proof", "cta", "video", "design"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^MC-[0-9]{3,4}$", "description": "Sama dengan kode butir rencana." },
+    "hook": { "type": "string", "minLength": 10, "maxLength": 120, "description": "Kalimat pembuka 3 detik pertama." },
+    "story": {
+      "type": "array", "minItems": 3, "maxItems": 7,
+      "description": "Alur cerita: masalah, pergulatan, titik balik, hasil. Satu kalimat per butir.",
+      "items": { "type": "string", "minLength": 10, "maxLength": 220 }
+    },
+    "proof": {
+      "type": "object", "required": ["source"], "additionalProperties": false,
+      "properties": {
+        "source": { "type": "string", "enum": ["studi-kasus", "proyek-owner", "fiktif-ditandai", "tidak-ada"] },
+        "ref": { "type": "string", "maxLength": 120, "description": "Mis. nama studi kasus di megaclassdigital.com." },
+        "needsFromOwner": { "type": "string", "maxLength": 200, "description": "Bukti yang kurang dan hanya owner punya (testimoni, harga, hasil)." }
+      }
+    },
+    "cta": { "type": "string", "enum": ["wa", "web", "follow", "simpan", "none"], "description": "Harus sama dengan CTA di rencana." },
+    "video": {
+      "type": "object", "required": ["scenes"], "additionalProperties": false,
+      "properties": {
+        "scenes": {
+          "type": "array", "minItems": 3, "maxItems": 10,
+          "items": {
+            "type": "object", "required": ["narration", "visual"], "additionalProperties": false,
+            "properties": {
+              "narration": { "type": "string", "minLength": 5, "maxLength": 200 },
+              "visual": { "type": "string", "minLength": 5, "maxLength": 160, "description": "Apa yang tampak: teks besar, rekaman layar proses, ikon. Tanpa wajah." },
+              "seconds": { "type": "number", "minimum": 1, "maximum": 15 }
+            }
+          }
+        }
+      }
+    },
+    "design": {
+      "type": "object", "required": ["headline"], "additionalProperties": false,
+      "properties": {
+        "headline": { "type": "string", "minLength": 5, "maxLength": 80 },
+        "points": { "type": "array", "maxItems": 5, "items": { "type": "string", "minLength": 3, "maxLength": 100 } },
+        "caption": { "type": "string", "maxLength": 600 }
+      }
+    }
+  }
+}

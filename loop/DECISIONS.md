@@ -206,3 +206,11 @@ Label: `AUTO` (mudah dibalik) · `REVIEW-OWNER` (owner perlu melihat di laporan 
 - Detail: docs/decisions/ADR-0007-megaclass-uji-audiens.md. Belum dibangun: company/divisi di Paperclip, panel TV, pengumpul metrik per konten, renderer video, teks X/Threads/LinkedIn.
 - Biaya membalik: rendah (modul, skema, dan dokumen baru)
 - Label: REVIEW-OWNER
+
+## D-024 — Mega Class: Designer LLM dengan batas terstruktur, QA terhubung, browser per merek (2026-11-07)
+- Sumber: instruksi owner (6-7 Nov 2026). Persona profesional; ritme posting tiap 2 hari (4 slot/minggu, dijaga kode); Scriptwriter satu dulu; browser otomatis memakai profil Chrome terpisah per merek yang bisa ditonton owner.
+- Designer memakai LLM untuk memilih komposisi, tetapi keluarannya tetap JSON terstruktur yang divalidasi skema dan dirender kode. QA mengirim umpan balik ke Designer (maks 2 putaran).
+- REVIEW-OWNER: CLAUDE.md aturan 6 ("Designer tidak menulis HTML/CSS bebas") tidak diubah. Bila owner ingin Designer menulis HTML/CSS bebas, itu keputusan terpisah dengan risiko render rusak dan uji visual lebih berat.
+- Profil harian owner tidak dapat dikendalikan (Chrome 136+); login ke Instagram dan TikTok dilakukan owner sekali di profil otomatis merek.
+- Biaya membalik: rendah
+- Label: REVIEW-OWNER

@@ -21,6 +21,14 @@ Berbeda dengan EdukasiAI (berita AI tren), di sini isi konten HARUS terencana. K
 7. **Format konten visual:** video faceless bercerita (edukasi, challenge, lead) dan desain tunggal. Pembuat video: renderer deterministik dari templat (sejalan ADR-0002), footage dari rekaman proses asli; render satu per satu (laptop RAM tipis, disk C: hampir penuh, keluaran di D:).
 8. **Etika konten:** tidak menampilkan situs atau bisnis orang lain tanpa izin; memakai proyek sendiri atau contoh fiktif yang ditandai.
 
+## Keputusan owner tambahan (6-7 Nov 2026)
+
+9. **Persona profesional** untuk konten dan balasan komentar.
+10. **Ritme: posting tiap 2 hari = 4 slot per minggu** (galat di kode bila rencana melebihi 4/minggu). Menggantikan 5/minggu.
+11. **Designer berbasis LLM, QA terhubung ke Designer.** Designer mengisi spesifikasi desain terstruktur (layout, warna, teks, urutan) dari brand kit; QA memeriksa hasil render dan mengirim catatan perbaikan ke Designer, maksimal 2 putaran. Renderer tetap kode. Ini tidak sama dengan HTML/CSS bebas: aturan 6 di CLAUDE.md dipertahankan dan ditandai REVIEW-OWNER (D-024).
+12. **Satu Scriptwriter** menulis satu brief inti (cerita, sudut, bukti, CTA) lalu menurunkan naskah video dan teks desain tunggal dari brief yang sama. **Copywriter-Teks** (X/Threads/LinkedIn) ditambah saat platform itu dimulai.
+13. **Browser otomatis memakai profil Chrome terpisah per merek** (bukan profil harian owner): login sekali di jendela depan, lalu latar belakang; owner dapat menonton lewat `browser-view.mjs --open`. Chrome 136+ memblokir kendali otomatis atas folder data bawaan, dan cookie v20 tidak terbaca di salinan profil, jadi login ulang sekali per platform tidak terhindarkan. Profil dan port Mega Class (9351/9352) terpisah dari EdukasiAI (9341/9342).
+
 ## Belum dibangun (urutan)
 
 1. Instruksi Manager strategist dan pembuatan company/divisi di Paperclip (draf: `divisions/megaclassdigital/agents/manager.md`).
