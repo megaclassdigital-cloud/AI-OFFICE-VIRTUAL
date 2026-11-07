@@ -1,0 +1,9 @@
+{
+  "name": "Mega Class Digital",
+  "source": "megaclassdigital.com (CSS publik, diekstrak 7 Nov 2026)",
+  "status": "draf: warna dan font dari situs; template, ikon, dan logo belum dibuat",
+  "colors": { "background": "#020617", "surface": "#0f172a", "surfaceAlt": "#1e293b", "primary": "#3b82f6", "primarySoft": "#60a5fa", "accent": "#22d3ee", "accentSoft": "#67e8f9", "mutedText": "#9ca3af", "text": "#ffffff" },
+  "fonts": { "family": "Manrope", "note": "Berkas font harus disalin ke brand/fonts/ (lisensi OFL) sebelum renderer dipakai." },
+  "logo": { "url": "https://megaclassdigital.com/android-chrome-192x192.png", "note": "Ikon situs; logo resmi diminta dari owner." },
+  "tone": "profesional"
+}
