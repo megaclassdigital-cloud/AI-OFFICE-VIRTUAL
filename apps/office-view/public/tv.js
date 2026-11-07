@@ -68,9 +68,11 @@ document.body.append(overlay);
 const tvBtn = h('button', { type: 'button', id: 'bTV', title: 'Buka dashboard Papan Tayang', onclick: () => open() }, '📺 TV');
 document.querySelector('#bar .ctl')?.prepend(tvBtn);
 
-function open() { overlay.hidden = false; load(true); loadBlocked(); }
+let focusRoom = 'all';
+addEventListener('office:focus', (e) => { focusRoom = e.detail?.room ?? 'all'; });
+function open(room) { if ((room ?? focusRoom) === 'mega') { st.tab = 'megaclass'; } else if (st.tab === 'megaclass') { st.tab = 'all'; } overlay.hidden = false; load(true); loadBlocked(); }
 function close() { overlay.hidden = true; main.replaceChildren(); stages.replaceChildren(); st.sig = ''; st.bsig = ''; freeThumbs(); } // melepas gambar terdekode dari memori
-addEventListener('office:select', (e) => { if (e.detail?.type === 'board') open(); });
+addEventListener('office:select', (e) => { if (e.detail?.type === 'board') open(e.detail.room ?? 'edu'); });
 addEventListener('keydown', (e) => {
   if (overlay.hidden) return;
   if (e.key === 'Escape') close();

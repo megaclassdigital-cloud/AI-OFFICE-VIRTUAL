@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
 #stage { position: fixed; inset: 0; display: grid; place-items: center; }
-#cv { width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); background: #141824; touch-action: none; cursor: default; }
+#cv { width: min(100vw, calc(100vh * var(--aspect, 1.7778))); height: min(100vh, calc(100vw / var(--aspect, 1.7778))); background: #141824; touch-action: none; cursor: default; }
 #bar { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 18px; padding: 10px 18px; background: linear-gradient(#0b0e14ee, #0b0e1400); }
 .brandline { display: flex; flex-direction: column; line-height: 1.15; min-width: 190px; } .brandline b { font-size: 17px; } .brandline span { color: var(--muted); font-size: 12px; }
 .mode { flex: 1; text-align: center; font-weight: 800; letter-spacing: .06em; font-size: clamp(20px, 2.6vw, 38px); padding: 2px 18px; border-radius: 12px; }
@@ -47,7 +47,7 @@ button:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
 /* ───────── Dock (chat Manager · memori agen · approval) ───────── */
 :root { --dockw: 0px; --card: #151b2b; --card2: #1b2338; --accent: #60a5fa; }
 #stage { inset: 0 var(--dockw) 0 0; }
-#cv { width: min(calc(100vw - var(--dockw)), calc(100vh * 16 / 9)); height: min(100vh, calc((100vw - var(--dockw)) * 9 / 16)); }
+#cv { width: min(calc(100vw - var(--dockw)), calc(100vh * var(--aspect, 1.7778))); height: min(100vh, calc((100vw - var(--dockw)) / var(--aspect, 1.7778))); }
 #log { height: 84px; font-size: 13px; }
 #netbanner { position: absolute; top: 108px; max-width: 70%; text-align: center; left: 50%; transform: translateX(-50%); z-index: 40; background: #b45309; color: #fff; font: 600 14px system-ui; padding: 8px 16px; border-radius: 10px; box-shadow: 0 2px 10px #0008; }
 #netbanner[hidden] { display: none; }

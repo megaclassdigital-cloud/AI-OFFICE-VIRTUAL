@@ -2,8 +2,8 @@
   "_catatan": "Denah gedung (docs/ui/OFFICE-VIEW.md). Koordinat dalam piksel kanvas logis 1920x1080. Satu dunia, tiga ruang: kantor terbuka EdukasiAI (semua divisi dalam satu ruang tanpa sekat), Mega Class Digital (kosong, dibangun), Ruang Meeting/Istirahat. Overview = kamera zoom-out; klik ruang = kamera zoom-in. 'stand' = titik di lajur antar-meja tempat agent berdiri/lewat.",
   "division": "EdukasiAI",
   "canvas": {
-    "width": 1920,
-    "height": 1080
+    "width": 2720,
+    "height": 1100
   },
   "corridorY": 600,
   "rooms": [
@@ -29,33 +29,33 @@
     },
     {
       "id": "mega",
-      "name": "Mega Class Digital",
+      "name": "Mega Class Digital · Kantor Utama",
       "x": 1400,
       "y": 60,
-      "w": 480,
+      "w": 1240,
       "h": 500,
       "door": {
-        "x": 1640,
+        "x": 2020,
         "y": 560
       },
       "aisleY": 515,
       "floor": "#3a3f55",
       "live": true,
       "focus": {
-        "zoom": 2,
-        "cx": 1640,
+        "zoom": 1.5,
+        "cx": 2020,
         "cy": 310
       }
     },
     {
       "id": "lounge",
       "name": "Ruang Meeting / Istirahat",
-      "x": 460,
+      "x": 860,
       "y": 640,
       "w": 1000,
       "h": 380,
       "door": {
-        "x": 960,
+        "x": 1360,
         "y": 640
       },
       "aisleY": 670,
@@ -63,7 +63,7 @@
       "live": true,
       "focus": {
         "zoom": 1.8,
-        "cx": 960,
+        "cx": 1360,
         "cy": 830
       }
     }
@@ -215,17 +215,17 @@
       "label": "STRATEGI · MANAGER",
       "tint": "#facc15",
       "desk": {
-        "x": 1415,
+        "x": 1420,
         "y": 150,
         "w": 150,
         "h": 60
       },
       "seat": {
-        "x": 1490,
+        "x": 1495,
         "y": 242
       },
       "stand": {
-        "x": 1590,
+        "x": 1600,
         "y": 242
       }
     },
@@ -235,17 +235,17 @@
       "label": "NASKAH · SCRIPTWRITER",
       "tint": "#f472b6",
       "desk": {
-        "x": 1715,
+        "x": 1630,
         "y": 150,
         "w": 150,
         "h": 60
       },
       "seat": {
-        "x": 1790,
+        "x": 1705,
         "y": 242
       },
       "stand": {
-        "x": 1690,
+        "x": 1810,
         "y": 242
       }
     },
@@ -255,18 +255,18 @@
       "label": "VISUAL · DESIGNER",
       "tint": "#38bdf8",
       "desk": {
-        "x": 1415,
-        "y": 320,
+        "x": 1840,
+        "y": 150,
         "w": 150,
         "h": 60
       },
       "seat": {
-        "x": 1490,
-        "y": 412
+        "x": 1915,
+        "y": 242
       },
       "stand": {
-        "x": 1590,
-        "y": 412
+        "x": 2020,
+        "y": 242
       }
     },
     {
@@ -275,18 +275,18 @@
       "label": "MUTU · QA",
       "tint": "#4ade80",
       "desk": {
-        "x": 1715,
-        "y": 320,
+        "x": 2050,
+        "y": 150,
         "w": 150,
         "h": 60
       },
       "seat": {
-        "x": 1790,
-        "y": 412
+        "x": 2125,
+        "y": 242
       },
       "stand": {
-        "x": 1690,
-        "y": 412
+        "x": 2230,
+        "y": 242
       }
     }
   ],
@@ -326,101 +326,115 @@
   },
   "loungeSlots": [
     {
-      "x": 880,
+      "x": 1280,
       "y": 748
     },
     {
-      "x": 1040,
+      "x": 1440,
       "y": 748
     },
     {
-      "x": 790,
+      "x": 1190,
       "y": 800
     },
     {
-      "x": 1130,
+      "x": 1530,
       "y": 800
     },
     {
-      "x": 830,
+      "x": 1230,
       "y": 890
     },
     {
-      "x": 1090,
+      "x": 1490,
       "y": 890
     },
     {
-      "x": 790,
+      "x": 1190,
       "y": 975
     },
     {
-      "x": 1130,
+      "x": 1530,
       "y": 975
     }
   ],
   "sofa": {
-    "x": 480,
+    "x": 880,
     "y": 700,
     "w": 300,
     "h": 70
   },
   "coffee": {
-    "x": 1380,
+    "x": 1780,
     "y": 930,
     "w": 60,
     "h": 80
   },
   "table": {
-    "x": 960,
+    "x": 1360,
     "y": 845,
     "r": 92
   },
   "tvs": [
     {
-      "x": 1560,
-      "y": 120,
-      "w": 160,
-      "h": 90,
-      "text": "RENCANA"
-    },
-    {
-      "x": 860,
+      "x": 1260,
       "y": 948,
       "w": 200,
       "h": 64,
       "text": "RAPAT"
+    },
+    {
+      "x": 1440,
+      "y": 330,
+      "w": 160,
+      "h": 90,
+      "text": "TOFU"
+    },
+    {
+      "x": 1700,
+      "y": 330,
+      "w": 160,
+      "h": 90,
+      "text": "MOFU"
+    },
+    {
+      "x": 1960,
+      "y": 330,
+      "w": 160,
+      "h": 90,
+      "text": "BOFU"
     }
   ],
   "bugSlots": [
     {
-      "x": 1210,
+      "x": 1610,
       "y": 780
     },
     {
-      "x": 1260,
+      "x": 1660,
       "y": 780
     },
     {
-      "x": 1310,
+      "x": 1710,
       "y": 780
     },
     {
-      "x": 1360,
+      "x": 1760,
       "y": 780
     },
     {
-      "x": 1410,
+      "x": 1810,
       "y": 780
     }
   ],
   "bugDesk": {
-    "x": 1250,
+    "x": 1650,
     "y": 840,
     "w": 160,
     "h": 56
   },
   "bugZone": {
-    "x": 1190,
+    "x": 1590,
     "y": 700,
     "w": 260,
     "h": 210
@@ -435,12 +449,34 @@
       "y": 524
     },
     {
-      "x": 490,
+      "x": 890,
       "y": 990
     },
     {
-      "x": 1300,
+      "x": 1700,
       "y": 1000
+    },
+    {
+      "x": 1424,
+      "y": 524
+    },
+    {
+      "x": 2000,
+      "y": 524
+    },
+    {
+      "x": 2616,
+      "y": 524
+    }
+  ],
+  "boards2": [
+    {
+      "room": "mega",
+      "x": 2280,
+      "y": 120,
+      "w": 340,
+      "h": 240,
+      "title": "PAPAN RENCANA"
     }
   ]
 }
