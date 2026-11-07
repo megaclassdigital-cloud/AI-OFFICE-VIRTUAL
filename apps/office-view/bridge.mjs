@@ -15,7 +15,7 @@ const MAX_TRACKED_ISSUES = 8;
 const RING = 500;
 const DOWN_AFTER_FAILURES = 3; // satu poll lambat/gagal tidak boleh menandai Paperclip putus (mencegah resync dan teleport)
 
-export function createBridge({ base = 'http://127.0.0.1:3177', fetchImpl = fetch, now = () => Date.now(), companyPattern = /edukasi/i, log = () => {} } = {}) {
+export function createBridge({ base = 'http://127.0.0.1:3177', fetchImpl = fetch, now = () => Date.now(), companyPattern = /edukasi/i, companyMatch = null, division = null, log = () => {} } = {}) {
   const api = base.replace(/\/$/, '') + '/api';
   const st = {
     epoch: 1, seq: 0, events: [], connected: false, error: null, lastOkAt: null, lastPollMs: null, company: null,
@@ -32,8 +32,8 @@ export function createBridge({ base = 'http://127.0.0.1:3177', fetchImpl = fetch
   async function resolveCompany() {
     if (st.company) return st.company;
     const list = await get('/companies');
-    const c = list.find((x) => companyPattern.test(x.name) && !/mega\s*class/i.test(x.name));
-    if (!c) throw new Error('company EdukasiAI tidak ditemukan');
+    const c = list.find((x) => (companyMatch ? companyMatch(x.name) : companyPattern.test(x.name) && !/mega\s*class/i.test(x.name)));
+    if (!c) throw new Error(`company ${division ?? 'EdukasiAI'} tidak ditemukan`);
     st.company = { id: c.id, name: c.name };
     return st.company;
   }
@@ -66,7 +66,7 @@ export function createBridge({ base = 'http://127.0.0.1:3177', fetchImpl = fetch
         state = 'failed'; reason = latest.errorCode ?? latest.error ?? latest.status;
       }
       void runById;
-      out.set(a.id, { agentId: a.id, name: a.name, role: a.role, state, reason: reason ? String(reason).slice(0, 80) : undefined, issue: issue ? { id: issue.id, identifier: issue.identifier, title: issue.title } : null });
+      out.set(a.id, { agentId: a.id, name: a.name, role: a.role, ...(division ? { division } : {}), state, reason: reason ? String(reason).slice(0, 80) : undefined, issue: issue ? { id: issue.id, identifier: issue.identifier, title: issue.title } : null });
     }
     return out;
   }

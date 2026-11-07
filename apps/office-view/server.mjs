@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBridge } from './bridge.mjs';
+import { createMultiBridge } from './multi-bridge.mjs';
 import { createTalk } from './talk.mjs';
 import { createInspector } from './inspect.mjs';
 import { createOwner } from './owner.mjs';
@@ -49,7 +50,12 @@ const envNow = () => {
   return { ...envCache.vals, ...Object.fromEntries(['AAO_SESSION_SECRET', 'AAO_REVIEW_KEY'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])) };
 };
 const gate = createGate({ port: PORT, publicMode: a.includes('--public'), env: envNow });
-export const bridge = createBridge({ base: PAPERCLIP, log: (m) => console.error(m) });
+// EdukasiAI = bridge utama; Mega Class Digital (company terpisah, division 'mega') ikut tampil di ruangnya sendiri.
+export const bridge = createMultiBridge(
+  createBridge({ base: PAPERCLIP, log: (m) => console.error(m) }),
+  [createBridge({ base: PAPERCLIP, companyMatch: (n) => /^mega class digital$/i.test(n), division: 'mega', log: () => {} })],
+  { log: () => {} },
+);
 
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': MIME['.json'], 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 const strip = (s) => s.replace(/^﻿/, '');

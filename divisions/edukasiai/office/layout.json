@@ -40,8 +40,7 @@
       },
       "aisleY": 515,
       "floor": "#3a3f55",
-      "live": false,
-      "dimLabel": "sedang dibangun",
+      "live": true,
       "focus": {
         "zoom": 2,
         "cx": 1640,
@@ -209,6 +208,86 @@
         "x": 660,
         "y": 412
       }
+    },
+    {
+      "key": "mc-manager",
+      "room": "mega",
+      "label": "STRATEGI · MANAGER",
+      "tint": "#facc15",
+      "desk": {
+        "x": 1415,
+        "y": 150,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 1490,
+        "y": 242
+      },
+      "stand": {
+        "x": 1590,
+        "y": 242
+      }
+    },
+    {
+      "key": "mc-scriptwriter",
+      "room": "mega",
+      "label": "NASKAH · SCRIPTWRITER",
+      "tint": "#f472b6",
+      "desk": {
+        "x": 1715,
+        "y": 150,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 1790,
+        "y": 242
+      },
+      "stand": {
+        "x": 1690,
+        "y": 242
+      }
+    },
+    {
+      "key": "mc-designer",
+      "room": "mega",
+      "label": "VISUAL · DESIGNER",
+      "tint": "#38bdf8",
+      "desk": {
+        "x": 1415,
+        "y": 320,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 1490,
+        "y": 412
+      },
+      "stand": {
+        "x": 1590,
+        "y": 412
+      }
+    },
+    {
+      "key": "mc-qa",
+      "room": "mega",
+      "label": "MUTU · QA",
+      "tint": "#4ade80",
+      "desk": {
+        "x": 1715,
+        "y": 320,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 1790,
+        "y": 412
+      },
+      "stand": {
+        "x": 1690,
+        "y": 412
+      }
     }
   ],
   "roleToDeskKey": {
@@ -302,7 +381,7 @@
       "y": 120,
       "w": 160,
       "h": 90,
-      "text": "SEGERA"
+      "text": "RENCANA"
     },
     {
       "x": 860,

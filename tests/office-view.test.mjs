@@ -39,8 +39,9 @@ describe('denah (layout.json)', () => {
     expect(roomAt(layout, layout.ownerSeat)?.id).toBe('edu');
     expect(roomAt(layout, layout.ownerDrop)?.id).toBe('edu');
   });
-  it('hanya Mega Class yang redup (belum ada agent), dan tiap ruang punya TV', () => {
-    expect(layout.rooms.filter((r) => !r.live).map((r) => r.id)).toEqual(['mega']);
+  it('semua ruang hidup (Mega Class punya 4 meja agent sendiri), dan tiap ruang punya TV', () => {
+    expect(layout.rooms.filter((r) => !r.live).map((r) => r.id)).toEqual([]);
+    expect(layout.desks.filter((d) => d.room === 'mega').map((d) => d.key).sort()).toEqual(['mc-designer', 'mc-manager', 'mc-qa', 'mc-scriptwriter']);
     const inRoom = (t, r) => t.x >= r.x && t.x + t.w <= r.x + r.w && t.y >= r.y && t.y + t.h <= r.y + r.h;
     for (const r of layout.rooms) expect([layout.board, ...layout.tvs].some((t) => inRoom(t, r)), r.id).toBe(true);
   });
@@ -527,5 +528,37 @@ describe('owner-ui: tidak merender teks "null" di DOM', () => {
     // formulir keputusan memuat ekspresi bersyarat yang bisa null: wajib lewat setKids
     expect(src).toMatch(/setKids\(form,/);
     expect(src).not.toMatch(/form\.replaceChildren\(\s*mode === /);
+  });
+});
+
+// ───────── bridge ganda (EdukasiAI + Mega Class Digital) ─────────
+describe('multi-bridge (dua company)', () => {
+  const fake = (name, agentId) => {
+    const companies = [{ id: 'c-' + name, name }];
+    const data = { agents: [{ id: agentId, name: 'Manager', role: 'pm', status: 'idle' }] };
+    const fetchImpl = async (url) => {
+      const path = new URL(url).pathname.replace('/api', '');
+      const body = path === '/companies' ? companies : path.endsWith('/agents') ? data.agents : path.includes('/issues') ? [] : path.includes('heartbeat-runs') ? [] : [];
+      return { ok: true, status: 200, json: async () => body };
+    };
+    return { data, fetchImpl };
+  };
+  it('snapshot memuat agent kedua tertanda division; owner.queue hanya dari bridge utama', async () => {
+    const { createMultiBridge } = await import('../apps/office-view/multi-bridge.mjs');
+    const a = fake('EdukasiAI', 'a1'); const m = fake('Mega Class Digital', 'm1');
+    const ba = createBridge({ base: 'http://x', fetchImpl: a.fetchImpl });
+    const bm = createBridge({ base: 'http://x', fetchImpl: m.fetchImpl, companyMatch: (n) => /^mega class digital$/i.test(n), division: 'mega' });
+    const mb = createMultiBridge(ba, [bm]);
+    await mb.poll();
+    const snap = mb.snapshot();
+    const states = snap.events.filter((e) => e.type === 'agent.state');
+    expect(states.map((e) => e.agentId).sort()).toEqual(['a1', 'm1']);
+    expect(states.find((e) => e.agentId === 'm1').division).toBe('mega');
+    expect(states.find((e) => e.agentId === 'a1').division).toBeUndefined();
+    expect(snap.events.filter((e) => e.type === 'owner.queue')).toHaveLength(1);
+    m.data.agents[0].status = 'running';
+    await mb.poll();
+    const ev = mb.eventsSince(0).events.filter((e) => e.type === 'agent.state' && e.agentId === 'm1');
+    expect(ev.at(-1)).toMatchObject({ state: 'working', division: 'mega' });
   });
 });
