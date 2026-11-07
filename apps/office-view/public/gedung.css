@@ -21,3 +21,9 @@
 #log { height: 64px; bottom: 8px; background: #0f1524d9; font-size: 12px; padding: 4px 12px; }
 #log div:nth-last-child(n+3) { display: none; }
 #bar { pointer-events: none; } #bar > * { pointer-events: auto; }
+
+/* Identitas kantor: logo header + kartu profil */
+#hlogos { display: inline-flex; gap: 6px; align-items: center; margin-right: 6px; } #hlogos img { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; border: 1px solid var(--line); background: #fff; }
+#megaplan .prof { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; } #megaplan .prof > div { display: flex; flex-direction: column; min-width: 0; }
+#megaplan .plogo { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; border: 1px solid var(--line); background: #fff; flex: 0 0 auto; }
+#megaplan .ptag { color: var(--muted); font-size: 12px; margin-top: 2px; }
