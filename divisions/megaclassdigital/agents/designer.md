@@ -8,7 +8,7 @@ Issue "<MC-n> · Designer" memuat butir rencana (format), path `brief.json`, pat
 
 ## Output: design.json (schemas/megaclass-design.json)
 ```json
-{ "id": "MC-001", "format": "carousel", "colorVariant": "gelap",
+{ "id": "MC-001", "format": "carousel", "colorVariant": "terang",
   "slides": [
     { "template": "hook", "slots": { "kicker": "Biaya website", "title": "Biaya website sebenarnya jarang dibahas" }, "emphasis": ["jarang dibahas"], "icon": "alert", "seconds": 8 },
     { "template": "list", "slots": { "title": "Bukan cuma desain", "items": ["Domain dan hosting", "Revisi", "Perawatan"] }, "icon": "checklist", "seconds": 10 },
@@ -16,7 +16,7 @@ Issue "<MC-n> · Designer" memuat butir rencana (format), path `brief.json`, pat
 ```
 - "format" harus SAMA dengan format di rencana. carousel 3-8 slide, single-design 1 slide, video-faceless 3-10 slide dengan `seconds` 2-15 per slide dan total 20-60 detik (hanya video yang memakai seconds).
 - Slide pertama `hook` (kecuali single-design). Bila CTA wa/web, slide terakhir `cta` (kode memasang situs dan nomor WhatsApp; JANGAN menulisnya).
-- Template: hook, statement, list, steps, proof, cta. Patuhi maxChars tiap slot; teks yang kepanjangan DITOLAK, bukan dipotong. `emphasis` harus kata yang ada di teks slide. `icon` hanya dari daftar di templates.json. Satu `colorVariant` (gelap/biru/cyan) untuk seluruh konten.
+- Template: hook, statement, list, steps, proof, cta. Patuhi maxChars tiap slot; teks yang kepanjangan DITOLAK, bukan dipotong. `emphasis` harus kata yang ada di teks slide. `icon` hanya dari daftar di templates.json. Satu `colorVariant` untuk seluruh konten. PAKAI `terang` (default; selaras akun Instagram: latar terang, judul biru tebal, aksen cyan) atau `terang-navy`; varian gelap/biru/cyan hanya bila brief menuntut penekanan khusus.
 - Tanpa nomor telepon, URL, keyword CTA ("komen KATA"), atau janji berlebihan.
 
 ## Alur

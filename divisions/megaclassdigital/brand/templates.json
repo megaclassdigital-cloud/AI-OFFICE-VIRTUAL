@@ -1,45 +1,247 @@
 {
   "version": 1,
-  "catatan": "Template Mega Class Digital. Designer (LLM) hanya memilih template, mengisi slot (patuh maxChars), menandai kata penekanan, memilih ikon, dan satu colorVariant per seri. KODE (scripts/megaclass/render.mjs) menentukan tata letak. Slot di luar daftar atau melebihi batas ditolak, tidak dipotong diam-diam.",
+  "catatan": "Template Mega Class Digital. Designer (LLM) hanya memilih template, mengisi slot (patuh maxChars), menandai kata penekanan, memilih ikon, dan satu colorVariant per seri. KODE (scripts/megaclass/render.mjs) menentukan tata letak. Slot di luar daftar atau melebihi batas ditolak, tidak dipotong diam-diam. Gaya selaras akun Instagram: latar terang dengan lingkaran lembut, judul biru tebal, aksen cyan; varian gelap hanya untuk penekanan khusus.",
   "canvas": {
-    "single-design": { "width": 1080, "height": 1350 },
-    "carousel": { "width": 1080, "height": 1350 },
-    "video-faceless": { "width": 1080, "height": 1920 }
+    "single-design": {
+      "width": 1080,
+      "height": 1350
+    },
+    "carousel": {
+      "width": 1080,
+      "height": 1350
+    },
+    "video-faceless": {
+      "width": 1080,
+      "height": 1920
+    }
   },
-  "slides": { "single-design": [1, 1], "carousel": [3, 8], "video-faceless": [3, 10] },
-  "video": { "secondsPerSlide": [2, 15], "totalSeconds": [20, 60], "fps": 30 },
-  "minFontPx": { "title": 56, "body": 36, "item": 34, "kicker": 28 },
+  "slides": {
+    "single-design": [
+      1,
+      1
+    ],
+    "carousel": [
+      3,
+      8
+    ],
+    "video-faceless": [
+      3,
+      10
+    ]
+  },
+  "video": {
+    "secondsPerSlide": [
+      2,
+      15
+    ],
+    "totalSeconds": [
+      20,
+      60
+    ],
+    "fps": 30
+  },
+  "minFontPx": {
+    "title": 56,
+    "body": 36,
+    "item": 34,
+    "kicker": 28
+  },
   "minContrast": 4.5,
   "colorVariants": {
-    "gelap": { "bg": "#020617", "bg2": "#0f172a", "text": "#ffffff", "muted": "#9ca3af", "accent": "#22d3ee", "mark": "#3b82f6" },
-    "biru": { "bg": "#0b1f4d", "bg2": "#1e3a8a", "text": "#ffffff", "muted": "#cbd5e1", "accent": "#67e8f9", "mark": "#60a5fa" },
-    "cyan": { "bg": "#0f172a", "bg2": "#164e63", "text": "#ffffff", "muted": "#cbd5e1", "accent": "#22d3ee", "mark": "#67e8f9" }
+    "terang": {
+      "light": true,
+      "bg": "#f6f8ff",
+      "bg2": "#eaf0ff",
+      "deco": "#dfe7ff",
+      "title": "#1d4ed8",
+      "strong": "#0b1f4d",
+      "text": "#0b1f4d",
+      "muted": "#475569",
+      "accent": "#0e7490",
+      "onAccent": "#ffffff",
+      "mark": "#1d4ed8",
+      "card": "#e0f7ff",
+      "line": "#c7d2fe"
+    },
+    "terang-navy": {
+      "light": true,
+      "bg": "#f6f8ff",
+      "bg2": "#eaf0ff",
+      "deco": "#dfe7ff",
+      "title": "#0b1f4d",
+      "strong": "#0b1f4d",
+      "text": "#0b1f4d",
+      "muted": "#475569",
+      "accent": "#0e7490",
+      "onAccent": "#ffffff",
+      "mark": "#1d4ed8",
+      "card": "#e0f7ff",
+      "line": "#c7d2fe"
+    },
+    "gelap": {
+      "bg": "#020617",
+      "bg2": "#0f172a",
+      "text": "#ffffff",
+      "muted": "#9ca3af",
+      "accent": "#22d3ee",
+      "mark": "#3b82f6"
+    },
+    "biru": {
+      "bg": "#0b1f4d",
+      "bg2": "#1e3a8a",
+      "text": "#ffffff",
+      "muted": "#cbd5e1",
+      "accent": "#67e8f9",
+      "mark": "#60a5fa"
+    },
+    "cyan": {
+      "bg": "#0f172a",
+      "bg2": "#164e63",
+      "text": "#ffffff",
+      "muted": "#cbd5e1",
+      "accent": "#22d3ee",
+      "mark": "#67e8f9"
+    }
   },
-  "icons": ["alert", "arrow-right", "book", "briefcase", "bulb", "chart", "chat", "check-circle", "checklist", "clock", "code", "database", "eye", "file", "flag", "gear", "globe", "layers", "link", "lock", "megaphone", "rocket", "search", "shield-check", "spark", "star", "target", "trend-up", "users", "wrench", "zap"],
+  "icons": [
+    "alert",
+    "arrow-right",
+    "book",
+    "briefcase",
+    "bulb",
+    "chart",
+    "chat",
+    "check-circle",
+    "checklist",
+    "clock",
+    "code",
+    "database",
+    "eye",
+    "file",
+    "flag",
+    "gear",
+    "globe",
+    "layers",
+    "link",
+    "lock",
+    "megaphone",
+    "rocket",
+    "search",
+    "shield-check",
+    "spark",
+    "star",
+    "target",
+    "trend-up",
+    "users",
+    "wrench",
+    "zap"
+  ],
   "templates": {
     "hook": {
       "deskripsi": "Pembuka: kalimat hook besar. Wajib slide pertama.",
-      "slots": { "kicker": { "maxChars": 36, "required": false }, "title": { "maxChars": 90, "required": true }, "body": { "maxChars": 120, "required": false } }
+      "slots": {
+        "kicker": {
+          "maxChars": 36,
+          "required": false
+        },
+        "title": {
+          "maxChars": 90,
+          "required": true
+        },
+        "body": {
+          "maxChars": 120,
+          "required": false
+        }
+      }
     },
     "statement": {
       "deskripsi": "Satu pernyataan atau gagasan dengan penjelasan.",
-      "slots": { "kicker": { "maxChars": 36, "required": false }, "title": { "maxChars": 80, "required": true }, "body": { "maxChars": 220, "required": false } }
+      "slots": {
+        "kicker": {
+          "maxChars": 36,
+          "required": false
+        },
+        "title": {
+          "maxChars": 80,
+          "required": true
+        },
+        "body": {
+          "maxChars": 220,
+          "required": false
+        }
+      }
     },
     "list": {
       "deskripsi": "Judul dengan 2-4 butir singkat.",
-      "slots": { "kicker": { "maxChars": 36, "required": false }, "title": { "maxChars": 70, "required": true }, "items": { "maxItems": 4, "minItems": 2, "maxChars": 70, "required": true } }
+      "slots": {
+        "kicker": {
+          "maxChars": 36,
+          "required": false
+        },
+        "title": {
+          "maxChars": 70,
+          "required": true
+        },
+        "items": {
+          "maxItems": 4,
+          "minItems": 2,
+          "maxChars": 70,
+          "required": true
+        }
+      }
     },
     "steps": {
       "deskripsi": "Langkah berurutan (2-4), bernomor otomatis.",
-      "slots": { "kicker": { "maxChars": 36, "required": false }, "title": { "maxChars": 70, "required": true }, "items": { "maxItems": 4, "minItems": 2, "maxChars": 70, "required": true } }
+      "slots": {
+        "kicker": {
+          "maxChars": 36,
+          "required": false
+        },
+        "title": {
+          "maxChars": 70,
+          "required": true
+        },
+        "items": {
+          "maxItems": 4,
+          "minItems": 2,
+          "maxChars": 70,
+          "required": true
+        }
+      }
     },
     "proof": {
       "deskripsi": "Bukti nyata: nama studi kasus atau proyek dan hasil yang benar. Tanpa angka karangan.",
-      "slots": { "kicker": { "maxChars": 36, "required": false }, "title": { "maxChars": 70, "required": true }, "body": { "maxChars": 200, "required": true }, "source": { "maxChars": 60, "required": true } }
+      "slots": {
+        "kicker": {
+          "maxChars": 36,
+          "required": false
+        },
+        "title": {
+          "maxChars": 70,
+          "required": true
+        },
+        "body": {
+          "maxChars": 200,
+          "required": true
+        },
+        "source": {
+          "maxChars": 60,
+          "required": true
+        }
+      }
     },
     "cta": {
       "deskripsi": "Penutup ajakan. Wajib slide terakhir bila CTA wa/web. Alamat WhatsApp/situs dipasang KODE, bukan ditulis agent.",
-      "slots": { "title": { "maxChars": 70, "required": true }, "body": { "maxChars": 140, "required": false } }
+      "slots": {
+        "title": {
+          "maxChars": 70,
+          "required": true
+        },
+        "body": {
+          "maxChars": 140,
+          "required": false
+        }
+      }
     }
   }
 }

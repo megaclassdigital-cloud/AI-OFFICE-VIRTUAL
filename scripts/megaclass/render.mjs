@@ -47,25 +47,31 @@ export function buildSlideHtml(slide, ctx) {
   const source = slide.template === 'proof' ? `<div class="source">Sumber: ${esc(s.source ?? '')}</div>` : '';
   const cta = slide.template === 'cta' ? `<div class="ctabox"><div>megaclassdigital.com</div><div>WhatsApp ${esc(config.whatsapp?.display ?? '+62 898-7633-469')}</div></div>` : '';
   const icon = slide.icon ? `<div class="icon">${iconSvg(slide.icon)}</div>` : '';
+  const light = !!pal.light; const upper = light && ['statement', 'list', 'steps', 'proof'].includes(slide.template);
+  const brandMark = `<div class="brand"><span class="mc">MC</span><span class="wm"><i class="a">MEGA</i> <i class="b">CLASS</i> <i class="c">DIGITAL</i></span></div>`;
   const progress = ctx.format === 'carousel' ? `<div class="pg">${index + 1} / ${total}</div>` : '';
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>${fonts()}
 *{box-sizing:border-box;margin:0;padding:0}html,body{width:${W}px;height:${H}px;overflow:hidden}
-body{font-family:'Manrope',sans-serif;color:${pal.text};background:linear-gradient(160deg,${pal.bg} 0%,${pal.bg2} 100%);position:relative}
-.safe{position:absolute;left:84px;right:84px;top:${ctx.format === 'video-faceless' ? 200 : 96}px;bottom:${ctx.format === 'video-faceless' ? 320 : 190}px;display:flex;flex-direction:column;justify-content:center;gap:34px}
+body{font-family:'Manrope',sans-serif;color:${pal.text};background:${light ? `radial-gradient(circle at 92% 8%,${pal.deco} 0,${pal.deco} 190px,transparent 191px),radial-gradient(circle at 4% 96%,${pal.deco} 0,${pal.deco} 260px,transparent 261px),linear-gradient(160deg,${pal.bg} 0%,${pal.bg2} 100%)` : `linear-gradient(160deg,${pal.bg} 0%,${pal.bg2} 100%)`};position:relative}
+.brand{position:absolute;left:84px;top:${ctx.format === 'video-faceless' ? 110 : 62}px;display:flex;align-items:center;gap:14px;font-weight:800;font-size:28px;letter-spacing:.02em}
+.brand .mc{width:52px;height:52px;border-radius:13px;background:#0b1f4d;color:#38bdf8;display:flex;align-items:center;justify-content:center;font-size:26px;letter-spacing:-.04em}
+.brand .a{font-style:normal;color:${light ? '#0b1f4d' : '#ffffff'}}.brand .b{font-style:normal;color:#2563eb}.brand .c{font-style:normal;color:#06b6d4}
+.dots{display:inline-flex;align-items:center;gap:0}.dots i{display:block;width:16px;height:16px;border-radius:50%}.dots i:first-child{background:#1d4ed8}.dots i:last-child{background:#06b6d4}.dots u{display:block;width:90px;height:3px;background:${light ? pal.line : pal.muted}}
+.safe{position:absolute;left:84px;right:84px;top:${ctx.format === 'video-faceless' ? 200 : 150}px;bottom:${ctx.format === 'video-faceless' ? 320 : 190}px;display:flex;flex-direction:column;justify-content:center;gap:34px}
 .kicker{font-weight:800;font-size:30px;letter-spacing:.14em;text-transform:uppercase;color:${pal.accent}}
-h1{font-weight:800;font-size:${z.title}px;line-height:1.12;letter-spacing:-.01em}
+h1{font-weight:800;font-size:${z.title}px;line-height:1.12;letter-spacing:-.01em;color:${pal.title ?? pal.text};${upper ? 'text-transform:uppercase;' : ''}}
 .body{font-weight:400;font-size:${z.body ?? 40}px;line-height:1.4;color:${pal.muted}}
-mark{background:none;color:${pal.mark === pal.bg ? pal.accent : pal.accent};}
+mark{background:none;color:${light ? pal.mark : pal.accent};}
 .items{list-style:none;display:flex;flex-direction:column;gap:26px}
 .items li{display:flex;gap:26px;align-items:flex-start;font-weight:600;font-size:${z.item ?? 40}px;line-height:1.3}
-.items .n{flex:none;width:56px;height:56px;border-radius:50%;background:${pal.accent};color:${pal.bg};font-weight:800;font-size:32px;display:flex;align-items:center;justify-content:center;margin-top:2px}
-.items.list .n::before{content:'';width:18px;height:18px;border-radius:50%;background:${pal.bg}}
+.items .n{flex:none;width:56px;height:56px;border-radius:50%;background:${pal.accent};color:${pal.onAccent ?? pal.bg};font-weight:800;font-size:32px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.items.list .n::before{content:'';width:18px;height:18px;border-radius:50%;background:${pal.onAccent ?? pal.bg}}
 .source{font-weight:600;font-size:30px;color:${pal.accent}}
-.ctabox{margin-top:12px;padding:34px 40px;border-radius:28px;border:3px solid ${pal.accent};font-weight:800;font-size:44px;line-height:1.5;color:${pal.text}}
+.ctabox{margin-top:12px;padding:34px 40px;border-radius:28px;border:3px solid ${light ? '#1d4ed8' : pal.accent};${light ? `background:${pal.card};` : ''}font-weight:800;font-size:44px;line-height:1.5;color:${pal.text}}
 .icon{position:absolute;right:84px;top:${ctx.format === 'video-faceless' ? 110 : 60}px;width:96px;height:96px;color:${pal.accent}}.icon svg{width:100%;height:100%;stroke-width:1.6}
-.foot{position:absolute;left:84px;right:84px;bottom:${ctx.format === 'video-faceless' ? 190 : 70}px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:30px;color:${pal.muted};border-top:2px solid ${pal.bg2};padding-top:26px}
+.foot{position:absolute;left:84px;right:84px;bottom:${ctx.format === 'video-faceless' ? 190 : 70}px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:30px;color:${pal.muted};border-top:2px solid ${light ? pal.line : pal.bg2};padding-top:26px}
 .foot b{color:${pal.accent}}.pg{font-weight:600}
-</style></head><body><div class="safe" id="safe">${kicker}${title}${body}${items}${source}${cta}</div>${icon}<div class="foot"><span><b>Mega Class</b> Digital</span>${progress}</div></body></html>`;
+</style></head><body><div class="safe" id="safe">${kicker}${title}${body}${items}${source}${cta}</div>${light ? brandMark : ''}${icon}<div class="foot"><span><b>megaclassdigital.com</b></span><span class="dots"><i></i><u></u><i></i></span>${progress}</div></body></html>`;
 }
 
 const sha = (b) => createHash('sha256').update(b).digest('hex').slice(0, 16);
