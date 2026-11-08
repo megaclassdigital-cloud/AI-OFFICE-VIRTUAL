@@ -41,6 +41,16 @@
       "reportsToKey": "manager"
     },
     {
+      "key": "video-editor",
+      "name": "Video Editor",
+      "role": "designer",
+      "title": "Editor Video Kreatif (LLM, keluaran terstruktur)",
+      "icon": "film",
+      "capabilities": "Merancang video faceless bergaya motion graphic cerita (adegan, gerak, subtitle bersorot) dari brief; keluaran storyboard JSON yang divalidasi dan dirender kode. Tanpa otoritas approval atau penerbitan.",
+      "instructionsFile": "agents/video-editor.md",
+      "reportsToKey": "manager"
+    },
+    {
       "key": "qa",
       "name": "QA",
       "role": "qa",
