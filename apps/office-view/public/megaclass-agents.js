@@ -16,7 +16,7 @@ const PHASE = { queued: 'antre', running: 'dikerjakan', rendering: 'dirender kod
 const STAGE_NAME = { scriptwriter: 'Scriptwriter', designer: 'Designer', 'video-editor': 'Video Editor', qa: 'QA' };
 const ST_TONE = { rencana: '', produksi: 'run', menunggu: 'ok', disetujui: 'ok', ditolak: 'warn', tayang: 'ok', dinilai: 'ok' };
 
-export const MEGA_TABS = [['megaclass', '🏢 Ringkasan'], ['all', '📚 Semua Konten'], ['manager', '🧭 Manager'], ['scriptwriter', '✍️ Scriptwriter'], ['designer', '🎨 Designer'], ['videoeditor', '🎬 Video Editor'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi']];
+export const MEGA_TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['manager', '🧭 Manager'], ['scriptwriter', '✍️ Scriptwriter'], ['designer', '🎨 Designer'], ['videoeditor', '🎬 Video Editor'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['megaclass', '🏢 Ringkasan']];
 
 function statusBar(c) {
   const j = c.job;
@@ -26,11 +26,14 @@ function statusBar(c) {
 }
 const kv = (k, v) => (v == null || v === '' ? null : h('p', {}, h('b', {}, k + ': '), String(v)));
 
-export function allContents(plan, onPick) {
+export function allContents(plan, onPick, board = []) {
   const items = plan?.items ?? [];
-  if (!items.length) return empty('Belum ada rencana konten. Manager menyusunnya otomatis.');
+  if (!items.length) return empty('Belum ada rencana konten. Manager menyusun otomatis, atau minta lewat chat Manager.');
+  const cover = new Map(board.filter((x) => x.cover).map((x) => [x.id, x.cover]));
   return h('div', {}, h('p', { class: 'tv-lead' }, `${items.length} konten di rencana. Klik satu untuk melihat hasil tiap agen.`),
-    h('ul', { class: 'mega-all' }, items.slice().sort((a, b) => b.id.localeCompare(a.id)).map((i) => h('li', {}, h('button', { type: 'button', class: 'ghost', onclick: () => onPick(i.id) }, i.id), ' ', chip(i.status ?? 'rencana', ST_TONE[i.status ?? 'rencana'] ?? ''), ' ', chip(`${i.funnel} · ${i.format}`), ` ${i.week} · ${i.angle} · ${i.platforms.join('+')}`))));
+    h('ul', { class: 'mega-all' }, items.slice().sort((a, b) => b.id.localeCompare(a.id)).map((i) => h('li', {},
+      cover.has(i.id) ? h('img', { src: `/api/inspect/image?path=${encodeURIComponent(cover.get(i.id))}`, alt: i.id, width: 54, loading: 'lazy', style: 'vertical-align:middle;border-radius:6px;margin-right:8px' }) : null,
+      h('button', { type: 'button', class: 'ghost', onclick: () => onPick(i.id) }, i.id), ' ', chip(i.status ?? 'rencana', ST_TONE[i.status ?? 'rencana'] ?? ''), ' ', chip(`${i.funnel} · ${i.format}`), ` ${i.week} · ${i.angle} · ${i.platforms.join('+')}`))));
 }
 
 function managerView(c) {
@@ -75,4 +78,8 @@ function publishView(c) {
     card(h('h4', {}, 'Keputusan owner'), dec.length ? h('ul', {}, dec.map((d) => h('li', {}, `${String(d.at).slice(0, 16).replace('T', ' ')} · ${d.decision}${d.note ? ' — ' + d.note : ''}`))) : h('p', { class: 'sub' }, 'Belum ada keputusan owner.')),
     card(h('h4', {}, 'Riwayat posting'), led.length ? h('ul', {}, led.map((e) => h('li', {}, `${String(e.at).slice(0, 16).replace('T', ' ')} · ${e.platform} · ${e.mode} · ${e.status}${e.error ? ' — ' + e.error : ''}`))) : h('p', { class: 'sub' }, 'Belum pernah diposting. Penerbitan hanya setelah approval owner dan saklar live dinyalakan.')));
 }
-export const VIEWS = { manager: managerView, scriptwriter: scriptView, designer: designerView, videoeditor: videoEditorView, qa: qaView, publikasi: publishView };
+function showView(c) {
+  const fr = frames(c); const v = c.video ? card(h('h4', {}, 'Video'), h('video', { src: `/api/inspect/megavideo?id=${encodeURIComponent(c.id)}`, controls: true, preload: 'metadata', style: 'max-width:320px;border-radius:12px' })) : null;
+  return h('div', {}, statusBar(c), v, fr ?? (v ? null : empty('Belum ada hasil render untuk konten ini.')));
+}
+export const VIEWS = { show: showView, manager: managerView, scriptwriter: scriptView, designer: designerView, videoeditor: videoEditorView, qa: qaView, publikasi: publishView };

@@ -1,5 +1,6 @@
 // Office View: renderer Canvas + kontroler. Semua gerakan datang dari applyEvent() (world.js) —
 // event LIVE (bridge) dan event SIMULASI (replay) memakai jalur yang sama. Tidak ada aksi tulis, tidak ada LLM.
+import { UNIFORMS, uniformSprite } from './uniform.js';
 import { createWorld, applyEvent, stepWorld, describeEvent, addOwner, roomAt, thoughtOf, publisherEvent, autonomyThought } from './world.js';
 
 const cv = document.getElementById('cv');
@@ -51,6 +52,7 @@ function drawStatic(layout, mode, S = 1) {
     drawDesk(c, d.desk, d);
     if (d.tint) { c.fillStyle = d.tint; c.fillRect(d.desk.x, d.desk.y - 4, d.desk.w, 4); }
     label(c, d.label ?? d.key.toUpperCase(), d.desk.x + 8, d.desk.y + 14, 11, '#2c1d10');
+    if (d.leader) { c.fillStyle = '#facc15'; c.fillRect(d.desk.x, d.desk.y - 4, d.desk.w, 4); c.fillStyle = '#0d1017e6'; rr(c, d.desk.x + d.desk.w / 2 - 62, d.desk.y - 30, 124, 22, 8); c.fill(); label(c, '👑 KEPALA DIVISI', d.desk.x + d.desk.w / 2 - 54, d.desk.y - 27, 12, '#facc15'); }
   }
   // meja owner + kotak approval
   drawDesk(c, layout.ownerDesk, null); label(c, 'OWNER', layout.ownerDesk.x + 8, layout.ownerDesk.y + 14, 11, '#2c1d10');
@@ -101,7 +103,8 @@ function pill(c, text, x, y, size, bg, fg) {
 const trunc = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 function drawChar(c, ch, w) {
-  const img = app.sprites[ch.sprite % app.sprites.length];
+  const set = ch.isOwner ? app.sprites : (app.uniforms?.[ch.division === 'mega' ? 'mega' : 'edu'] ?? app.sprites);
+  const img = set[ch.sprite % set.length];
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
   const row = ch.facing === 'down' ? 0 : ch.facing === 'up' ? 1 : 2;
   let frame = 1;
@@ -120,7 +123,7 @@ function drawChar(c, ch, w) {
 }
 function drawTag(c, ch) {
   const text = ch.issue?.identifier ? `${ch.name} · ${ch.issue.identifier}` : ch.name;
-  const sub = ch.isOwner ? '' : ch.role;
+  const sub = ch.isOwner ? '' : (/manager/i.test(String(ch.deskKey ?? '')) ? '👑 ' : '') + ch.role;
   pill(c, text, ch.x, ch.y - FH * SC - 30, 15, '#0d1017e6', '#fff');
   if (sub) { c.font = '600 11px "Segoe UI", sans-serif'; c.fillStyle = '#aab3c5'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(sub, ch.x, ch.y - FH * SC - 34); c.textAlign = 'left'; }
 }
@@ -163,40 +166,11 @@ function boardImg(path) {
   return e.ok ? e.im : null;
 }
 // TV: sampul tayangan terbaru + status. Hanya menggambar data yang dikembalikan server; klik membuka dashboard (tv.js).
-/** Papan Rencana Mega Class Digital: ringkasan rencana minggu terbaru + lead (data dari /api/inspect/megaclass, hanya teks). */
-function drawMegaBoard(c, b2) {
-  c.save(); c.textBaseline = 'middle'; c.textAlign = 'left';
-  c.font = '800 14px "Segoe UI", sans-serif'; c.fillStyle = '#9fb0cc'; c.fillText('📺 ' + (b2.title ?? 'PAPAN'), b2.x + 12, b2.y + 15);
-  const items = app.mega?.plan?.items ?? [];
-  const cx = b2.x + b2.w / 2;
-  if (!items.length) {
-    c.font = '600 16px "Segoe UI", sans-serif'; c.fillStyle = '#6b7a93'; c.textAlign = 'center';
-    c.fillText('Belum ada rencana', cx, b2.y + b2.h / 2 - 12); c.font = '500 13px "Segoe UI", sans-serif'; c.fillText('Manager menyusun rencana mingguan', cx, b2.y + b2.h / 2 + 14);
-  } else {
-    const wk = Object.keys(app.mega.plan.summary ?? {}).sort().at(-1); const s = app.mega.plan.summary[wk] ?? {};
-    c.font = '700 20px "Segoe UI", sans-serif'; c.fillStyle = '#e6eaf2'; c.fillText(wk + ' · ' + (s.total ?? 0) + ' konten', b2.x + 14, b2.y + 56);
-    c.font = '600 16px "Segoe UI", sans-serif'; c.fillStyle = '#60a5fa'; c.fillText('TOFU ' + (s.tofu ?? 0), b2.x + 14, b2.y + 96); c.fillStyle = '#facc15'; c.fillText('MOFU ' + (s.mofu ?? 0), b2.x + 110, b2.y + 96); c.fillStyle = '#4ade80'; c.fillText('BOFU ' + (s.bofu ?? 0), b2.x + 210, b2.y + 96);
-  }
-  // Baris status detail (dibaca dari /api/inspect/megaclass; hanya teks): jalur produksi, antrean owner, jadwal tayang.
-  const jobs = app.mega?.pipeline?.jobs ?? []; const live = jobs.filter((j) => ['queued', 'running', 'rendering'].includes(j.phase));
-  const STG = { scriptwriter: 'Scriptwriter', designer: 'Designer', 'video-editor': 'Video Editor', qa: 'QA' };
-  const waiting = (app.mega?.queue ?? []).filter((x) => x.status === 'menunggu').length; const posted = items.filter((i) => i.status === 'tayang').length;
-  const pv = app.mega?.publish; const lines = [
-    [live.length ? '⚙ ' + live.map((j) => j.id + ' ' + (j.phase === 'rendering' ? 'render kode' : STG[j.stage] ?? 'antre')).join(', ') : '⚙ tidak ada produksi berjalan', live.length ? '#60a5fa' : '#6b7a93'],
-    ['📥 Menunggu owner: ' + waiting + (jobs.some((j) => j.phase === 'blocked') ? ' · ⛔ ada yang terblokir' : ''), waiting ? '#facc15' : '#6b7a93'],
-    ['📣 Tayang: ' + posted + (pv ? (pv.settings?.paused ? ' · penerbitan DIJEDA' : pv.next ? ' · berikutnya ' + pv.next.id : '') : ''), '#4ade80'],
-  ];
-  c.font = '600 13px "Segoe UI", sans-serif'; lines.forEach(([t, col], i) => { c.fillStyle = col; c.fillText(t.slice(0, 44), b2.x + 14, b2.y + 128 + i * 24); });
-  const ls = app.mega?.leads?.summary;
-  c.font = '600 15px "Segoe UI", sans-serif'; c.fillStyle = '#9fb0cc'; c.textAlign = 'left'; c.fillText('Lead: ' + (ls?.total ?? 0) + ' · berkualitas ' + (ls?.qualified ?? 0), b2.x + 14, b2.y + b2.h - 22);
-  c.restore();
-}
-function drawBoardLive(c, bo) {
+function drawBoardLive(c, bo, items = app.boardItems ?? [], title = 'PAPAN TAYANG') {
   c.save();
   c.textBaseline = 'middle';
   c.font = '800 14px "Segoe UI", sans-serif'; c.fillStyle = '#9fb0cc'; c.textAlign = 'left';
-  c.fillText('📺 PAPAN TAYANG', bo.x + 12, bo.y + 15);
-  const items = app.boardItems ?? [];
+  c.fillText('📺 ' + title, bo.x + 12, bo.y + 15);
   if (!items.length) { c.font = '600 16px "Segoe UI", sans-serif'; c.fillStyle = '#6b7a93'; c.textAlign = 'center'; c.fillText('Belum ada tayangan', bo.x + bo.w / 2, bo.y + bo.h / 2); c.restore(); return; }
   const lab = (it) => BOARD_LABEL[it.status?.key] ?? ['—', '#64748b'];
   // Tayangan utama (terbaru): sampul besar di kiri, judul + status di kanan
@@ -312,7 +286,7 @@ function render() {
   // kartu di papan tayang
   const bo = L.board;
   if (app.mode === 'live') drawBoardLive(ctx, bo);
-  for (const b2 of L.boards2 ?? []) drawMegaBoard(ctx, b2);
+  for (const b2 of L.boards2 ?? []) drawBoardLive(ctx, b2, app.mega?.board ?? [], 'PAPAN TAYANG · MEGA');
   if (app.mode !== 'live') w.board.forEach((card, i) => { const bx = bo.x + 12 + (i % 2) * 142, by = bo.y + 12 + Math.floor(i / 2) * 76; ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, 130, 64); ctx.fillStyle = '#16a34a'; ctx.fillRect(bx, by, 130, 12); ctx.fillStyle = '#111'; ctx.font = '600 12px "Segoe UI"'; ctx.textBaseline = 'top'; ctx.fillText(trunc(card.title, 20), bx + 6, by + 18); ctx.fillText('siap posting ✓', bx + 6, by + 40); });
   // badge owner
   const b = L.ownerBox;
@@ -485,12 +459,11 @@ async function init() {
   app.layout = await jget('/api/layout');
   W = app.layout.canvas?.width ?? W; H = app.layout.canvas?.height ?? H; cam.cx = W / 2; cam.cy = H / 2; app.bgCache.clear();
   document.documentElement.style.setProperty('--aspect', String(W / H));
-  app.sprites = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => new Promise((res) => {
-    const im = new Image();
-    // perbesar UPx tanpa smoothing (piksel tetap tegas); diperkecil saat digambar dengan smoothing tinggi
-    const up = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth * UP; c.height = im.naturalHeight * UP; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(im, 0, 0, c.width, c.height); res(c); } catch { res(null); } };
-    im.onload = up; im.onerror = () => res(null); im.src = `/assets/characters/char_${i}.png`;
-  })));
+  const rawImgs = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = `/assets/characters/char_${i}.png`; })));
+  // perbesar UPx tanpa smoothing (piksel tetap tegas); diperkecil saat digambar dengan smoothing tinggi
+  const upscale = (src) => { try { const c = document.createElement('canvas'); const w = src.naturalWidth ?? src.width, h = src.naturalHeight ?? src.height; c.width = w * UP; c.height = h * UP; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height); return c; } catch { return null; } };
+  app.sprites = rawImgs.map((im) => (im ? upscale(im) : null));
+  app.uniforms = Object.fromEntries(Object.entries(UNIFORMS).map(([k, pal]) => [k, rawImgs.map((im) => (im ? upscale(uniformSprite(im, pal)) : null))]));
   fitCanvas(); new ResizeObserver(fitCanvas).observe(cv);
   await startLive();
   // Polling hemat: tab tersembunyi tidak memanggil server sama sekali; data yang tidak butuh hitungan detik dibaca lebih jarang.

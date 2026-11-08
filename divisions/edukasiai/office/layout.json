@@ -191,6 +191,7 @@
     },
     {
       "key": "manager",
+      "leader": true,
       "room": "edu",
       "label": "MANAJEMEN · MANAGER",
       "tint": "#c084fc",
@@ -211,6 +212,7 @@
     },
     {
       "key": "mc-manager",
+      "leader": true,
       "room": "mega",
       "label": "STRATEGI · MANAGER",
       "tint": "#facc15",

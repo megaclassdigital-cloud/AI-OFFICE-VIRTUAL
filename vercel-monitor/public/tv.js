@@ -76,8 +76,8 @@ let focusRoom = 'all';
 addEventListener('office:focus', (e) => { focusRoom = e.detail?.room ?? 'all'; });
 function open(room) {
   const mega = (room ?? focusRoom) === 'mega';
-  if (mega !== (st.mode === 'mega')) { st.mode = mega ? 'mega' : 'edu'; st.tab = mega ? 'megaclass' : 'all'; setTabList(mega ? MEGA_TABS : TABS); sel.replaceChildren(); st.prod = null; st.sig = ''; }
-  titleEl.textContent = mega ? '📺 PAPAN TAYANG · MEGA CLASS' : '📺 PAPAN TAYANG';
+  if (mega !== (st.mode === 'mega')) { st.mode = mega ? 'mega' : 'edu'; st.tab = 'all'; setTabList(mega ? MEGA_TABS : TABS); sel.replaceChildren(); st.prod = null; st.sig = ''; }
+  revSel.hidden = true; chip.textContent = ''; titleEl.textContent = mega ? '📺 PAPAN TAYANG · MEGA CLASS' : '📺 PAPAN TAYANG';
   overlay.hidden = false; retryBar.hidden = true; load(true); if (!mega) loadBlocked();
 }
 function close() { overlay.hidden = true; main.replaceChildren(); stages.replaceChildren(); st.sig = ''; st.bsig = ''; freeThumbs(); } // melepas gambar terdekode dari memori
@@ -261,7 +261,7 @@ function renderMega() {
   for (const b of tabs.children) b.classList.toggle('on', b.dataset.tab === st.tab);
   chip.textContent = ''; chip.className = 'tv-chip'; setKids(stages);
   if (st.tab === 'megaclass') { setKids(main, megaclass()); return; }
-  if (st.tab === 'all') { setKids(main, st.mega ? megaAll(st.mega.plan, (id) => { st.megaId = id; sel.value = id; st.tab = 'manager'; render(); loadMegaContent(); }) : empty('Memuat…')); return; }
+  if (st.tab === 'all') { setKids(main, st.mega ? megaAll(st.mega.plan, (id) => { st.megaId = id; sel.value = id; st.tab = 'manager'; render(); loadMegaContent(); }, st.mega.board ?? []) : empty('Memuat…')); return; }
   const view = MEGA_VIEWS[st.tab]; const c = st.megaContent;
   setKids(main, c && view ? view(c) : empty(st.megaId ? 'Memuat…' : 'Belum ada konten di rencana.'));
 }

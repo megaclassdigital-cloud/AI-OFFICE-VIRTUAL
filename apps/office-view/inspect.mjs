@@ -167,7 +167,17 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
     const rows = readMetrics(); const latest = latestMetrics(rows);
     let notes = null; try { const lines = (await readFile(path.join(MEGACLASS_DIR, 'manager-notes.jsonl'), 'utf8')).trim().split('\n'); notes = JSON.parse(lines[lines.length - 1]); } catch { /* belum ada */ }
     const need = needsPlanning(items);
+    // Papan TV Mega: tiga konten terbaru dengan sampul, bentuknya sama dengan papan EdukasiAI. Hanya isi Mega Class.
+    const KEY = { tayang: 'live', menunggu: 'menunggu_approval', disetujui: 'disetujui', produksi: 'berjalan', ditolak: 'perlu_revisi', dinilai: 'live' };
+    const board = [];
+    for (const it of items.slice().sort((a, b) => b.id.localeCompare(a.id)).slice(0, 3)) {
+      const dir = path.join(MEGACLASS_DIR, 'runs', it.id); const job = (state.jobs ?? []).find((x) => x.id === it.id);
+      const render = await readJsonSafe(path.join(dir, 'render', 'render-result.json')); const brief = await readJsonSafe(path.join(dir, 'brief.json'));
+      const key = job?.phase === 'blocked' ? 'terblokir' : KEY[it.status ?? 'rencana'] ?? 'draf';
+      board.push({ id: it.id, prod: it.id, title: String(brief?.hook ?? it.angle ?? it.id).slice(0, 140), status: { key, platforms: it.platforms ?? [] }, slides: render?.files?.length ?? 0, cover: render?.files?.[0] ? `megaclass/runs/${it.id}/render/${render.files[0]}` : null });
+    }
     return { status: 200, body: {
+      board,
       plan: { items, summary: summarizePlan(items) },
       leads: { summary: leadSum, recent: leads.slice(-10).reverse() },
       pipeline: { jobs: (state.jobs ?? []).map((x) => ({ id: x.id, phase: x.phase, stage: x.phase === 'running' ? STAGES[x.stageIndex] ?? null : null, qaLoops: x.qaLoops ?? 0, remaining: x.remaining ?? [], blockReason: x.blockReason ?? null, history: (x.history ?? []).slice(-4) })), planning: { ...(state.planning ?? { phase: 'idle' }), needed: need.needed, week: need.week } },

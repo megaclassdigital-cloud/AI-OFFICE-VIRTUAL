@@ -187,3 +187,4 @@ html[data-role="review"] #netbanner { display: none !important; } /* monitor ked
 
 .tv-retry { background: #7f1d1d; color: #fff; border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tv-retry button { cursor: pointer; }
+.tv-retry[hidden] { display: none; }

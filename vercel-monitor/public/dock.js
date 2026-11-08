@@ -158,6 +158,7 @@ async function pollPipe() {
   pipe.textContent = p.job ? `🏭 ${p.job.identifier}: ${p.job.phase}${stage}${p.followers ? ` · +${p.followers} paralel` : ''}${p.queue ? ` · antrean ${p.queue}` : ''}` : `🏭 Tidak ada produksi berjalan${p.queue ? ` · antrean ${p.queue}` : ''}`;
   pipe.dataset.phase = p.job?.phase ?? 'idle';
 }
+addEventListener('office:focus', (e) => { const r = e.detail?.room; if (r === 'mega' || r === 'edu') setDivision(r); }); // masuk ruang = bicara dengan Manager ruang itu
 setDivision(division); setInterval(() => { if (!document.hidden) pollPipe(); }, 10000);
 
 // Pesan Manager untuk owner (rencana, analisis, pertanyaan) muncul di chat; id terakhir diingat agar tidak berulang.
