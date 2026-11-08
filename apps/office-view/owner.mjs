@@ -9,6 +9,8 @@ import path from 'node:path';
 import { verifyPin, readPinHash, createLimiter, hashPin, writePinHash, MIN_PIN } from '../../scripts/owner-pin.mjs';
 import { appendDecision, loadQueue, makeDecision, ReplyError } from '../../scripts/engagement/reply-queue.mjs';
 import { recordLead } from '../../scripts/megaclass/leads.mjs';
+import { recordDecision as megaDecision, readSettings as megaReadSettings, writeSettings as megaWriteSettings } from '../../scripts/megaclass/owner-gate.mjs';
+import { recordMetrics as megaRecordMetrics } from '../../scripts/megaclass/metrics.mjs';
 import { decide, httpClient, DecideError } from '../../scripts/owner-decide.mjs';
 import { ApprovalError, readOwnerToken, initOwnerToken, defaultApprovalDir } from '../../scripts/owner-approval.mjs';
 import { routingDirFor, cancelFile, doneFile, ROUTE_STAGES } from '../../scripts/revision-router.mjs';
@@ -21,6 +23,9 @@ const MAX_NOTE = 2000;
 
 export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot, '.env'), now = Date.now, limiter = createLimiter({ now }), deps = {} }) {
   const recordLeadFn = deps.recordLead ?? recordLead;
+  const megaDecisionFn = deps.megaDecision ?? megaDecision;
+  const megaSettingsFns = deps.megaSettings ?? { read: megaReadSettings, write: megaWriteSettings };
+  const megaMetricsFn = deps.megaMetrics ?? megaRecordMetrics;
   const decideFn = deps.decide ?? decide;
   const clientFn = deps.httpClient ?? httpClient;
   const tokenFn = deps.readOwnerToken ?? (() => readOwnerToken(path.join(repoRoot, '.env')));
@@ -224,6 +229,43 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
         const pc = checkPin(pin);
         if (!pc.ok) { json(res, pc.status, { error: pc.error }); return true; }
         try { const l = recordLeadFn({ platform, content: content || null, segment: segment || null, outcome: outcome || 'baru', note: String(note ?? '') }, { now: new Date(now()) }); json(res, 200, { ok: true, id: l.id }); }
+        catch (e) { json(res, 400, { error: String(e?.message ?? e).slice(0, 200) }); }
+        return true;
+      }
+
+      // Mega Class: keputusan owner atas konten (approve/reject/revise). Butuh PIN. approve mencatat hash paket; posting hanya bila hash cocok dan saklar live menyala.
+      if (u.pathname === '/api/owner/megaclass/decide') {
+        const { id, decision, note, platforms, to, pin } = body;
+        if (!/^MC-[0-9]{3,4}$/.test(String(id ?? ''))) { json(res, 400, { error: 'kode konten tidak valid' }); return true; }
+        if (String(note ?? '').length > 800) { json(res, 400, { error: 'catatan terlalu panjang' }); return true; }
+        const pc = checkPin(pin);
+        if (!pc.ok) { json(res, pc.status, { error: pc.error }); return true; }
+        const r = megaDecisionFn({ id, decision, note: String(note ?? ''), platforms: Array.isArray(platforms) ? platforms.filter((p) => ['instagram', 'tiktok'].includes(p)) : null, to, now: new Date(now()) });
+        json(res, r.ok ? 200 : 409, r.ok ? { ok: true, decision: r.record.decision } : { error: r.error });
+        return true;
+      }
+
+      // Mega Class: pengaturan penerbitan (jeda/lanjut, saklar live per platform). Butuh PIN. Default: dijeda dan live mati.
+      if (u.pathname === '/api/owner/megaclass/publish') {
+        const { action, platform, value, pin } = body;
+        const pc = checkPin(pin);
+        if (!pc.ok) { json(res, pc.status, { error: pc.error }); return true; }
+        const s = megaSettingsFns.read();
+        if (action === 'pause') s.paused = true;
+        else if (action === 'resume') s.paused = false;
+        else if (action === 'live' && ['instagram', 'tiktok'].includes(platform)) s.platforms[platform].live = value === true;
+        else { json(res, 400, { error: 'aksi tidak dikenal' }); return true; }
+        megaSettingsFns.write(s); json(res, 200, { ok: true, paused: s.paused, platforms: s.platforms });
+        return true;
+      }
+
+      // Mega Class: metrik input owner (mis. views Instagram dari Insights). Butuh PIN; null bila dikosongkan, tidak pernah ditebak.
+      if (u.pathname === '/api/owner/megaclass/metrics') {
+        const { content, platform, views, likes, comments, shares, saves, pin } = body;
+        const pc = checkPin(pin);
+        if (!pc.ok) { json(res, pc.status, { error: pc.error }); return true; }
+        const num = (v) => (v === '' || v == null ? null : Number(v));
+        try { megaMetricsFn({ content, platform, source: 'owner', metrics: { views: num(views), likes: num(likes), comments: num(comments), shares: num(shares), saves: num(saves) } }, { now: new Date(now()) }); json(res, 200, { ok: true }); }
         catch (e) { json(res, 400, { error: String(e?.message ?? e).slice(0, 200) }); }
         return true;
       }

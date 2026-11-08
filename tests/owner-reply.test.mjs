@@ -85,3 +85,42 @@ describe('catat lead Mega Class (HTTP)', () => {
     expect(globalThis.__readLeads()).toMatchObject([{ platform: 'tiktok', content: 'MC-001', outcome: 'ngobrol' }]);
   });
 });
+
+describe('keputusan, penerbitan, dan metrik Mega Class (HTTP)', () => {
+  let srv; let port; let root; const PINM = 'rahasia-789'; const calls = { decide: [], settings: null, metrics: [] };
+  const post = (p, body, headers = {}) => fetch(`http://127.0.0.1:${port}/api/owner/megaclass/${p}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: Buffer.from(JSON.stringify(body)) });
+  beforeAll(async () => {
+    root = makeTmp('aao-megaown-'); writePinHash(hashPin(PINM), path.join(root, '.env'));
+    calls.settings = { paused: true, platforms: { instagram: { live: false }, tiktok: { live: false } } };
+    srv = http.createServer(); await new Promise((r) => srv.listen(0, '127.0.0.1', r)); port = srv.address().port;
+    const handle = createOwner({ base: 'http://127.0.0.1:1', port, repoRoot: root, envFile: path.join(root, '.env'), limiter: createLimiter({ max: 5, windowMs: 60_000 }), deps: {
+      megaDecision: (x) => { calls.decide.push(x); return x.id === 'MC-009' ? { ok: false, error: 'paket belum layak' } : { ok: true, record: { decision: x.decision } }; },
+      megaSettings: { read: () => calls.settings, write: (s) => { calls.settings = s; } },
+      megaMetrics: (x) => { calls.metrics.push(x); if (x.metrics.views < 0) throw new Error('metrik tidak valid'); },
+    } });
+    const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+    srv.on('request', async (req, res) => { const u = new URL(req.url, 'http://x'); if (!(await handle(req, res, u, json))) json(res, 404, {}); });
+  });
+  afterAll(() => srv?.close());
+
+  it('keputusan: PIN, kode, origin dan hasil kode diteruskan; platform liar disaring', async () => {
+    expect((await post('decide', { id: 'MC-001', decision: 'approve', pin: 'salah-000' })).status).toBe(403);
+    expect((await post('decide', { id: 'EDU-1', decision: 'approve', pin: PINM })).status).toBe(400);
+    expect((await post('decide', { id: 'MC-001', decision: 'approve', pin: PINM }, { origin: 'http://evil.example' })).status).toBe(403);
+    expect(calls.decide).toEqual([]);
+    const ok = await post('decide', { id: 'MC-001', decision: 'approve', platforms: ['tiktok', 'myspace'], pin: PINM });
+    expect(ok.status).toBe(200); expect(calls.decide[0]).toMatchObject({ id: 'MC-001', decision: 'approve', platforms: ['tiktok'] });
+    const bad = await post('decide', { id: 'MC-009', decision: 'approve', pin: PINM }); expect(bad.status).toBe(409); expect((await bad.json()).error).toMatch(/paket/);
+  });
+  it('penerbitan: default dijeda; lanjut dan saklar live butuh PIN; aksi asing 400', async () => {
+    expect((await post('publish', { action: 'resume', pin: 'salah-000' })).status).toBe(403); expect(calls.settings.paused).toBe(true);
+    expect((await post('publish', { action: 'resume', pin: PINM })).status).toBe(200); expect(calls.settings.paused).toBe(false);
+    expect((await post('publish', { action: 'live', platform: 'tiktok', value: true, pin: PINM })).status).toBe(200); expect(calls.settings.platforms.tiktok.live).toBe(true); expect(calls.settings.platforms.instagram.live).toBe(false);
+    expect((await post('publish', { action: 'live', platform: 'myspace', value: true, pin: PINM })).status).toBe(400);
+  });
+  it('metrik owner: sah tercatat bersumber owner; tidak valid 400', async () => {
+    expect((await post('metrics', { content: 'MC-001', platform: 'instagram', views: '1200', likes: '', pin: PINM })).status).toBe(200);
+    expect(calls.metrics[0]).toMatchObject({ source: 'owner', metrics: { views: 1200, likes: null } });
+    expect((await post('metrics', { content: 'MC-001', platform: 'instagram', views: -5, pin: PINM })).status).toBe(400);
+  });
+});

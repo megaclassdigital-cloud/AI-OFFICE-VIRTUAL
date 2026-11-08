@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { MEGACLASS_DIR } from './leads.mjs';
 import { readPlan, setPlanStatus } from './plan-store.mjs';
 import { loadConfig } from './checks.mjs';
-import { nextPublication, canPublish, latestDecision } from './publish-core.mjs';
-import { buildPackage, readDecisions, readLedger, writeLedger, readSettings, writeSettings } from './owner-gate.mjs';
+import { canPublish, latestDecision } from './publish-core.mjs';
+import { buildPackage, readDecisions, readLedger, writeLedger, readSettings, writeSettings, publishView } from './owner-gate.mjs';
 import { recordPosted } from './metrics.mjs';
 import { openSocialChrome, sessionState } from '../autopost/social-login.mjs';
 import { acquireBrowser, releaseBrowser, browserHolder } from '../autopost/browser-lock.mjs';
@@ -25,11 +25,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const log = (m) => { if (!process.env.VITEST) console.log(`${new Date().toISOString()} ${m}`); };
 const BRAND = 'megaclass';
 
-/** Keputusan murni untuk status papan: apa yang menunggu dan apa penahannya. */
+/** Keputusan untuk papan: apa yang berikutnya dan apa penahannya (sumber tunggal: owner-gate.publishView). */
 export function planPublication({ now = Date.now() } = {}) {
-  const items = readPlan(); const decisions = readDecisions(); const ledger = readLedger(); const settings = readSettings(); const config = loadConfig();
-  const hashes = {}; for (const it of items) if (['menunggu', 'disetujui', 'tayang'].includes(it.status)) hashes[it.id] = buildPackage(it.id, { plan: items, config }).hash;
-  return { ...nextPublication({ items, decisions, hashes, ledger, settings, nowMs: now }), settings };
+  const v = publishView({ now });
+  const items = readPlan();
+  return { job: v.next ? { ...v.next, item: items.find((i) => i.id === v.next.id) } : null, blocked: v.blocked, settings: v.settings };
 }
 
 const flowFor = (item, platform, dry) => {

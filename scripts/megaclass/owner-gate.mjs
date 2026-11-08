@@ -5,7 +5,7 @@ import path from 'node:path';
 import { MEGACLASS_DIR } from './leads.mjs';
 import { readPlan, setPlanStatus } from './plan-store.mjs';
 import { loadConfig } from './checks.mjs';
-import { composeCaption, mergeSettings, packageHash, pngSize, validatePackage, latestDecision } from './publish-core.mjs';
+import { composeCaption, mergeSettings, packageHash, pngSize, validatePackage, latestDecision, nextPublication } from './publish-core.mjs';
 import { readJsonSafe, writeJsonAtomic } from '../safe-json.mjs';
 
 export const DECISIONS_FILE = path.join(MEGACLASS_DIR, 'decisions.jsonl');
@@ -69,4 +69,12 @@ export function ownerQueue({ plan = readPlan(), decisions = readDecisions(), con
     const d = latestDecision(decisions, p.id); const pkg = buildPackage(p.id, { plan, config });
     return { id: p.id, status: p.status, funnel: p.funnel, format: p.format, platforms: p.platforms, cta: p.cta, ok: pkg.ok, errors: pkg.errors, warnings: pkg.warnings, caption: pkg.captionFull, slides: pkg.slides?.map((s) => s.name) ?? [], video: pkg.video ? { file: pkg.video.file, seconds: pkg.video.seconds } : null, hash: pkg.hash, decision: d ? { decision: d.decision, at: d.at, note: d.note, current: d.decision !== 'approve' || d.hash === pkg.hash } : null };
   });
+}
+
+/** Keadaan penerbitan: pengaturan, yang berikutnya, penahan per konten, dan riwayat ledger. Murni dari berkas. */
+export function publishView({ now = Date.now(), plan = readPlan(), config = loadConfig() } = {}) {
+  const decisions = readDecisions(); const ledger = readLedger(); const settings = readSettings();
+  const hashes = {}; for (const it of plan) if (['menunggu', 'disetujui', 'tayang'].includes(it.status ?? 'rencana')) hashes[it.id] = buildPackage(it.id, { plan, config }).hash;
+  const r = nextPublication({ items: plan, decisions, hashes, ledger, settings, nowMs: now });
+  return { settings, next: r.job ? { id: r.job.id, platform: r.job.platform } : null, blocked: r.blocked, ledger: ledger.slice(-8).reverse() };
 }

@@ -8,7 +8,10 @@ import { buildUsageReport } from '../../scripts/usage-report.mjs';
 import { groupByPeriod, perContent, dayOf } from '../../scripts/usage-core.mjs';
 import { loadQueue } from '../../scripts/engagement/reply-queue.mjs';
 import { readPlan, summarizePlan } from '../../scripts/megaclass/plan-store.mjs';
-import { readLeads, summarizeLeads } from '../../scripts/megaclass/leads.mjs';
+import { readLeads, summarizeLeads, MEGACLASS_DIR } from '../../scripts/megaclass/leads.mjs';
+import { ownerQueue, publishView } from '../../scripts/megaclass/owner-gate.mjs';
+import { readMetrics, latestMetrics, diagnose } from '../../scripts/megaclass/metrics.mjs';
+import { experimentReport, needsPlanning } from '../../scripts/megaclass/planning.mjs';
 import { CONTENT_RE, RUN_KEY_RE, runDirOf, runKeyFor, latestRunKey, listRevisions, masterIdentifierOf, labelOf, revisionOf } from '../../scripts/run-registry.mjs';
 
 const TEXT_EXT = new Set(['.json', '.md', '.txt']);
@@ -158,8 +161,19 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
   /** Antrean balasan komentar + ringkasan engagement untuk tab TV "Komentar". Isi mentah (nickname audiens), jadi rute ini TIDAK ada di daftar putih mode review. */
   // Mega Class: rencana tersimpan + ringkasan lead (hanya baca; berkas di workspace/agent/megaclass).
   async function megaclassView() {
-    const items = readPlan(); const leads = readLeads();
-    return { status: 200, body: { plan: { items, summary: summarizePlan(items) }, leads: { summary: summarizeLeads(leads), recent: leads.slice(-10).reverse() } } };
+    const items = readPlan(); const leads = readLeads(); const leadSum = summarizeLeads(leads);
+    const state = (await readJsonSafe(path.join(MEGACLASS_DIR, 'pipeline-state.json'))) ?? { jobs: [] };
+    const rows = readMetrics(); const latest = latestMetrics(rows);
+    let notes = null; try { const lines = (await readFile(path.join(MEGACLASS_DIR, 'manager-notes.jsonl'), 'utf8')).trim().split('\n'); notes = JSON.parse(lines[lines.length - 1]); } catch { /* belum ada */ }
+    const need = needsPlanning(items);
+    return { status: 200, body: {
+      plan: { items, summary: summarizePlan(items) },
+      leads: { summary: leadSum, recent: leads.slice(-10).reverse() },
+      pipeline: { jobs: (state.jobs ?? []).map((x) => ({ id: x.id, phase: x.phase, stage: x.phase === 'running' ? ['scriptwriter', 'designer', 'qa'][x.stageIndex] ?? null : null, qaLoops: x.qaLoops ?? 0, remaining: x.remaining ?? [], blockReason: x.blockReason ?? null, history: (x.history ?? []).slice(-4) })), planning: { ...(state.planning ?? { phase: 'idle' }), needed: need.needed, week: need.week } },
+      queue: ownerQueue({ plan: items }),
+      results: { metrics: latest.slice(-30), diagnosis: diagnose(items, rows, leadSum.byContent), experiments: experimentReport(items, rows, leadSum.byContent), managerNotes: notes },
+      publish: publishView({ plan: items }),
+    } };
   }
   async function repliesView() {
     const dir = path.join(outputRoot, 'engagement');
@@ -347,6 +361,12 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
       else if (p === '/api/inspect/autonomy') r = await autonomyView();
       else if (p === '/api/inspect/replies') r = await repliesView();
       else if (p === '/api/inspect/megaclass') r = await megaclassView();
+      else if (p === '/api/inspect/megavideo') {
+        const id = q('id'); const abs = /^MC-[0-9]{3,4}$/.test(id) ? path.join(MEGACLASS_DIR, 'runs', id, 'render', 'video.webm') : null;
+        const st = abs ? await stat(abs).catch(() => null) : null;
+        if (!st || !st.isFile() || st.size > 40 * 1024 * 1024) r = { status: 404, body: { error: 'video tidak ada' } };
+        else { sendBuffer(res, 200, 'video/webm', await readFile(abs)); return true; }
+      }
       else if (p === '/api/inspect/usage') r = await usageView(q('period'), q('range'));
       else if (p === '/api/inspect/issue') r = await issueView(q('id'));
       else if (p === '/api/inspect/files') r = await filesView(q('prod'), q('rev'));
