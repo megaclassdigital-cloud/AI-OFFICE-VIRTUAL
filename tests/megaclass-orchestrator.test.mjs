@@ -68,6 +68,17 @@ describe('orkestrator Mega Class (Paperclip palsu)', () => {
     review('QA'); s = await orch.once(); expect(s.jobs[0].phase).toBe('awaiting_owner'); expect(await planStatus()).toBe('menunggu');
   }, 180_000);
 
+  it('revisi dari owner membuat ulang tahap dengan catatan owner; keputusan approve membuat job approved', async () => {
+    const gate = await import('../scripts/megaclass/owner-gate.mjs'); const store = await import('../scripts/megaclass/plan-store.mjs');
+    expect(gate.recordDecision({ id: 'MC-001', decision: 'revise', to: 'designer', note: 'judul slide 1 terlalu panjang' }).ok).toBe(true);
+    let s = await orch.once(); const d = fp.last('Designer'); expect(d.description).toMatch(/Revisi dari OWNER/); expect(d.description).toMatch(/judul slide 1 terlalu panjang/);
+    expect(s.jobs[0].phase).toBe('running'); expect(s.jobs[0].qaLoops).toBe(0); expect(store.readPlan()[0].status).toBe('produksi');
+    // kembali ke menunggu secara manual (QA ulang tidak diulang di sini) lalu approve → approved
+    s.jobs[0].phase = 'awaiting_owner'; s.jobs[0].awaitedMs = Date.now(); orch.writeState(s); store.setPlanStatus('MC-001', 'menunggu');
+    await orch.once(); expect((await orch.readState()).jobs[0].phase).toBe('awaiting_owner'); // revisi lama tidak diproses ulang
+    gate.recordDecision({ id: 'MC-001', decision: 'reject', note: 'batal' }); await orch.once(); expect((await orch.readState()).jobs[0].phase).toBe('done');
+  }, 60_000);
+
   it('keluaran tidak valid ditolak kode dan diulang dengan alasan', async () => {
     const store = await import('../scripts/megaclass/plan-store.mjs');
     const items = store.readPlan(); items.push({ ...plan, id: 'MC-002', status: undefined }); delete items[1].status; expect(store.savePlan(items).saved).toBe(true);

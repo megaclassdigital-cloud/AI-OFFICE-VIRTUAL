@@ -8,6 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MEGACLASS_DIR, readLeads } from './leads.mjs';
 import { readMetrics } from './metrics.mjs';
+import { readDecisions } from './owner-gate.mjs';
+import { latestDecision } from './publish-core.mjs';
 import { needsPlanning, decidePlanning, mergeDraft, nextIds, renderManagerContext, planningDescription } from './planning.mjs';
 import { readPlan, savePlan, setPlanStatus } from './plan-store.mjs';
 import { DEFAULT_RULES } from './plan-core.mjs';
@@ -83,8 +85,18 @@ async function createStage(job, stage, feedback, plan) {
   return id;
 }
 
+/** Keputusan owner memengaruhi job: approve → approved, reject → done; revise (lebih baru dari penantian) dikembalikan sebagai fakta. */
+function syncOwner(job) {
+  const d = latestDecision(readDecisions(), job.id); if (!d) return null;
+  if (d.decision === 'approve') { job.phase = 'approved'; return null; }
+  if (d.decision === 'reject') { job.phase = 'done'; return null; }
+  if (d.decision === 'revise' && Date.parse(d.at) > (job.awaitedMs ?? 0)) return d;
+  return null;
+}
+
 async function gatherFacts(job, planItem, nowMs) {
   const facts = { nowMs, stage: null, output: null, render: null };
+  if (job.phase === 'awaiting_owner') { const d = syncOwner(job); if (d) facts.ownerRevision = { to: d.to, note: d.note }; return facts; }
   if (job.phase === 'rendering') { facts.render = await doRender(job, planItem); return facts; }
   if (job.phase !== 'running' || !job.stageIssueId) return facts;
   const stage = STAGES[job.stageIndex];
@@ -137,10 +149,10 @@ async function applyActions(job, actions, plan) {
       }
       job.stageIssueId = await createStage(job, stage, act.feedback ?? null, plan);
       job.stageStartedMs = Date.now();
-      if (stage === 'scriptwriter' && !act.feedback) setPlanStatus(job.id, 'produksi');
+      setPlanStatus(job.id, 'produksi');
     } else if (act.type === 'render') log(`${job.id}: render`);
     else if (act.type === 'comment' && job.stageIssueId) await comment(job.stageIssueId, act.text).catch(() => {});
-    else if (act.type === 'awaitOwner') { setPlanStatus(job.id, 'menunggu'); log(`${job.id}: lolos QA, menunggu keputusan owner${act.remaining?.length ? ` (catatan tersisa: ${act.remaining.join('; ').slice(0, 160)})` : ''}`); }
+    else if (act.type === 'awaitOwner') { job.awaitedMs = Date.now(); setPlanStatus(job.id, 'menunggu'); log(`${job.id}: lolos QA, menunggu keputusan owner${act.remaining?.length ? ` (catatan tersisa: ${act.remaining.join('; ').slice(0, 160)})` : ''}`); }
     else if (act.type === 'block') log(`${job.id}: DIBLOKIR: ${act.reason}`);
   }
 }
@@ -206,7 +218,8 @@ export async function once() {
   // Mulai konten baru bila slot kosong.
   for (const p of pickNext(plan, state.jobs)) { state.jobs.push(newJob({ id: p.id, nowMs })); log(`${p.id}: masuk jalur produksi`); }
   for (const job of state.jobs) {
-    if (!['queued', 'running', 'rendering'].includes(job.phase)) continue;
+    if (job.phase === 'awaiting_owner') { syncOwner(job); }
+    if (!['queued', 'running', 'rendering', 'awaiting_owner'].includes(job.phase)) continue;
     const item = plan.find((p) => p.id === job.id);
     if (!item) { job.phase = 'blocked'; job.blockReason = 'butir rencana hilang'; continue; }
     const facts = await gatherFacts(job, item, nowMs);
