@@ -156,3 +156,15 @@ Jalankan orkestrator (terminal terpisah, biarkan hidup): `npm run orchestrator`.
 paket menunggu approval Anda. Satu job sekaligus; macet/gagal/lewat waktu membuat job `blocked` dengan alasan di komentar issue master.
 Failover model Manager (ChatGPT -> Gemini -> Claude): `npm run failover`. Status: `node scripts/orchestrator.mjs --status`, `node scripts/manager-failover.mjs --status`.
 Hasil kerja bisa dibuka di panel ("📁 Hasil kerja agent").
+
+## Mega Class Digital (ADR-0007, D-023 s/d D-025)
+
+Company `Mega Class Digital` (prefix MEG) di Paperclip, agen: Manager, Scriptwriter, Designer, Video Editor, QA (semua LLM codex_local; pasang/perbarui dengan `node scripts/install-division.mjs --division megaclassdigital`).
+
+- **Jalur per konten MC-n:** Manager menyusun rencana (kode memvalidasi) -> Scriptwriter (`brief.json`) -> Designer (`design.json`, carousel/desain tunggal) ATAU Video Editor (`storyboard.json`, video faceless) -> KODE merender -> QA (maks 2 putaran) -> menunggu keputusan owner (PIN, di TV Mega Class) -> Publisher.
+- **Menyalakan:** `npm run mega:orchestrator` (terminal terpisah) atau buat berkas kosong `workspace\agent\megaclass\autostart` supaya launcher ikut menyalakan orkestrator dan publisher. Status: `npm run mega:status`; rencana publikasi: `npm run mega:publish-plan`.
+- **Penerbitan:** dijeda secara bawaan dan saklar live per platform mati. Nyalakan sendiri: `node scripts/megaclass/publish.mjs --resume` lalu `--live tiktok on`. Hanya konten yang di-approve owner dengan hash cocok, jeda minimal 44 jam, maksimal 1 per hari per platform. Video faceless hanya ke TikTok (WebM; Reels butuh MP4).
+- **Login platform:** sekali per merek di profil otomatis: `node scripts/autopost/social-login.mjs --brand megaclass --platform tiktok|instagram`. Uji tanpa memposting: `node scripts/megaclass/publish.mjs --dry MC-001 --platform tiktok` (berhenti sebelum Post; unggahan dibuang).
+- **Metrik:** `npm run mega:metrics` (TikTok Studio dan post Instagram) menambah `metrics.jsonl`; Manager membaca diagnosis kode saat merencanakan.
+- **TV Mega Class:** satu TV di kantor Mega (klik) dengan tab Ringkasan, Semua Konten, Manager, Scriptwriter, Designer, Video Editor, QA, Publikasi. Chat dock: pilih "Manager Mega Class" (dijawab kode; teks bebas dicatat sebagai arahan untuk perencanaan berikutnya).
+- **Render contoh tanpa agen:** `node scripts/megaclass/video-scenes.mjs --storyboard fixtures/megaclass/storyboard.json --brief fixtures/megaclass/brief.json --out <folder>`.
