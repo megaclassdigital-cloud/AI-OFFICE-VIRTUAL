@@ -96,3 +96,17 @@ describe('mesin status perencanaan', () => {
     expect(decidePlanning(run, { nowMs: T + PLANNING.timeoutMs + 1, stage: { status: 'in_progress' } }).pl.phase).toBe('blocked');
   });
 });
+
+import { parseCountText, parseIgMetrics } from '../scripts/megaclass/metrics.mjs';
+describe('parser angka dan halaman Instagram', () => {
+  it('parseCountText', () => {
+    expect(parseCountText('1.234')).toBe(1234); expect(parseCountText('1,234')).toBe(1234); expect(parseCountText('1.2K')).toBe(1200); expect(parseCountText('3,4 rb')).toBe(3400); expect(parseCountText('2M')).toBe(2000000); expect(parseCountText('87')).toBe(87);
+    expect(parseCountText('abc')).toBeNull(); expect(parseCountText('')).toBeNull();
+  });
+  it('parseIgMetrics: likes, views; tidak terbaca = null (tidak ditebak)', () => {
+    expect(parseIgMetrics('akun\n2d\n1,234 likes\nRevisi', 3)).toEqual({ likes: 1234, comments: 3, views: null });
+    expect(parseIgMetrics('Liked by satu and 41 others', 0).likes).toBe(42);
+    expect(parseIgMetrics('12K views\n55 likes').views).toBe(12000);
+    expect(parseIgMetrics('tidak ada angka', null)).toEqual({ likes: null, comments: null, views: null });
+  });
+});

@@ -97,3 +97,22 @@ export function diagnose(items, rows, leadsByContent = {}) {
   if (out.enoughData && out.funnels.bofu.n >= 2 && out.funnels.bofu.leads === 0) out.notes.push('BOFU belum menghasilkan lead sama sekali: cek CTA, bukti, dan apakah audiensnya segmen yang tepat.');
   return out;
 }
+
+/** "1.2K" "3,4 rb" "1.234" "2M" → bilangan bulat, atau null bila bukan angka. */
+export function parseCountText(s) {
+  const m = /^\s*([0-9][0-9.,]*)\s*(k|rb|ribu|m|jt|juta)?\s*$/i.exec(String(s ?? '')); if (!m) return null;
+  const unit = (m[2] ?? '').toLowerCase(); let num = m[1];
+  if (unit) num = num.replace(',', '.'); else num = num.replace(/[.,](?=\d{3}(\D|$))/g, '');
+  const v = Number(num); if (!Number.isFinite(v)) return null;
+  return Math.round(v * ({ k: 1e3, rb: 1e3, ribu: 1e3, m: 1e6, jt: 1e6, juta: 1e6 }[unit] ?? 1));
+}
+
+/** Teks halaman post Instagram → { caption, likes, comments, views } (null bila tidak terbaca; tidak ditebak). */
+export function parseIgMetrics(text, parsedComments = null) {
+  const t = String(text ?? '');
+  let likes = null; const lm = /(?:^|\n)\s*([0-9][0-9.,]*\s*(?:[kKmM]|rb|jt)?)\s+likes?\b/i.exec(t); if (lm) likes = parseCountText(lm[1]);
+  if (likes === null) { const o = /liked by\s+.+?\s+and\s+([0-9][0-9.,]*)\s+others/i.exec(t); if (o) likes = (parseCountText(o[1]) ?? 0) + 1; }
+  let views = null; const vm = /(?:^|\n)\s*([0-9][0-9.,]*\s*(?:[kKmM]|rb|jt)?)\s+(?:views|plays)\b/i.exec(t); if (vm) views = parseCountText(vm[1]);
+  const comments = parsedComments === null ? null : parsedComments;
+  return { likes, comments, views };
+}
