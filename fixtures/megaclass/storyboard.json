@@ -1,0 +1,102 @@
+{
+ "id": "MC-001",
+ "format": "video-faceless",
+ "palette": "navy",
+ "scenes": [
+  {
+   "type": "hook",
+   "seconds": 6,
+   "label": "Biaya website",
+   "caption": "Biaya website sebenarnya jarang dibahas di awal",
+   "highlight": [
+    "jarang",
+    "dibahas"
+   ],
+   "transition": "cut",
+   "data": {
+    "title": "Biaya website sebenarnya jarang dibahas",
+    "icon": "alert"
+   }
+  },
+  {
+   "type": "alur",
+   "seconds": 8,
+   "label": "Biaya tersembunyi",
+   "caption": "Domain, hosting, dan revisi sering tidak dijelaskan",
+   "highlight": [
+    "revisi"
+   ],
+   "transition": "slide",
+   "palette": "teal",
+   "data": {
+    "nodes": [
+     "Domain",
+     "Hosting",
+     "Revisi",
+     "Perawatan"
+    ]
+   }
+  },
+  {
+   "type": "perbandingan",
+   "seconds": 9,
+   "label": "Tanpa rincian vs dengan rincian",
+   "caption": "Kami jelaskan semuanya di awal",
+   "highlight": [
+    "semuanya"
+   ],
+   "transition": "zoom",
+   "palette": "terang",
+   "data": {
+    "left": {
+     "title": "Tanpa rincian",
+     "items": [
+      "Biaya tambahan",
+      "Kaget di akhir"
+     ]
+    },
+    "right": {
+     "title": "Dengan rincian",
+     "items": [
+      "Semua jelas di awal",
+      "Tidak ada kejutan"
+     ]
+    }
+   }
+  },
+  {
+   "type": "ikon",
+   "seconds": 7,
+   "label": "Yang kami jelaskan",
+   "caption": "Domain, hosting, dan revisi",
+   "highlight": [
+    "hosting"
+   ],
+   "transition": "flash",
+   "palette": "marun",
+   "data": {
+    "icon": "checklist",
+    "title": "Rincian biaya jelas",
+    "callouts": [
+     "Domain",
+     "Hosting",
+     "Revisi"
+    ]
+   }
+  },
+  {
+   "type": "cta",
+   "seconds": 8,
+   "label": "Tanya kami",
+   "caption": "Tanya kami untuk rincian jelas",
+   "highlight": [
+    "rincian"
+   ],
+   "transition": "fade",
+   "data": {
+    "title": "Tanya kami untuk rincian jelas",
+    "subtitle": "Ceritakan kebutuhan bisnis Anda."
+   }
+  }
+ ]
+}

@@ -243,5 +243,93 @@
         }
       }
     }
+  },
+  "scenePalettes": {
+    "terang": {
+      "bg": "#f6f8ff",
+      "bg2": "#e6edff",
+      "text": "#0b1f4d",
+      "muted": "#475569",
+      "accent": "#1d4ed8",
+      "accent2": "#06b6d4",
+      "pillBg": "#0b1f4d",
+      "pillText": "#ffffff",
+      "subBg": "#0b1f4d",
+      "subText": "#ffffff",
+      "hl": "#38bdf8"
+    },
+    "navy": {
+      "bg": "#0b1020",
+      "bg2": "#16296b",
+      "text": "#ffffff",
+      "muted": "#cbd5e1",
+      "accent": "#38bdf8",
+      "accent2": "#22d3ee",
+      "pillBg": "#0f2457",
+      "pillText": "#e0f2fe",
+      "subBg": "#0b1f4d",
+      "subText": "#ffffff",
+      "hl": "#67e8f9"
+    },
+    "teal": {
+      "bg": "#04202b",
+      "bg2": "#0a4a58",
+      "text": "#ffffff",
+      "muted": "#cbd5e1",
+      "accent": "#2dd4bf",
+      "accent2": "#67e8f9",
+      "pillBg": "#073642",
+      "pillText": "#ccfbf1",
+      "subBg": "#0b2f3a",
+      "subText": "#ffffff",
+      "hl": "#5eead4"
+    },
+    "marun": {
+      "bg": "#3b0d1a",
+      "bg2": "#7a1f32",
+      "text": "#ffffff",
+      "muted": "#fde2e4",
+      "accent": "#fbbf24",
+      "accent2": "#fb7185",
+      "pillBg": "#2b0a13",
+      "pillText": "#fde68a",
+      "subBg": "#2b0a13",
+      "subText": "#ffffff",
+      "hl": "#fcd34d"
+    }
+  },
+  "scenes": {
+    "types": [
+      "hook",
+      "angka",
+      "alur",
+      "perbandingan",
+      "bar",
+      "ikon",
+      "cta"
+    ],
+    "transitions": [
+      "fade",
+      "slide",
+      "zoom",
+      "flash",
+      "cut"
+    ],
+    "secondsPerScene": [
+      3,
+      12
+    ],
+    "totalSeconds": [
+      20,
+      60
+    ],
+    "maxScenes": 12,
+    "caption": {
+      "maxChars": 80,
+      "maxHighlight": 3
+    },
+    "label": {
+      "maxChars": 36
+    }
   }
 }

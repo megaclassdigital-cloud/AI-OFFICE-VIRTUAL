@@ -17,7 +17,7 @@ export function emphasize(text, words = []) {
 }
 
 let fontCss = null;
-function fonts() {
+export function fonts() {
   if (fontCss) return fontCss;
   fontCss = [400, 600, 800].map((w) => {
     const b64 = readFileSync(path.join(BRAND_DIR, 'fonts', `Manrope-${w}.ttf`)).toString('base64');
@@ -26,7 +26,7 @@ function fonts() {
   return fontCss;
 }
 const iconCache = new Map();
-function iconSvg(name) {
+export function iconSvg(name) {
   if (!name) return '';
   if (!iconCache.has(name)) {
     const f = path.join(BRAND_DIR, 'icons', `${name}.svg`);

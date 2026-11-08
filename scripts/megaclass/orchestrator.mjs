@@ -15,6 +15,7 @@ import { needsPlanning, decidePlanning, mergeDraft, nextIds, renderManagerContex
 import { readPlan, savePlan, setPlanStatus } from './plan-store.mjs';
 import { DEFAULT_RULES } from './plan-core.mjs';
 import { validate } from '../../schemas/validate.mjs';
+import { checkStoryboard } from './storyboard-checks.mjs';
 import { STAGES, STAGE_AGENT, STAGE_OUTPUT, newJob, step, pickNext, stageDescription, LIMITS } from './pipeline-core.mjs';
 import { checkBrief, checkDesign, checkMegaQa, BRAND_DIR, loadConfig, loadTemplates } from './checks.mjs';
 import { writeJsonAtomic, readJsonSafe } from '../safe-json.mjs';
@@ -40,7 +41,7 @@ export const writeState = (s, file = STATE_FILE) => { mkdirSync(path.dirname(fil
 
 export function filesFor(id) {
   const d = runDir(id);
-  return { dir: d, brief: path.join(d, 'brief.json'), design: path.join(d, 'design.json'), qa: path.join(d, 'qa-result.json'), renderDir: path.join(d, 'render'), checks: path.join(d, 'checks.json'), templates: path.join(BRAND_DIR, 'templates.json') };
+  return { dir: d, brief: path.join(d, 'brief.json'), design: path.join(d, 'design.json'), storyboard: path.join(d, 'storyboard.json'), qa: path.join(d, 'qa-result.json'), renderDir: path.join(d, 'render'), checks: path.join(d, 'checks.json'), templates: path.join(BRAND_DIR, 'templates.json') };
 }
 const outFile = (id, stage) => path.join(runDir(id), STAGE_OUTPUT[stage].file);
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8').replace(/^﻿/, '')); } catch { return null; } };
@@ -50,6 +51,7 @@ export function checkOutput(id, stage, planItem) {
   const f = outFile(id, stage); if (!existsSync(f)) return null;
   const data = readJson(f); if (!data) return { ok: false, errors: [`${STAGE_OUTPUT[stage].file} bukan JSON yang valid`] };
   if (stage === 'scriptwriter') return checkBrief(data, planItem);
+  if (stage === 'video-editor') { const brief = readJson(outFile(id, 'scriptwriter')); if (!brief) return { ok: false, errors: ['brief.json hilang'] }; return checkStoryboard(data, brief, planItem); }
   if (stage === 'designer') { const brief = readJson(outFile(id, 'scriptwriter')); if (!brief) return { ok: false, errors: ['brief.json hilang'] }; return checkDesign(data, brief, planItem); }
   const r = checkMegaQa(data);
   // QA tidak boleh meloloskan paket yang gagal cek kode (render gagal sudah ditangani sebelum QA).
@@ -96,7 +98,7 @@ function syncOwner(job) {
 }
 
 async function gatherFacts(job, planItem, nowMs) {
-  const facts = { nowMs, stage: null, output: null, render: null };
+  const facts = { nowMs, stage: null, output: null, render: null, format: planItem?.format };
   if (job.phase === 'awaiting_owner') { const d = syncOwner(job); if (d) facts.ownerRevision = { to: d.to, note: d.note }; return facts; }
   if (job.phase === 'rendering') { facts.render = await doRender(job, planItem); return facts; }
   if (job.phase !== 'running' || !job.stageIssueId) return facts;
@@ -122,8 +124,14 @@ async function gatherFacts(job, planItem, nowMs) {
 }
 
 async function doRender(job, planItem) {
-  const { renderDesign } = await import('./render.mjs');
-  const f = filesFor(job.id); const design = readJson(f.design); const brief = readJson(f.brief);
+  const f = filesFor(job.id);
+  if (planItem?.format === 'video-faceless') {
+    const { renderStoryboard } = await import('./video-scenes.mjs'); const storyboard = readJson(f.storyboard); const brief = readJson(f.brief);
+    if (!storyboard || !brief) return { ok: false, errors: ['storyboard.json atau brief.json tidak terbaca'] };
+    try { const r = await renderStoryboard({ storyboard, brief, plan: planItem, outDir: f.renderDir, log }); writeFileSync(f.checks, JSON.stringify({ ok: r.ok, errors: r.errors, warnings: r.warnings, fingerprint: r.fingerprint }, null, 2) + String.fromCharCode(10)); return { ok: r.ok, errors: r.errors, warnings: r.warnings }; }
+    catch (e) { return { ok: false, errors: [`render galat: ${String(e.message ?? e).slice(0, 300)}`] }; }
+  }
+  const { renderDesign } = await import('./render.mjs'); const design = readJson(f.design); const brief = readJson(f.brief);
   if (!design || !brief) return { ok: false, errors: ['design.json atau brief.json tidak terbaca'] };
   try { const r = await renderDesign({ design, brief, plan: planItem, outDir: f.renderDir, log }); writeFileSync(f.checks, JSON.stringify({ ok: r.ok, errors: r.errors, warnings: r.warnings, fingerprint: r.fingerprint }, null, 2) + '\n'); return { ok: r.ok, errors: r.errors, warnings: r.warnings }; }
   catch (e) { return { ok: false, errors: [`render galat: ${String(e.message ?? e).slice(0, 300)}`] }; }

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-agent-office.local/schemas/megaclass-storyboard.json",
+  "title": "Storyboard video faceless Mega Class Digital",
+  "description": "Ditulis Video Editor (LLM kreatif) dari megaclass-brief. Hanya pilihan adegan, isi data, subtitle, palet, transisi. Animasi dan render dikerjakan KODE (scripts/megaclass/video-scenes.mjs); batas diperiksa checks.checkStoryboard terhadap brand/templates.json.",
+  "type": "object",
+  "required": ["id", "format", "palette", "scenes"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^MC-[0-9]{3,4}$" },
+    "format": { "const": "video-faceless" },
+    "palette": { "type": "string", "enum": ["terang", "navy", "teal", "marun"] },
+    "scenes": {
+      "type": "array", "minItems": 3, "maxItems": 12,
+      "items": {
+        "type": "object", "required": ["type", "seconds", "caption", "data"], "additionalProperties": false,
+        "properties": {
+          "type": { "type": "string", "enum": ["hook", "angka", "alur", "perbandingan", "bar", "ikon", "cta"] },
+          "seconds": { "type": "number", "minimum": 3, "maximum": 12 },
+          "label": { "type": "string", "maxLength": 60 },
+          "caption": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "highlight": { "type": "array", "maxItems": 4, "items": { "type": "string", "minLength": 1, "maxLength": 40 } },
+          "palette": { "type": "string", "enum": ["terang", "navy", "teal", "marun"] },
+          "transition": { "type": "string", "enum": ["fade", "slide", "zoom", "flash", "cut"] },
+          "data": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "title": { "type": "string", "maxLength": 140 },
+              "subtitle": { "type": "string", "maxLength": 160 },
+              "icon": { "type": "string", "maxLength": 30 },
+              "value": { "type": "string", "maxLength": 20 },
+              "unit": { "type": "string", "maxLength": 100 },
+              "source": { "type": "string", "maxLength": 100 },
+              "nodes": { "type": "array", "minItems": 2, "maxItems": 5, "items": { "type": "string", "minLength": 1, "maxLength": 40 } },
+              "left": { "$ref": "#/$defs/side" },
+              "right": { "$ref": "#/$defs/side" },
+              "bars": { "type": "array", "minItems": 2, "maxItems": 4, "items": { "type": "object", "required": ["label", "value"], "additionalProperties": false, "properties": { "label": { "type": "string", "maxLength": 30 }, "value": { "type": "number", "minimum": 0, "maximum": 100 }, "text": { "type": "string", "maxLength": 16 } } } },
+              "callouts": { "type": "array", "maxItems": 3, "items": { "type": "string", "minLength": 1, "maxLength": 40 } }
+            }
+          }
+        }
+      }
+    },
+    "notes": { "type": "string", "maxLength": 500 }
+  },
+  "$defs": { "side": { "type": "object", "required": ["title"], "additionalProperties": false, "properties": { "title": { "type": "string", "maxLength": 40 }, "items": { "type": "array", "maxItems": 3, "items": { "type": "string", "maxLength": 50 } } } } }
+}

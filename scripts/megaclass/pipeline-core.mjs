@@ -3,12 +3,15 @@
 // Manager menyusun rencana (di luar mesin ini; kode memvalidasi lewat plan-core). Approval TIDAK ada di sini: hanya owner (owner-gate).
 // Kegagalan: percobaan ulang terbatas, putaran QA maksimal 2 lalu diteruskan ke owner dengan catatan tersisa, selebihnya blokir.
 
-export const STAGES = ['scriptwriter', 'designer', 'qa'];
-export const STAGE_AGENT = { scriptwriter: 'Scriptwriter', designer: 'Designer', qa: 'QA' };
+export const STAGES = ['scriptwriter', 'designer', 'video-editor', 'qa'];
+export const STAGE_AGENT = { scriptwriter: 'Scriptwriter', designer: 'Designer', 'video-editor': 'Video Editor', qa: 'QA' };
+/** Tahap rancangan visual: video faceless dikerjakan Video Editor (storyboard), format lain oleh Designer (desain slide). */
+export const designStage = (format) => (format === 'video-faceless' ? 'video-editor' : 'designer');
 export const LIMITS = Object.freeze({ stageTimeoutMs: 30 * 60_000, maxStageAttempts: 3, maxQaLoops: 2, maxInvalidOutputs: 2, maxActive: 2 });
 export const STAGE_OUTPUT = Object.freeze({
   scriptwriter: { file: 'brief.json', schema: 'megaclass-brief' },
   designer: { file: 'design.json', schema: 'megaclass-design' },
+  'video-editor': { file: 'storyboard.json', schema: 'megaclass-storyboard' },
   qa: { file: 'qa-result.json', schema: null },
 });
 export const TRANSIENT_RE = /\b50[0-4]\b|high demand|overloaded|unavailable|temporar|timed? ?out|econnreset|etimedout|rate.?limit|too many requests|\b429\b|quota|usage limit|acpx_session_init_failed|ensure_session|cannot connect|network/i;
@@ -34,7 +37,7 @@ export function qaFeedbackText(notes, to, round) {
 export function step(job, facts) {
   const j = { ...job }; const actions = [];
   if (j.phase === 'awaiting_owner' && facts.ownerRevision) {
-    const r = facts.ownerRevision; const to = r.to === 'scriptwriter' ? 'scriptwriter' : 'designer';
+    const r = facts.ownerRevision; const to = r.to === 'scriptwriter' ? 'scriptwriter' : designStage(facts.format);
     j.qaLoops = 0; j.remaining = []; note(j, 'revisi dari owner ke ' + to, facts.nowMs);
     startStage(j, to, facts, actions, `Revisi dari OWNER (wajib dipenuhi):\n${String(r.note ?? '').slice(0, 800)}\nUbah HANYA yang diminta.`);
     return { job: j, actions };
@@ -46,7 +49,7 @@ export function step(job, facts) {
     if (r.ok) { actions.push({ type: 'comment', text: `Render selesai.${r.warnings?.length ? ' Catatan kode: ' + r.warnings.join('; ') : ''}` }); startStage(j, 'qa', facts, actions); return { job: j, actions }; }
     // Render gagal: kembalikan ke Designer (gagal render termasuk dalam putaran QA agar tidak berputar tanpa batas).
     if (j.qaLoops >= LIMITS.maxQaLoops) { j.phase = 'blocked'; j.blockReason = `render gagal setelah ${j.qaLoops} putaran: ${(r.errors ?? []).join('; ').slice(0, 300)}`; actions.push({ type: 'block', reason: j.blockReason }); return { job: j, actions }; }
-    j.qaLoops += 1; startStage(j, 'designer', facts, actions, `Render ditolak kode (putaran ${j.qaLoops}/${LIMITS.maxQaLoops}):\n- ${(r.errors ?? []).join('\n- ')}\nPerbaiki rancangan; tulis ulang design.json.`);
+    j.qaLoops += 1; startStage(j, designStage(facts.format), facts, actions, `Render ditolak kode (putaran ${j.qaLoops}/${LIMITS.maxQaLoops}):\n- ${(r.errors ?? []).join('\n- ')}\nPerbaiki rancangan; tulis ulang berkas keluaranmu.`);
     return { job: j, actions };
   }
   // running
@@ -59,13 +62,13 @@ export function step(job, facts) {
   if (decided) {
     if (out.ok) {
       if (stage === 'qa') { j.phase = 'awaiting_owner'; j.remaining = []; note(j, 'QA lolos', facts.nowMs); actions.push({ type: 'awaitOwner', remaining: [] }); }
-      else if (stage === 'scriptwriter') startStage(j, 'designer', facts, actions);
+      else if (stage === 'scriptwriter') startStage(j, designStage(facts.format), facts, actions);
       else { j.phase = 'rendering'; j.stageIssueId = null; actions.push({ type: 'render' }); }
       return { job: j, actions };
     }
     if (stage === 'qa' && out.qaReturn) {
       if (j.qaLoops >= LIMITS.maxQaLoops) { j.phase = 'awaiting_owner'; j.remaining = out.qaReturn.notes; note(j, 'putaran QA habis; diteruskan ke owner dengan catatan', facts.nowMs); actions.push({ type: 'awaitOwner', remaining: out.qaReturn.notes }); return { job: j, actions }; }
-      j.qaLoops += 1; const to = out.qaReturn.to; note(j, `QA kembali ke ${to}`, facts.nowMs);
+      j.qaLoops += 1; const to = out.qaReturn.to === 'designer' ? designStage(facts.format) : out.qaReturn.to; note(j, `QA kembali ke ${to}`, facts.nowMs);
       startStage(j, to, facts, actions, qaFeedbackText(out.qaReturn.notes, to, j.qaLoops)); return { job: j, actions };
     }
     if (out.fatal) { j.phase = 'blocked'; j.blockReason = out.errors?.[0] ?? 'vonis QA fatal'; actions.push({ type: 'block', reason: j.blockReason }); return { job: j, actions }; }
@@ -99,7 +102,8 @@ export function stageDescription({ stage, item, files, feedback = null, config =
   const rules = {
     scriptwriter: `Tulis brief inti ke ${files.output} (UTF-8) sesuai skema schemas/megaclass-brief.json (id ${item.id}, cta "${item.cta}"). Baca contoh bukti di brand/config bila perlu. Jangan menulis nomor WhatsApp, URL, atau keyword CTA; kode yang memasangnya.`,
     designer: `Baca brief ${files.brief}. Tulis ${files.output} sesuai skema schemas/megaclass-design.json dengan format "${item.format}". Hanya pilih template/isi slot/penekanan/ikon/colorVariant dari ${files.templates}; patuhi batas karakter; slide pertama "hook"${['wa', 'web'].includes(item.cta) && item.format !== 'single-design' ? ', slide terakhir "cta"' : ''}; video wajib "seconds" per slide (total 20-60 dtk). Jangan menambah isi di luar brief.`,
-    qa: `Periksa paket konten: brief ${files.brief}, desain ${files.design}, hasil render di ${files.renderDir} (lihat gambar PNG/contact-sheet; video: berkas ${files.videoNote ?? 'video'} ). Hasil cek kode ada di ${files.checks}. Tulis ${files.output}: {"passed": true|false, "notes": [...], "llmReview": {"textOk": bool, "designOk": bool}, "designReview": {"terbaca": bool, "brand": bool, "konsisten": bool}, "returnTo": ["scriptwriter"|"designer"]}. Jika menolak, catatan harus spesifik (slide/adegan mana, perbaikannya).`,
+    'video-editor': `Baca brief ${files.brief} dan skill skills/storytelling-short/SKILL.md. Tulis ${files.output} sesuai skema schemas/megaclass-storyboard.json (id ${item.id}, format video-faceless, palette, scenes[]). Kreatiflah pada urutan cerita, tipe adegan (hook/angka/alur/perbandingan/bar/ikon/cta), subtitle bersorot, transisi, dan palet per adegan; tetapi pakai HANYA fakta dan angka dari brief. Batas dari ${files.templates} (bagian scenes dan scenePalettes). Adegan pertama hook${['wa', 'web'].includes(item.cta) ? ', adegan terakhir cta (kode memasang situs dan nomor)' : ''}; total 20-60 detik. Jangan menulis HTML/CSS/JS, nomor telepon, URL, atau keyword CTA.`,
+    qa: `Periksa paket konten: brief ${files.brief}, ${item.format === 'video-faceless' ? 'storyboard ' + files.storyboard : 'desain ' + files.design}, hasil render di ${files.renderDir} (lihat gambar PNG/contact-sheet; video: berkas ${files.videoNote ?? 'video'} ). Hasil cek kode ada di ${files.checks}. Tulis ${files.output}: {"passed": true|false, "notes": [...], "llmReview": {"textOk": bool, "designOk": bool}, "designReview": {"terbaca": bool, "brand": bool, "konsisten": bool}, "returnTo": ["scriptwriter"|"designer"]}. Jika menolak, catatan harus spesifik (slide/adegan mana, perbaikannya).`,
   }[stage];
   return `${head}\n\n${rules}${feedback ? `\n\n${feedback}` : ''}\n\nSelesai: panggil done sekali dengan ringkasan, lalu berhenti (lihat protokol).`;
 }
