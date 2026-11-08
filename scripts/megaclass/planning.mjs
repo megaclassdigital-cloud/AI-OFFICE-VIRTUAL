@@ -1,0 +1,94 @@
+// planning.mjs — perencanaan konten Mega Class (KODE MURNI): kapan Manager diminta menyusun rencana, konteks yang ia baca,
+// dan penggabungan draf rencana ke rencana resmi (divalidasi plan-core). Manager menyusun; kode yang menerima atau menolak.
+import { DEFAULT_RULES, evaluateExperiment, validatePlan } from './plan-core.mjs';
+import { combinedMetrics, diagnose, latestMetrics } from './metrics.mjs';
+import { summarizeLeads } from './leads.mjs';
+
+export const PLANNING = Object.freeze({ minQueued: 2, maxAttempts: 3, timeoutMs: 40 * 60_000, retryAfterBlockMs: 6 * 3_600_000 });
+
+/** Minggu ISO "YYYY-Www" dari tanggal (zona waktu tidak dipakai; ISO 8601). */
+export function isoWeek(date) {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const day = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - day);
+  const y = d.getUTCFullYear(); const w = Math.ceil(((d - Date.UTC(y, 0, 1)) / 86400000 + 1) / 7);
+  return `${y}-W${String(w).padStart(2, '0')}`;
+}
+export const addWeeks = (date, n) => new Date(date.getTime() + n * 7 * 86400000);
+export const idNumber = (id) => Number(String(id).slice(3));
+export const nextIds = (items, n) => { const max = items.reduce((m, i) => Math.max(m, idNumber(i.id)), 0); return Array.from({ length: n }, (_, k) => `MC-${String(max + k + 1).padStart(3, '0')}`); };
+
+/** Minggu target rencana berikutnya: minggu berjalan bila belum punya butir, selain itu minggu depan (maks. 2 minggu ke depan terisi). */
+export function targetWeek(items, now = new Date()) {
+  const have = new Set(items.map((i) => i.week));
+  for (let k = 0; k <= 2; k++) { const w = isoWeek(addWeeks(now, k)); if (!have.has(w)) return w; }
+  return null;
+}
+
+/** Perlu meminta rencana baru? Antrean "rencana" menipis dan masih ada minggu kosong. */
+export function needsPlanning(items, now = new Date(), min = PLANNING.minQueued) {
+  const queued = items.filter((i) => (i.status ?? 'rencana') === 'rencana').length;
+  const week = targetWeek(items, now);
+  return { needed: queued < min && week !== null, week, queued };
+}
+
+/** Gabungkan draf ke rencana. Draf tidak boleh memakai id yang sudah ada atau status; seluruh rencana divalidasi ulang. */
+export function mergeDraft(existing, draft, rules = DEFAULT_RULES) {
+  if (!Array.isArray(draft) || !draft.length) return { ok: false, errors: ['draf kosong: tulis {"items":[...]} berisi butir rencana'], warnings: [], items: existing };
+  const have = new Set(existing.map((i) => i.id)); const errors = [];
+  for (const d of draft) { if (have.has(d?.id)) errors.push(`${d.id}: kode sudah dipakai (pakai kode baru berikutnya)`); if (d && d.status && d.status !== 'rencana') errors.push(`${d.id}: status diatur kode, hapus dari draf`); }
+  if (errors.length) return { ok: false, errors, warnings: [], items: existing };
+  const merged = [...existing, ...draft.map((d) => ({ ...d, status: 'rencana' }))];
+  const r = validatePlan(merged, rules);
+  return { ok: r.ok, errors: r.errors, warnings: r.warnings, items: r.ok ? merged : existing };
+}
+
+/** Evaluasi tiap eksperimen (kode, bukan opini). */
+export function experimentReport(items, metricRows, leadsByContent = {}, rules = DEFAULT_RULES) {
+  const groups = new Map();
+  for (const it of items) if (it.experiment) (groups.get(it.experiment.id) ?? groups.set(it.experiment.id, []).get(it.experiment.id)).push(it);
+  const out = [];
+  for (const [id, its] of groups) {
+    const rows = its.map((item) => { const m = combinedMetrics(metricRows, item.id); return m ? { item, metrics: m, leads: leadsByContent[item.id] ?? 0 } : null; }).filter(Boolean);
+    out.push({ id, variable: its[0].experiment.variable, items: its.length, measured: rows.length, ...evaluateExperiment(rows, rules) });
+  }
+  return out;
+}
+
+const pct = (x) => `${(x * 100).toFixed(0)}%`;
+/** Konteks tertulis untuk Manager. Semua angka dari data; tidak ada interpretasi di sini. */
+export function renderManagerContext({ items, metricRows, leads, now = new Date(), config = {} }) {
+  const leadSum = summarizeLeads(leads ?? []);
+  const diag = diagnose(items, metricRows, leadSum.byContent);
+  const exp = experimentReport(items, metricRows, leadSum.byContent);
+  const L = [];
+  L.push(`Tanggal: ${now.toISOString().slice(0, 10)} (minggu ${isoWeek(now)}).`);
+  const stat = {}; for (const i of items) stat[i.status ?? 'rencana'] = (stat[i.status ?? 'rencana'] ?? 0) + 1;
+  L.push(`Rencana: ${items.length} butir (${Object.entries(stat).map(([k, v]) => `${k} ${v}`).join(', ') || 'kosong'}).`);
+  L.push(`Lead: ${leadSum.total} tercatat, ${leadSum.qualified} berkualitas. Per konten: ${Object.entries(leadSum.byContent).map(([k, v]) => `${k}=${v}`).join(', ') || '-'}. Per segmen: ${Object.entries(leadSum.bySegment).map(([k, v]) => `${k}=${v}`).join(', ') || '-'}.`);
+  const mrows = latestMetrics(metricRows);
+  if (mrows.length) {
+    L.push('Metrik terbaru per konten (views/likes/komentar/share/simpan):');
+    for (const r of mrows.slice(-24)) { const it = items.find((x) => x.id === r.content); L.push(`- ${r.content} ${r.platform}${it ? ` [${it.funnel}/${it.segment}/${it.angle}/${it.format}]` : ''}: ${COUNT.map((k) => r.metrics[k] ?? '?').join('/')}`); }
+  } else L.push('Metrik: belum ada konten tayang yang terbaca.');
+  L.push('Diagnosis kode: ' + (diag.notes.length ? diag.notes.join(' ') : 'tidak ada anomali.') + ` Funnel: ${['tofu', 'mofu', 'bofu'].map((f) => `${f} n=${diag.funnels[f].n} views≈${diag.funnels[f].avgViews} lead=${diag.funnels[f].leads}`).join('; ')}.`);
+  if (exp.length) {
+    L.push('Eksperimen:');
+    for (const e of exp) L.push(`- ${e.id} (variabel ${e.variable}, ${e.measured}/${e.items} terukur): ${e.decided ? e.cells.map((c) => `${c.value}=${c.verdict} (n${c.n}, views${c.views}, lead${c.leads})`).join('; ') + ` [dasar: ${e.basis}]` : e.reason ?? 'belum diputuskan'}`);
+  }
+  L.push(`Aturan kode: maksimal ${DEFAULT_RULES.maxPerWeek} butir per minggu, minimal ${DEFAULT_RULES.minBofuPerWeek} BOFU per minggu, komposisi awal ${Object.entries(DEFAULT_RULES.mix).map(([k, v]) => `${k} ${pct(v)}`).join('/')}, satu variabel per eksperimen.`);
+  if (config?.platforms) L.push(`Platform: ${config.platforms.join(', ')}. video-faceless hanya untuk tiktok (IG Reels butuh MP4; renderer menghasilkan WebM).`);
+  return L.join('\n');
+}
+const COUNT = ['views', 'likes', 'comments', 'shares', 'saves'];
+
+export function planningDescription({ context, week, ids, files, feedback = null, config = {} }) {
+  return [`Susun rencana konten Mega Class untuk minggu ${week}: tepat ${DEFAULT_RULES.maxPerWeek} butir (posting tiap 2 hari), minimal 1 BOFU. Gunakan kode ${ids.join(', ')} (berurutan).`,
+    `Tulis ${files.draft} (UTF-8) berbentuk {"items":[{id, week, platforms, funnel, segment, angle, format, style, cta, hypothesis, experiment?}]} sesuai ${files.schema}. Jangan menulis "status". Satu variabel per eksperimen; hipotesis "kami yakin X menghasilkan Y karena Z".`,
+    `Berpikir kritis: jika diagnosis menunjukkan penurunan, tulis dugaan penyebab BESERTA bukti dari data di bawah dalam "notes" (string) pada objek akar; jika data kurang, tulis "belum cukup data". Satu perubahan variabel per brief berikutnya.`,
+    `\n=== DATA (dari kode) ===\n${context}\n=== AKHIR DATA ===`,
+    feedback ? `\n${feedback}` : '', `\nSelesai: panggil done sekali dengan ringkasan, lalu berhenti.`].filter(Boolean).join('\n');
+}
+
+export function planningFeedback(errors, attempt) {
+  return `Draf ditolak kode (percobaan ${attempt}/${PLANNING.maxAttempts}):\n- ${errors.join('\n- ')}\nTulis ulang berkas draf yang SAMA.`;
+}

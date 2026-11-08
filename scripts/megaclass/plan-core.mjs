@@ -31,6 +31,7 @@ export function validatePlan(items, rules = DEFAULT_RULES) {
   }
   for (const it of valid) {
     if (it.funnel === 'bofu' && !BOFU_CTAS.includes(it.cta)) errors.push(`${it.id}: konten BOFU harus punya CTA wa atau web (sekarang "${it.cta}")`);
+    if (it.format === 'video-faceless' && it.platforms.includes('instagram')) errors.push(`${it.id}: video-faceless hanya untuk tiktok (Reels Instagram butuh MP4; renderer menghasilkan WebM); pakai carousel atau single-design untuk Instagram`);
     if (it.funnel === 'tofu' && BOFU_CTAS.includes(it.cta)) warnings.push(`${it.id}: TOFU sebaiknya tidak menjual langsung (CTA ${it.cta}); pakai follow/simpan/none`);
     if (it.style === 'lead' && it.funnel !== 'bofu') warnings.push(`${it.id}: gaya "lead" biasanya BOFU`);
   }

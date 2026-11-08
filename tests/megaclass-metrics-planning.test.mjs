@@ -1,0 +1,75 @@
+import { describe, it, expect } from 'vitest';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { validateMetricRow, recordMetrics, readMetrics, latestMetrics, combinedMetrics, tiktokToRows, diagnose, contentIndex } from '../scripts/megaclass/metrics.mjs';
+import { isoWeek, nextIds, targetWeek, needsPlanning, mergeDraft, experimentReport, renderManagerContext, planningDescription } from '../scripts/megaclass/planning.mjs';
+import { validatePlan } from '../scripts/megaclass/plan-core.mjs';
+
+let n = 0;
+const item = (o = {}) => ({ id: `MC-${String(++n).padStart(3, '0')}`, week: '2026-W46', platforms: ['tiktok'], funnel: 'tofu', segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', style: 'edukasi', cta: 'follow', hypothesis: 'Kami yakin cerita biaya website sebenarnya menghasilkan simpan lebih banyak karena pemilik usaha takut harga tersembunyi.', ...o });
+const week = (w) => [item({ week: w }), item({ week: w }), item({ week: w, funnel: 'mofu', style: 'bukti', cta: 'simpan' }), item({ week: w, funnel: 'bofu', style: 'lead', cta: 'wa' })];
+const row = (content, platform, views, likes = 0, comments = 0, at = '2026-11-01T00:00:00.000Z') => ({ content, platform, source: 'collector', capturedAt: at, metrics: { views, likes, comments, shares: null, saves: null } });
+
+describe('metrik', () => {
+  it('menolak angka tak sah; null tetap null', () => {
+    expect(validateMetricRow({ content: 'EDU-1', platform: 'tiktok', source: 'collector', capturedAt: 'x', metrics: { views: -1 } }).length).toBeGreaterThan(2);
+    const f = path.join(mkdtempSync(path.join(tmpdir(), 'mc-m-')), 'm.jsonl');
+    const r = recordMetrics(row('MC-001', 'tiktok', 100, 5, 1), { file: f }); expect(r.metrics.shares).toBeNull();
+    recordMetrics(row('MC-001', 'tiktok', 250, 9, 2, '2026-11-02T00:00:00.000Z'), { file: f });
+    expect(readMetrics(f)).toHaveLength(2); expect(latestMetrics(readMetrics(f))[0].metrics.views).toBe(250);
+  });
+  it('gabung lintas platform dan pemetaan caption TikTok ke MC-n', () => {
+    const rows = [row('MC-001', 'tiktok', 100, 5), row('MC-001', 'instagram', 50, 8)];
+    expect(combinedMetrics(rows, 'MC-001')).toMatchObject({ views: 150, likes: 13 }); expect(combinedMetrics(rows, 'MC-009')).toBeNull();
+    const idx = contentIndex([{ content: 'MC-001', status: 'diposting', caption: 'Biaya website sebenarnya jarang dibahas di awal #website', at: '2026-11-01' }, { content: 'MC-002', status: 'gagal', caption: 'abaikan' }]);
+    expect(idx).toHaveLength(1);
+    const { rows: out, unmatched } = tiktokToRows([{ title: 'Biaya website sebenarnya jarang dibahas di awal #website #umkm', views: 900, likes: 40, comments: 3 }, { title: 'video lain yang bukan milik kita sama sekali', views: 1, likes: 0, comments: 0 }], idx);
+    expect(out).toHaveLength(1); expect(out[0]).toMatchObject({ content: 'MC-001', platform: 'tiktok' }); expect(out[0].metrics.views).toBe(900); expect(unmatched).toHaveLength(1);
+  });
+  it('diagnosis: data kurang dikatakan; penurunan terdeteksi dengan bukti', () => {
+    const items = [...week('2026-W44'), ...week('2026-W45')]; // 8 butir
+    expect(diagnose(items, [row(items[0].id, 'tiktok', 100)], {}).notes[0]).toMatch(/belum cukup data/);
+    const rows = items.map((it, i) => row(it.id, 'tiktok', i < 4 ? 2000 : 400, i < 4 ? 200 : 10, 5, `2026-11-0${i + 1}T00:00:00.000Z`));
+    const d = diagnose(items, rows, {}); expect(d.enoughData).toBe(true); expect(d.platforms.tiktok.trend).toBe('turun'); expect(d.notes.join()).toMatch(/tiktok: turun/);
+    const up = diagnose(items, items.map((it, i) => row(it.id, 'tiktok', 100 + i * 500, 10 + i * 50, 5, `2026-11-0${i + 1}T00:00:00.000Z`)), {}); expect(up.platforms.tiktok.trend).toBe('naik');
+  });
+});
+
+describe('perencanaan', () => {
+  it('minggu ISO dan target minggu', () => {
+    expect(isoWeek(new Date('2026-11-08T00:00:00Z'))).toBe('2026-W45'); expect(isoWeek(new Date('2026-11-09T00:00:00Z'))).toBe('2026-W46'); expect(isoWeek(new Date('2027-01-01T00:00:00Z'))).toBe('2026-W53');
+    const now = new Date('2026-11-09T00:00:00Z');
+    expect(targetWeek([], now)).toBe('2026-W46'); expect(targetWeek(week('2026-W46'), now)).toBe('2026-W47');
+    expect(targetWeek([...week('2026-W46'), ...week('2026-W47'), ...week('2026-W48')], now)).toBeNull();
+  });
+  it('needsPlanning: antrean menipis dan ada minggu kosong', () => {
+    const now = new Date('2026-11-09T00:00:00Z');
+    expect(needsPlanning([], now)).toMatchObject({ needed: true, week: '2026-W46' });
+    expect(needsPlanning(week('2026-W46'), now).needed).toBe(false); // 4 antre
+    expect(needsPlanning(week('2026-W46').map((i) => ({ ...i, status: 'tayang' })), now)).toMatchObject({ needed: true, week: '2026-W47' });
+  });
+  it('nextIds berurutan dari yang terbesar', () => { expect(nextIds([{ id: 'MC-007' }, { id: 'MC-003' }], 2)).toEqual(['MC-008', 'MC-009']); expect(nextIds([], 1)).toEqual(['MC-001']); });
+  it('mergeDraft: sah → digabung berstatus rencana; id ganda, status, aturan mingguan ditolak', () => {
+    const existing = week('2026-W46').map((i) => ({ ...i, status: 'tayang' }));
+    const draft = week('2026-W47'); const ok = mergeDraft(existing, draft);
+    expect(ok.ok).toBe(true); expect(ok.items).toHaveLength(8); expect(ok.items.at(-1).status).toBe('rencana');
+    expect(mergeDraft(existing, [{ ...draft[0], id: existing[0].id }]).errors.join()).toMatch(/sudah dipakai/);
+    expect(mergeDraft(existing, [{ ...draft[0], status: 'tayang' }]).errors.join()).toMatch(/status diatur kode/);
+    expect(mergeDraft(existing, [...draft, item({ week: '2026-W47' })]).errors.join()).toMatch(/melebihi 4 slot/);
+    expect(mergeDraft(existing, []).ok).toBe(false);
+  });
+  it('video-faceless di Instagram ditolak validasi rencana', () => {
+    const r = validatePlan([item({ platforms: ['instagram'], week: '2026-W50' }), item({ week: '2026-W50', funnel: 'bofu', cta: 'wa', style: 'lead' })]);
+    expect(r.errors.join()).toMatch(/video-faceless hanya untuk tiktok/);
+  });
+  it('laporan eksperimen dan konteks Manager memuat angka dari data', () => {
+    const base = { week: '2026-W45', funnel: 'tofu', cta: 'follow', experiment: { id: 'uji-segmen', variable: 'segment' } };
+    const items = [...['kontraktor', 'kontraktor', 'kontraktor', 'dealer', 'dealer', 'dealer'].map((s) => item({ ...base, segment: s })), item({ week: '2026-W45', funnel: 'bofu', cta: 'wa', style: 'lead' })];
+    const rows = items.slice(0, 6).map((it, i) => row(it.id, 'tiktok', 2000, i < 3 ? 300 : 20, 5));
+    const rep = experimentReport(items, rows, {}); expect(rep[0].decided).toBe(true); expect(rep[0].cells.find((c) => c.value === 'kontraktor').verdict).toBe('lanjut'); expect(rep[0].cells.find((c) => c.value === 'dealer').verdict).toBe('hentikan');
+    const ctx = renderManagerContext({ items, metricRows: rows, leads: [{ id: 'a', at: 'x', platform: 'tiktok', content: items[0].id, outcome: 'baru' }], now: new Date('2026-11-09T00:00:00Z'), config: { platforms: ['instagram', 'tiktok'] } });
+    expect(ctx).toMatch(/Lead: 1 tercatat/); expect(ctx).toMatch(/uji-segmen/); expect(ctx).toMatch(/kontraktor=lanjut/); expect(ctx).toMatch(/video-faceless hanya untuk tiktok/);
+    const d = planningDescription({ context: ctx, week: '2026-W46', ids: ['MC-010'], files: { draft: 'd.json', schema: 's.json' } }); expect(d).toMatch(/MC-010/); expect(d).toMatch(/=== DATA/);
+  });
+});
