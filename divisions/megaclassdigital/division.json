@@ -18,7 +18,14 @@
       "title": "Strategist Konten Mega Class Digital",
       "icon": "crown",
       "capabilities": "Menyusun rencana konten mingguan (funnel TOFU/MOFU/BOFU, segmen, sudut, hipotesis, eksperimen satu variabel), maksimal 4 per minggu. Kode memvalidasi rencana. Tanpa otoritas approval.",
-      "instructionsFile": "agents/manager.md"
+      "instructionsFile": "agents/manager.md",
+      "adapterType": "opencode_local",
+      "adapterConfig": {
+        "model": "google/gemini-3.1-flash-lite"
+      },
+      "envFromDotenv": [
+        "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
+      ]
     },
     {
       "key": "scriptwriter",
@@ -28,7 +35,14 @@
       "icon": "lightbulb",
       "capabilities": "Mengubah satu butir rencana menjadi satu brief inti (megaclass-brief): hook, cerita, bukti nyata, CTA, adegan video faceless, dan teks desain tunggal.",
       "instructionsFile": "agents/scriptwriter.md",
-      "reportsToKey": "manager"
+      "reportsToKey": "manager",
+      "adapterType": "opencode_local",
+      "adapterConfig": {
+        "model": "google/gemini-3.5-flash"
+      },
+      "envFromDotenv": [
+        "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
+      ]
     },
     {
       "key": "designer",
@@ -38,7 +52,14 @@
       "icon": "wand",
       "capabilities": "Memilih komposisi visual dari brief dan brand kit; keluaran JSON terstruktur yang dirender kode. Menerima umpan balik QA (maks 2 putaran).",
       "instructionsFile": "agents/designer.md",
-      "reportsToKey": "manager"
+      "reportsToKey": "manager",
+      "adapterType": "opencode_local",
+      "adapterConfig": {
+        "model": "google/gemini-3.5-flash-lite"
+      },
+      "envFromDotenv": [
+        "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
+      ]
     },
     {
       "key": "video-editor",
@@ -48,7 +69,14 @@
       "icon": "sparkles",
       "capabilities": "Merancang video faceless bergaya motion graphic cerita (adegan, gerak, subtitle bersorot) dari brief; keluaran storyboard JSON yang divalidasi dan dirender kode. Tanpa otoritas approval atau penerbitan.",
       "instructionsFile": "agents/video-editor.md",
-      "reportsToKey": "manager"
+      "reportsToKey": "manager",
+      "adapterType": "opencode_local",
+      "adapterConfig": {
+        "model": "google/gemini-3.7-flash"
+      },
+      "envFromDotenv": [
+        "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
+      ]
     },
     {
       "key": "qa",
@@ -58,7 +86,11 @@
       "icon": "eye",
       "capabilities": "Memeriksa kepatuhan rencana, bukti, persona, dan hasil desain; memberi umpan balik ke Designer dan Scriptwriter (maks 2 putaran). Tanpa otoritas approval.",
       "instructionsFile": "agents/qa.md",
-      "reportsToKey": "manager"
+      "reportsToKey": "manager",
+      "adapterType": "opencode_local",
+      "adapterConfig": {
+        "model": "opencode/mimo-v2.6-flash-free"
+      }
     }
   ]
 }
