@@ -10,6 +10,7 @@ import { MEGACLASS_DIR, readLeads } from './leads.mjs';
 import { readMetrics } from './metrics.mjs';
 import { readDecisions } from './owner-gate.mjs';
 import { latestDecision } from './publish-core.mjs';
+import { readOwnerNotes, notesContext } from './owner-notes.mjs';
 import { needsPlanning, decidePlanning, mergeDraft, nextIds, renderManagerContext, planningDescription } from './planning.mjs';
 import { readPlan, savePlan, setPlanStatus } from './plan-store.mjs';
 import { DEFAULT_RULES } from './plan-core.mjs';
@@ -164,7 +165,7 @@ async function createPlanningIssue(week, feedback, plan) {
   const { company, agents, project } = await context();
   const ag = agents.find((x) => x.name === 'Manager'); if (!ag) throw new Error('agent Manager tidak ada');
   const config = loadConfig();
-  const description = planningDescription({ context: renderManagerContext({ items: plan, metricRows: readMetrics(), leads: readLeads(), config }), week, ids: nextIds(plan, 4), files: { draft: DRAFT_FILE, schema: path.join(ROOT, 'schemas', 'megaclass-plan.json') }, feedback, config });
+  const description = planningDescription({ context: [renderManagerContext({ items: plan, metricRows: readMetrics(), leads: readLeads(), config }), notesContext(readOwnerNotes())].filter(Boolean).join(String.fromCharCode(10, 10)), week, ids: nextIds(plan, 4), files: { draft: DRAFT_FILE, schema: path.join(ROOT, 'schemas', 'megaclass-plan.json') }, feedback, config });
   const made = await j(`/companies/${company.id}/issues`, jb('POST', { title: `Rencana konten ${week} (${new Date().toISOString().slice(11, 19)})`, description, status: 'todo', projectId: project.id, assigneeAgentId: ag.id }));
   let id = made?.id;
   if (!id) { const all = await j(`/companies/${company.id}/issues`).catch(() => []); id = (Array.isArray(all) ? all : all?.issues ?? []).filter((x) => String(x.title ?? '').startsWith(`Rencana konten ${week} (`) && !['cancelled', 'done'].includes(x.status)).sort((p, q) => Date.parse(q.createdAt ?? 0) - Date.parse(p.createdAt ?? 0))[0]?.id; }

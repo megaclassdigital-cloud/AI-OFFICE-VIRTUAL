@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createBridge } from './bridge.mjs';
 import { createMultiBridge } from './multi-bridge.mjs';
 import { createTalk } from './talk.mjs';
+import { createMegaTalk } from './mega-talk.mjs';
 import { createInspector } from './inspect.mjs';
 import { createOwner } from './owner.mjs';
 import { createGate } from './gate.mjs';
@@ -31,6 +32,8 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 
 const TALK = a.includes('--enable-talk');
 const talk = TALK ? createTalk({ base: PAPERCLIP, port: PORT, outputRoot: path.join(repoRoot, 'workspace', 'agent'), inboxRoot: path.join(repoRoot, 'workspace', 'inbox'), stateFile: path.join(repoRoot, 'workspace', 'orchestrator-state.json'), orchLogFile: path.join(repoRoot, 'reports', 'orchestrator.log'), netFile: path.join(repoRoot, 'workspace', 'network-state.json') }) : null;
+
+const megaTalk = TALK ? createMegaTalk({ port: PORT }) : null;
 
 // Tombol keputusan owner (opt-in --enable-owner): Setujui/Tolak berPIN; semua keputusan tetap lewat decide() (ADR-0004).
 const owner = a.includes('--enable-owner') ? createOwner({ base: PAPERCLIP, port: PORT, repoRoot }) : null;
@@ -74,6 +77,7 @@ export const server = http.createServer(async (req, res) => {
     if (await inspector(req, res, u, J, sendBuffer)) return;
     if (owner && (await owner(req, res, u, J))) return;
     if (u.pathname === '/api/owner/info' && !owner) return J(res, 200, { enabled: false });
+    if (megaTalk && (await megaTalk(req, res, u, J))) return;
     if (talk && (await talk(req, res, u, J))) return;
     if (u.pathname === '/api/talk/info') return J(res, 200, { enabled: false });
     if (req.method !== 'GET') return J(res, 405, { error: 'Office View read-only' });

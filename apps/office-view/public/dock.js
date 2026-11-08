@@ -66,17 +66,20 @@ const refreshCurrent = () => { if (!state.open) return; if (state.tab === 'agent
 
 // ───────── Chat with Manager ─────────
 const chat = $('tab-chat');
+let division = ls.get('dock.division', 'edu') === 'mega' ? 'mega' : 'edu';
+const divSel = h('select', { id: 'cdiv', 'aria-label': 'Manager divisi', onchange: (e) => setDivision(e.target.value) }, h('option', { value: 'edu' }, 'Manager EdukasiAI'), h('option', { value: 'mega' }, 'Manager Mega Class'));
+divSel.value = division;
 const pipe = h('div', { id: 'pipe', class: 'pipe' }, '🏭 …');
 const thread = h('div', { id: 'thread', class: 'thread', 'aria-live': 'polite' });
 const status = h('div', { id: 'cstatus', class: 'cstatus' });
 const ta = h('textarea', { id: 'cta', rows: 1, maxlength: 4000, placeholder: info.enabled ? 'Tulis pesan untuk Manager…' : 'Chat tidak aktif (jalankan npm run office:talk)', disabled: !info.enabled });
 const fileIn = h('input', { type: 'file', accept: '.md,.txt,.json', hidden: true });
 const sendBtn = h('button', { type: 'button', class: 'send', onclick: () => send(), disabled: !info.enabled }, 'Kirim ➤');
-chat.append(pipe, thread, status,
+chat.append(divSel, pipe, thread, status,
   h('div', { class: 'composer' }, ta,
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'ghost', title: 'Unggah brief produksi (.md/.txt)', onclick: () => fileIn.click(), disabled: !info.enabled }, '📎 Brief'),
-      h('button', { type: 'button', class: 'ghost prod', title: 'Kirim isi kotak sebagai brief produksi penuh', onclick: () => produce(), disabled: !info.enabled }, '▶ Produksi'),
+      h('button', { type: 'button', class: 'ghost', id: 'cbrief', title: 'Unggah brief produksi (.md/.txt)', onclick: () => fileIn.click(), disabled: !info.enabled }, '📎 Brief'),
+      h('button', { type: 'button', class: 'ghost prod', id: 'cprod', title: 'Kirim isi kotak sebagai brief produksi penuh', onclick: () => produce(), disabled: !info.enabled }, '▶ Produksi'),
       sendBtn)), fileIn);
 
 function msg(kind, who, text, at) {
@@ -101,6 +104,7 @@ async function pollThread() {
 }
 async function send() {
   const text = ta.value.trim(); if (!text || !info.enabled) return;
+  if (division === 'mega') return sendMega(text);
   sendBtn.disabled = true; status.textContent = 'Mengirim…';
   const r = await fetch('/api/talk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, issueId }) }).catch(() => null);
   const j = r ? await r.json().catch(() => ({})) : {};
@@ -111,6 +115,21 @@ async function send() {
   issueId = j.issueId; status.textContent = 'Terkirim. Manager dibangunkan; balasan muncul di sini.';
   clearInterval(pollTimer); pollTimer = setInterval(pollThread, 4000); setTimeout(pollThread, 1500);
   setTimeout(() => { sendBtn.disabled = false; }, 5000);
+}
+async function sendMega(text) {
+  sendBtn.disabled = true; status.textContent = 'Mengirim…';
+  const r = await fetch('/api/mega-talk/message', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : {};
+  sendBtn.disabled = false;
+  if (!r || !r.ok) { status.textContent = `Gagal: ${j.error ?? 'tidak terhubung'}`; return; }
+  msg('me', 'Anda', text, Date.now()); ta.value = ''; ta.style.height = 'auto';
+  msg('system', j.kind === 'status' ? 'Status (instan)' : 'Manager Mega (kode)', j.answer, Date.now()); status.textContent = 'Dijawab/dicatat kode; tanpa kuota LLM.';
+}
+function setDivision(d) {
+  division = d === 'mega' ? 'mega' : 'edu'; ls.set('dock.division', division); divSel.value = division;
+  for (const id of ['cbrief', 'cprod']) $(id).hidden = division === 'mega';
+  ta.placeholder = division === 'mega' ? 'Arahan untuk Manager Mega Class (dicatat; atau tanya "sampai mana?")…' : 'Tulis pesan untuk Manager…';
+  pollPipe();
 }
 async function sendBrief(name, text) {
   status.textContent = 'Mengirim brief produksi…';
@@ -133,16 +152,18 @@ fileIn.addEventListener('change', async (e) => {
 });
 const STAGE_NAMES = ['Researcher', 'Verifier', 'Copywriter', 'Designer', 'QA'];
 async function pollPipe() {
+  if (division === 'mega') { const t = await jget('/api/mega-talk/status').catch(() => null); if (t) { pipe.textContent = '🏭 ' + t.text; pipe.dataset.phase = 'mega'; } return; }
   const p = await jget('/api/talk/pipeline').catch(() => null); if (!p) return;
   const stage = p.job && p.job.stageIndex >= 0 ? ` · tahap ${p.job.stageIndex + 1}/5 ${STAGE_NAMES[p.job.stageIndex]}` : '';
   pipe.textContent = p.job ? `🏭 ${p.job.identifier}: ${p.job.phase}${stage}${p.followers ? ` · +${p.followers} paralel` : ''}${p.queue ? ` · antrean ${p.queue}` : ''}` : `🏭 Tidak ada produksi berjalan${p.queue ? ` · antrean ${p.queue}` : ''}`;
   pipe.dataset.phase = p.job?.phase ?? 'idle';
 }
-pollPipe(); setInterval(() => { if (!document.hidden) pollPipe(); }, 10000);
+setDivision(division); setInterval(() => { if (!document.hidden) pollPipe(); }, 10000);
 
 // Pesan Manager untuk owner (rencana, analisis, pertanyaan) muncul di chat; id terakhir diingat agar tidak berulang.
 let outboxLast = Number(ls.get('outboxLast', 0)) || 0;
 async function pollOutbox() {
+  if (division === 'mega') return;
   const d = await jget('/api/talk/outbox?after=' + outboxLast).catch(() => null);
   for (const m of d?.messages ?? []) { msg('agent', m.from ?? 'Manager', m.text, m.at); outboxLast = Math.max(outboxLast, m.id); }
   if (d?.messages?.length) ls.set('outboxLast', outboxLast);
