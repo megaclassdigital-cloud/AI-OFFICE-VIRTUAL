@@ -68,6 +68,9 @@ function mirrorConfigured() {
   } catch { return false; }
 }
 
+/** Mega Class (ADR-0007): orkestrator dan publisher ikut menyala HANYA bila berkas workspace/agent/megaclass/autostart ada (owner menyalakan). Publisher tetap dijeda secara bawaan dan butuh approval owner. */
+const megaAutostart = () => existsSync(path.join(ROOT, 'workspace', 'agent', 'megaclass', 'autostart'));
+
 /** Definisi komponen. needsPaperclip: baru dinyalakan setelah Paperclip terbukti sehat (menghindari kegagalan awal). */
 const DEFS = [
   { key: 'office-view', label: 'Office View', needsPaperclip: false, match: 'apps/office-view/server.mjs', args: ['apps/office-view/server.mjs', '--port', String(PORT), '--paperclip', API, '--enable-talk', '--enable-owner', ...(PUBLIC ? ['--public'] : [])] },
@@ -75,6 +78,10 @@ const DEFS = [
   { key: 'failover', label: 'Failover model', needsPaperclip: true, match: 'scripts/manager-failover.mjs', args: ['scripts/manager-failover.mjs', '--watch'] },
   // Admin Publikasi (ADR-0005): kode tanpa LLM; hanya membaca berkas approval, jadi tidak butuh Paperclip. Mode dry-run/live diatur di workspace/agent/autopost/settings.json.
   { key: 'autopost', label: 'Admin Publikasi', needsPaperclip: false, deferBoot: true, match: 'scripts/autopost/worker.mjs', args: ['scripts/autopost/worker.mjs', '--watch'] },
+  ...(megaAutostart() ? [
+    { key: 'mega-orchestrator', label: 'Orkestrator Mega Class', needsPaperclip: true, match: 'scripts/megaclass/orchestrator.mjs', args: ['scripts/megaclass/orchestrator.mjs', '--watch'] },
+    { key: 'mega-publisher', label: 'Publisher Mega Class', needsPaperclip: false, deferBoot: true, match: 'scripts/megaclass/publish.mjs', args: ['scripts/megaclass/publish.mjs', '--watch'] },
+  ] : []),
   // Monitor kedua (Vercel): hanya dipasang bila MIRROR_URL dan MIRROR_INGEST_SECRET ada di .env. Hanya membaca, berprioritas rendah, dan menunda diri saat RAM menipis.
   ...(mirrorConfigured() ? [{ key: 'mirror', label: 'Monitor Vercel', needsPaperclip: false, deferBoot: true, match: 'scripts/mirror-publisher.mjs', args: ['scripts/mirror-publisher.mjs', '--watch'] }] : []),
 ];

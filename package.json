@@ -15,7 +15,11 @@
     "secret-scan": "node scripts/secret-scan.mjs",
     "office:talk": "node apps/office-view/server.mjs --port 3190 --paperclip http://127.0.0.1:3177 --enable-talk --open",
     "orchestrator": "node scripts/orchestrator.mjs --watch",
-    "failover": "node scripts/manager-failover.mjs --watch"
+    "failover": "node scripts/manager-failover.mjs --watch",
+    "mega:orchestrator": "node scripts/megaclass/orchestrator.mjs --watch",
+    "mega:status": "node scripts/megaclass/orchestrator.mjs --status",
+    "mega:publish-plan": "node scripts/megaclass/publish.mjs --plan",
+    "mega:metrics": "node scripts/megaclass/collect-metrics.mjs"
   },
   "devDependencies": {
     "ajv": "8.20.0",
