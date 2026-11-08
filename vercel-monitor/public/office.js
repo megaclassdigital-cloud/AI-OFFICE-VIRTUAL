@@ -6,7 +6,8 @@ const cv = document.getElementById('cv');
 // Kanvas digambar oleh CPU (willReadFrequently => tanpa percepatan GPU): laptop ini punya dua GPU (Intel HD 620 + AMD R5 M435, driver 2020) dan proses GPU peramban
 // berulang kali crash/beralih (layar patah-patah + bunyi "GPU restart"). Adegan 2D sederhana ini tidak butuh GPU, dan tidak ada tekstur besar yang diunggah ke GPU.
 const ctx = cv.getContext('2d', { alpha: false, willReadFrequently: true });
-const W = 1920, H = 1080, SC = 3, FW = 16, FH = 32, UP = 4, ZMIN = 1, ZMAX = 5;
+let W = 1920, H = 1080; // diganti ukuran dunia dari layout.canvas saat init
+const SC = 3, FW = 16, FH = 32, UP = 4, ZMIN = 1, ZMAX = 5;
 const $ = (id) => document.getElementById(id);
 
 const app = { layout: null, world: null, mode: 'live', paused: false, speed: 1, epoch: 0, seq: 0, connected: true, simClock: 0, simEvents: [], simIdx: 0, simEndAt: 0, bgCache: new Map(), wrapCache: new Map(), sprites: [], metrics: [], boardItems: [], boardImgs: new Map() };
@@ -68,6 +69,12 @@ function drawStatic(layout, mode, S = 1) {
   c.strokeStyle = '#4b5568'; c.lineWidth = 3; rr(c, bo.x - 14, bo.y - 14, bo.w + 28, bo.h + 28, 14); c.stroke();
   c.fillStyle = '#080b12'; c.fillRect(bo.x, bo.y, bo.w, bo.h);
   c.fillStyle = '#2b3140'; c.fillRect(bo.x + bo.w / 2 - 50, bo.y + bo.h + 14, 100, 10); c.fillRect(bo.x + bo.w / 2 - 80, bo.y + bo.h + 24, 160, 8); // kaki TV
+  for (const b2 of layout.boards2 ?? []) {
+    c.fillStyle = '#1b1f2b'; rr(c, b2.x - 14, b2.y - 14, b2.w + 28, b2.h + 28, 14); c.fill();
+    c.strokeStyle = '#4b5568'; c.lineWidth = 3; rr(c, b2.x - 14, b2.y - 14, b2.w + 28, b2.h + 28, 14); c.stroke();
+    c.fillStyle = '#080b12'; c.fillRect(b2.x, b2.y, b2.w, b2.h);
+    c.fillStyle = '#2b3140'; c.fillRect(b2.x + b2.w / 2 - 50, b2.y + b2.h + 14, 100, 10); c.fillRect(b2.x + b2.w / 2 - 80, b2.y + b2.h + 24, 160, 8);
+  }
   // redupkan ruang tanpa sumber data nyata
   for (const r of layout.rooms) {
     const lit = r.live || (r.liveInSim && mode === 'sim');
@@ -135,7 +142,7 @@ function drawThought(c, ch, placed = []) {
   const baseY = ch.y - FH * SC - 62;
   c.font = 'italic 600 13px "Segoe UI", sans-serif';
   const wkey = txt; let lines = app.wrapCache.get(wkey); if (!lines) { lines = wrap(c, txt, 250, 2); app.wrapCache.set(wkey, lines); if (app.wrapCache.size > 200) app.wrapCache.delete(app.wrapCache.keys().next().value); } const lh = 16;
-  const w = Math.max(...lines.map((l) => c.measureText(l).width)) + 22, h = lines.length * lh + 12, x = Math.max(8, Math.min(1920 - w - 8, ch.x - w / 2));
+  const w = Math.max(...lines.map((l) => c.measureText(l).width)) + 22, h = lines.length * lh + 12, x = Math.max(8, Math.min(W - w - 8, ch.x - w / 2));
   const rectAt = (yy) => ({ x, y: yy - h, w, h });
   const hit = (r1, r2) => r1.x < r2.x + r2.w && r1.x + r1.w > r2.x && r1.y < r2.y + r2.h && r1.y + r1.h > r2.y;
   let y = baseY;
@@ -156,6 +163,34 @@ function boardImg(path) {
   return e.ok ? e.im : null;
 }
 // TV: sampul tayangan terbaru + status. Hanya menggambar data yang dikembalikan server; klik membuka dashboard (tv.js).
+/** Papan Rencana Mega Class Digital: ringkasan rencana minggu terbaru + lead (data dari /api/inspect/megaclass, hanya teks). */
+function drawMegaBoard(c, b2) {
+  c.save(); c.textBaseline = 'middle'; c.textAlign = 'left';
+  c.font = '800 14px "Segoe UI", sans-serif'; c.fillStyle = '#9fb0cc'; c.fillText('📺 ' + (b2.title ?? 'PAPAN'), b2.x + 12, b2.y + 15);
+  const items = app.mega?.plan?.items ?? [];
+  const cx = b2.x + b2.w / 2;
+  if (!items.length) {
+    c.font = '600 16px "Segoe UI", sans-serif'; c.fillStyle = '#6b7a93'; c.textAlign = 'center';
+    c.fillText('Belum ada rencana', cx, b2.y + b2.h / 2 - 12); c.font = '500 13px "Segoe UI", sans-serif'; c.fillText('Manager menyusun rencana mingguan', cx, b2.y + b2.h / 2 + 14);
+  } else {
+    const wk = Object.keys(app.mega.plan.summary ?? {}).sort().at(-1); const s = app.mega.plan.summary[wk] ?? {};
+    c.font = '700 20px "Segoe UI", sans-serif'; c.fillStyle = '#e6eaf2'; c.fillText(wk + ' · ' + (s.total ?? 0) + ' konten', b2.x + 14, b2.y + 56);
+    c.font = '600 16px "Segoe UI", sans-serif'; c.fillStyle = '#60a5fa'; c.fillText('TOFU ' + (s.tofu ?? 0), b2.x + 14, b2.y + 96); c.fillStyle = '#facc15'; c.fillText('MOFU ' + (s.mofu ?? 0), b2.x + 110, b2.y + 96); c.fillStyle = '#4ade80'; c.fillText('BOFU ' + (s.bofu ?? 0), b2.x + 210, b2.y + 96);
+  }
+  // Baris status detail (dibaca dari /api/inspect/megaclass; hanya teks): jalur produksi, antrean owner, jadwal tayang.
+  const jobs = app.mega?.pipeline?.jobs ?? []; const live = jobs.filter((j) => ['queued', 'running', 'rendering'].includes(j.phase));
+  const STG = { scriptwriter: 'Scriptwriter', designer: 'Designer', 'video-editor': 'Video Editor', qa: 'QA' };
+  const waiting = (app.mega?.queue ?? []).filter((x) => x.status === 'menunggu').length; const posted = items.filter((i) => i.status === 'tayang').length;
+  const pv = app.mega?.publish; const lines = [
+    [live.length ? '⚙ ' + live.map((j) => j.id + ' ' + (j.phase === 'rendering' ? 'render kode' : STG[j.stage] ?? 'antre')).join(', ') : '⚙ tidak ada produksi berjalan', live.length ? '#60a5fa' : '#6b7a93'],
+    ['📥 Menunggu owner: ' + waiting + (jobs.some((j) => j.phase === 'blocked') ? ' · ⛔ ada yang terblokir' : ''), waiting ? '#facc15' : '#6b7a93'],
+    ['📣 Tayang: ' + posted + (pv ? (pv.settings?.paused ? ' · penerbitan DIJEDA' : pv.next ? ' · berikutnya ' + pv.next.id : '') : ''), '#4ade80'],
+  ];
+  c.font = '600 13px "Segoe UI", sans-serif'; lines.forEach(([t, col], i) => { c.fillStyle = col; c.fillText(t.slice(0, 44), b2.x + 14, b2.y + 128 + i * 24); });
+  const ls = app.mega?.leads?.summary;
+  c.font = '600 15px "Segoe UI", sans-serif'; c.fillStyle = '#9fb0cc'; c.textAlign = 'left'; c.fillText('Lead: ' + (ls?.total ?? 0) + ' · berkualitas ' + (ls?.qualified ?? 0), b2.x + 14, b2.y + b2.h - 22);
+  c.restore();
+}
 function drawBoardLive(c, bo) {
   c.save();
   c.textBaseline = 'middle';
@@ -203,7 +238,7 @@ function drawSpeech(c, ch) {
   c.font = '600 14px "Segoe UI", sans-serif';
   const lines = ch.bubble.text ? wrap(c, ch.bubble.text, 280, 3) : []; const lh = 18;
   const tw = lines.length ? Math.max(...lines.map((l) => c.measureText(l).width)) : 0;
-  const w = 56 + tw + (lines.length ? 12 : 0), h = Math.max(44, lines.length * lh + 14), x = Math.max(8, Math.min(1920 - w - 8, ch.x - w / 2));
+  const w = 56 + tw + (lines.length ? 12 : 0), h = Math.max(44, lines.length * lh + 14), x = Math.max(8, Math.min(W - w - 8, ch.x - w / 2));
   c.fillStyle = '#ffffff'; c.strokeStyle = '#1b2336'; c.lineWidth = 2; c.setLineDash([]);
   rr(c, x, y - h, w, h, 12); c.fill(); c.stroke();
   c.beginPath(); c.moveTo(ch.x - 8, y - 1); c.lineTo(ch.x + 8, y - 1); c.lineTo(ch.x, y + 10); c.closePath(); c.fill();
@@ -258,7 +293,7 @@ const zoomCenter = (factor) => { const r = cv.getBoundingClientRect(); zoomAt(r.
 function render() {
   const w = app.world; const L = app.layout;
   if (!w || !L) return;
-  const S = Math.min(2, Math.max(1, Math.ceil(cam.k - 0.01))); // dulu maks 3 (5760x3240 = 75 MB per mode); 2 cukup tajam dan 4x lebih kecil
+  const S = Math.min(2, 3840 / W, Math.max(1, Math.ceil(cam.k - 0.01))); // dulu maks 3 (5760x3240 = 75 MB per mode); 2 cukup tajam dan 4x lebih kecil
   const key = app.mode + '@' + S;
   if (!app.bgCache.has(key)) { for (const k of [...app.bgCache.keys()]) if (!k.endsWith('@' + S) || !k.startsWith(app.mode)) app.bgCache.delete(k); app.bgCache.set(key, drawStatic(L, app.mode, S)); }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#141824'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -277,6 +312,7 @@ function render() {
   // kartu di papan tayang
   const bo = L.board;
   if (app.mode === 'live') drawBoardLive(ctx, bo);
+  for (const b2 of L.boards2 ?? []) drawMegaBoard(ctx, b2);
   if (app.mode !== 'live') w.board.forEach((card, i) => { const bx = bo.x + 12 + (i % 2) * 142, by = bo.y + 12 + Math.floor(i / 2) * 76; ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, 130, 64); ctx.fillStyle = '#16a34a'; ctx.fillRect(bx, by, 130, 12); ctx.fillStyle = '#111'; ctx.font = '600 12px "Segoe UI"'; ctx.textBaseline = 'top'; ctx.fillText(trunc(card.title, 20), bx + 6, by + 18); ctx.fillText('siap posting ✓', bx + 6, by + 40); });
   // badge owner
   const b = L.ownerBox;
@@ -437,6 +473,7 @@ function startMirrorSaver() {
   setInterval(() => { if (!mirrorIdle && Date.now() - lastAct > 5 * 60_000) mirrorIdle = true; }, 15_000);
 }
 
+async function pollMega() { try { app.mega = await jget('/api/inspect/megaclass'); } catch { /* papan menampilkan keadaan kosong */ } }
 async function init() {
   // Peran dari server (gerbang akses): review = hanya-baca untuk klien; UI menyembunyikan panel yang tak berlaku, server tetap yang menegakkan.
   try {
@@ -446,6 +483,8 @@ async function init() {
     if (who.mirror) { document.documentElement.dataset.mirror = '1'; startMirrorSaver(); startMirrorBar(); }
   } catch { document.documentElement.dataset.role = 'owner'; }
   app.layout = await jget('/api/layout');
+  W = app.layout.canvas?.width ?? W; H = app.layout.canvas?.height ?? H; cam.cx = W / 2; cam.cy = H / 2; app.bgCache.clear();
+  document.documentElement.style.setProperty('--aspect', String(W / H));
   app.sprites = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => new Promise((res) => {
     const im = new Image();
     // perbesar UPx tanpa smoothing (piksel tetap tegas); diperkecil saat digambar dengan smoothing tinggi
@@ -459,6 +498,7 @@ async function init() {
   const slowMirror = document.documentElement.dataset.mirror === '1'; // monitor kedua: data berubah paling cepat tiap ~30 dtk, tak perlu 1 dtk
   setInterval(visible(pollLive), slowMirror ? 5000 : 1000);
   pollPublisher(); setInterval(visible(pollPublisher), slowMirror ? 45000 : 15000);
+  pollMega(); setInterval(visible(pollMega), slowMirror ? 60000 : 30000);
   pollAutonomy(); setInterval(visible(pollAutonomy), slowMirror ? 60000 : 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { pollLive(); pollPublisher(); pollAutonomy(); } });
   const pollBoard = async () => { try { app.boardItems = (await jget('/api/inspect/board?limit=3')).items ?? []; } catch { /* TV tetap menampilkan data terakhir */ } };
@@ -492,6 +532,7 @@ function hitTest(p) {
   if (best) return { type: 'agent', name: best.name, id: best.id, isOwner: !!best.isOwner };
   const tv = app.layout.board;
   if (tv && p.x >= tv.x - 16 && p.x <= tv.x + tv.w + 16 && p.y >= tv.y - 16 && p.y <= tv.y + tv.h + 34) return { type: 'board' };
+  for (const b2 of app.layout.boards2 ?? []) if (p.x >= b2.x - 16 && p.x <= b2.x + b2.w + 16 && p.y >= b2.y - 16 && p.y <= b2.y + b2.h + 34) return { type: 'board', room: b2.room };
   const b = app.layout.ownerBox;
   if (b && p.x >= b.x - 40 && p.x <= b.x + b.w + 30 && p.y >= b.y - 50 && p.y <= b.y + b.h + 24) return { type: 'approvals' };
   return null;

@@ -40,8 +40,9 @@ export function planPath(layout, from, to) {
 
 export function deskKeyOf(layout, agent) {
   const keys = new Set(layout.desks.map((d) => d.key));
-  const name = String(agent.name ?? '').toLowerCase();
+  const name = (agent.division === 'mega' ? 'mc-' : '') + String(agent.name ?? '').toLowerCase().replace(/s+/g, '-');
   if (keys.has(name)) return name;
+  if (agent.division === 'mega') return null; // agent Mega Class tanpa meja sendiri tidak boleh memakai meja EdukasiAI
   const viaRole = layout.roleToDeskKey[String(agent.role ?? '').toLowerCase()];
   return viaRole && keys.has(viaRole) ? viaRole : null;
 }
@@ -74,7 +75,7 @@ function ensureChar(world, ev) {
   if (!c) {
     const idx = world.chars.size;
     c = {
-      id: ev.agentId, name: ev.name ?? ev.agentId, role: ev.role ?? '', isOwner: false, sprite: idx % 6, slot: idx,
+      id: ev.agentId, name: ev.name ?? ev.agentId, role: ev.role ?? '', division: ev.division ?? null, duty: ev.division === 'mega', isOwner: false, sprite: idx % 6, slot: idx,
       deskKey: null, state: 'idle', issue: null, x: 0, y: 0, path: [], queue: [], carry: false, facing: 'down', bubble: null, wait: 0, wander: 6 + (idx % 5), clock: 0, moving: false,
     };
     c.deskKey = deskKeyOf(world.layout, c);
@@ -84,6 +85,7 @@ function ensureChar(world, ev) {
   }
   if (ev.name) c.name = ev.name;
   if (ev.role) c.role = ev.role;
+  if (ev.division) { c.division = ev.division; c.duty = ev.division === 'mega'; }
   c.deskKey = deskKeyOf(world.layout, c);
   return c;
 }

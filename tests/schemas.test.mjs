@@ -5,6 +5,7 @@
 // tanpa kasus uji, jadi aturan "minimal 2 kasus invalid per skema" tidak bisa dilupakan.
 
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { validate, assertValid, SchemaError, SCHEMA_NAMES } from '../schemas/validate.mjs';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -117,6 +118,10 @@ const valid = {
   'megaclass-lead': { id: '0123456789abcdef', at: '2026-11-06T03:00:00.000Z', platform: 'tiktok', content: 'MC-001', segment: 'kontraktor-bangunan', outcome: 'ngobrol', note: 'minta contoh company profile' },
 };
 
+const fx = (f) => JSON.parse(readFileSync(new URL(`../fixtures/megaclass/${f}`, import.meta.url), 'utf8'));
+valid['megaclass-design'] = fx('design-video.json');
+valid['megaclass-storyboard'] = fx('storyboard.json');
+
 valid['asset-requests'] = { requests: [{ slide: 1, file: 'openai-logo.png', kind: 'brand', brand: 'OpenAI', query: 'OpenAI official logo transparent background' }] };
 
 /** Kasus INVALID per skema: [nama, fungsi pengubah, potongan pesan/kata kunci yang harus muncul]. */
@@ -197,6 +202,14 @@ const invalid = {
     ['hook terlalu pendek', (d) => (d.hook = 'halo'), /fewer than 10|minLength|at least/],
     ['sumber bukti di luar enum', (d) => (d.proof.source = 'katanya'), /allowed values|enum/],
     ['adegan kurang dari 3', (d) => (d.video.scenes = d.video.scenes.slice(0, 2)), /fewer than 3|minItems|at least/],
+    ['properti tidak dikenal', (d) => (d.warna = 'x'), /tidak dikenal "warna"/],
+  ],
+  'megaclass-design': [
+    ['varian warna di luar enum', (d) => (d.colorVariant = 'ngawur'), /allowed values|enum/],
+    ['properti tidak dikenal', (d) => (d.warna = 'x'), /tidak dikenal "warna"/],
+  ],
+  'megaclass-storyboard': [
+    ['tipe adegan di luar enum', (d) => (d.scenes[0].type = 'aneh'), /allowed values|enum/],
     ['properti tidak dikenal', (d) => (d.warna = 'x'), /tidak dikenal "warna"/],
   ],
   'megaclass-lead': [

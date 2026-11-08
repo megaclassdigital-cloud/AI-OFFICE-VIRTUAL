@@ -3,6 +3,7 @@ import http from 'node:http';
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { STAGES } from '../scripts/megaclass/pipeline-core.mjs';
 
 // Paperclip palsu: hanya titik akhir yang dipakai orkestrator.
 function fakePaperclip() {
@@ -60,7 +61,7 @@ describe('orkestrator Mega Class (Paperclip palsu)', () => {
     put(f.brief, brief); review('Scriptwriter'); s = await orch.once(); expect(fp.last('Designer')).toBeTruthy(); expect(fp.last('Designer').description).toMatch(/carousel/);
     // Desain sah → render oleh kode
     put(f.design, designCarousel); review('Designer'); s = await orch.once(); expect(s.jobs[0].phase).toBe('rendering');
-    s = await orch.once(); expect(s.jobs[0].phase).toBe('running'); expect(s.jobs[0].stageIndex).toBe(2);
+    s = await orch.once(); expect(s.jobs[0].phase).toBe('running'); expect(s.jobs[0].stageIndex).toBe(STAGES.indexOf('qa'));
     const rr = JSON.parse(readFileSync(path.join(f.renderDir, 'render-result.json'), 'utf8')); expect(rr.ok).toBe(true); expect(rr.files).toHaveLength(3); expect(existsSync(path.join(f.renderDir, 'contact-sheet.png'))).toBe(true);
     expect(fp.last('QA').description).toMatch(/qa-result\.json/);
     // QA lolos → menunggu owner (BUKAN disetujui)
