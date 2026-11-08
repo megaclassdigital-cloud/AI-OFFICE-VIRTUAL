@@ -92,3 +92,28 @@ export function planningDescription({ context, week, ids, files, feedback = null
 export function planningFeedback(errors, attempt) {
   return `Draf ditolak kode (percobaan ${attempt}/${PLANNING.maxAttempts}):\n- ${errors.join('\n- ')}\nTulis ulang berkas draf yang SAMA.`;
 }
+
+/**
+ * Mesin status perencanaan (murni). pl: { phase: 'idle'|'running'|'blocked', startedMs, attempts, blockedMs }.
+ * facts: { nowMs, needed, week, stage: {status, failed, error}|null, draft: {ok, errors}|null }.
+ * Aksi: createPlanning {week, feedback?} | savePlan | block {reason}. Manager tidak pernah menyimpan rencana sendiri.
+ */
+export function decidePlanning(pl, facts) {
+  const p = { phase: 'idle', attempts: 0, ...pl }; const actions = [];
+  if (p.phase === 'blocked') { if (facts.nowMs - (p.blockedMs ?? 0) >= PLANNING.retryAfterBlockMs) { p.phase = 'idle'; p.attempts = 0; } else return { pl: p, actions }; }
+  if (p.phase === 'idle') { if (facts.needed) { p.phase = 'running'; p.startedMs = facts.nowMs; p.attempts = 0; p.issueId = null; actions.push({ type: 'createPlanning', week: facts.week }); } return { pl: p, actions }; }
+  const st = facts.stage; const d = facts.draft;
+  if (d && ['in_review', 'done', 'blocked'].includes(st?.status ?? 'in_review')) {
+    if (d.ok) { p.phase = 'idle'; p.issueId = null; actions.push({ type: 'savePlan' }); return { pl: p, actions }; }
+    p.attempts += 1;
+    if (p.attempts >= PLANNING.maxAttempts) { p.phase = 'blocked'; p.blockedMs = facts.nowMs; actions.push({ type: 'block', reason: `draf rencana ditolak ${p.attempts}x: ${(d.errors ?? []).join('; ').slice(0, 300)}` }); return { pl: p, actions }; }
+    p.issueId = null; p.startedMs = facts.nowMs; actions.push({ type: 'createPlanning', week: facts.week, feedback: planningFeedback(d.errors ?? [], p.attempts) }); return { pl: p, actions };
+  }
+  if (st?.failed) {
+    p.attempts += 1;
+    if (p.attempts >= PLANNING.maxAttempts) { p.phase = 'blocked'; p.blockedMs = facts.nowMs; actions.push({ type: 'block', reason: `Manager gagal ${p.attempts}x: ${String(st.error ?? '').slice(0, 200)}` }); return { pl: p, actions }; }
+    p.issueId = null; p.startedMs = facts.nowMs; actions.push({ type: 'createPlanning', week: facts.week }); return { pl: p, actions };
+  }
+  if (facts.nowMs - (p.startedMs ?? facts.nowMs) > PLANNING.timeoutMs && !['in_review', 'done'].includes(st?.status)) { p.phase = 'blocked'; p.blockedMs = facts.nowMs; actions.push({ type: 'block', reason: 'Manager melewati batas waktu perencanaan' }); }
+  return { pl: p, actions };
+}

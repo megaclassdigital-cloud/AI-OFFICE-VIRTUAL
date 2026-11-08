@@ -6,7 +6,9 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, copyFileSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MEGACLASS_DIR } from './leads.mjs';
+import { MEGACLASS_DIR, readLeads } from './leads.mjs';
+import { readMetrics } from './metrics.mjs';
+import { needsPlanning, decidePlanning, mergeDraft, nextIds, renderManagerContext, planningDescription } from './planning.mjs';
 import { readPlan, savePlan } from './plan-store.mjs';
 import { DEFAULT_RULES } from './plan-core.mjs';
 import { validate } from '../../schemas/validate.mjs';
@@ -148,8 +150,64 @@ async function applyActions(job, actions, plan) {
   }
 }
 
+export const DRAFT_FILE = path.join(MEGACLASS_DIR, 'plan-draft.json');
+export const NOTES_FILE = path.join(MEGACLASS_DIR, 'manager-notes.jsonl');
+
+async function createPlanningIssue(week, feedback, plan) {
+  const { company, agents, project } = await context();
+  const ag = agents.find((x) => x.name === 'Manager'); if (!ag) throw new Error('agent Manager tidak ada');
+  const config = loadConfig();
+  const description = planningDescription({ context: renderManagerContext({ items: plan, metricRows: readMetrics(), leads: readLeads(), config }), week, ids: nextIds(plan, 4), files: { draft: DRAFT_FILE, schema: path.join(ROOT, 'schemas', 'megaclass-plan.json') }, feedback, config });
+  const made = await j(`/companies/${company.id}/issues`, jb('POST', { title: `Rencana konten ${week} (${new Date().toISOString().slice(11, 19)})`, description, status: 'todo', projectId: project.id, assigneeAgentId: ag.id }));
+  let id = made?.id;
+  if (!id) { const all = await j(`/companies/${company.id}/issues`).catch(() => []); id = (Array.isArray(all) ? all : all?.issues ?? []).filter((x) => String(x.title ?? '').startsWith(`Rencana konten ${week} (`) && !['cancelled', 'done'].includes(x.status)).sort((p, q) => Date.parse(q.createdAt ?? 0) - Date.parse(p.createdAt ?? 0))[0]?.id; }
+  if (!id) throw new Error('issue perencanaan tidak terbaca setelah dibuat');
+  log(`perencanaan ${week}: Manager diminta menyusun rencana`);
+  return id;
+}
+
+async function planningFacts(pl, plan, nowMs) {
+  const need = needsPlanning(plan, new Date(nowMs));
+  const facts = { nowMs, needed: need.needed, week: need.week, stage: null, draft: null };
+  if (pl.phase !== 'running' || !pl.issueId) return facts;
+  const issue = await j(`/issues/${pl.issueId}`); const { company } = await context();
+  const runs = await j(`/companies/${company.id}/heartbeat-runs?limit=60`).catch(() => []);
+  const mine = (Array.isArray(runs) ? runs : []).filter((r) => r.agentId === issue.assigneeAgentId && Date.parse(r.startedAt ?? r.createdAt ?? 0) >= (pl.startedMs ?? 0) - 5000);
+  const active = mine.some((r) => ['running', 'queued'].includes(r.status)); const last = mine.find((r) => !['cancelled', 'scheduled_retry'].includes(r.status));
+  const failed = !active && !!last && ['failed', 'error', 'timed_out'].includes(last.status) && !['in_review', 'done'].includes(issue.status);
+  facts.stage = { status: issue.status, failed, error: failed ? last.error : undefined };
+  if (existsSync(DRAFT_FILE)) {
+    const st = statSync(DRAFT_FILE);
+    if (st.mtimeMs >= (pl.startedMs ?? 0) - 5000 && (['in_review', 'done', 'blocked'].includes(issue.status) || nowMs - st.mtimeMs >= 45_000)) {
+      const raw = readJson(DRAFT_FILE); const r = raw ? mergeDraft(plan, Array.isArray(raw) ? raw : raw.items) : { ok: false, errors: ['plan-draft.json bukan JSON yang valid'] };
+      facts.draft = { ok: r.ok, errors: r.errors, items: r.items, notes: raw?.notes };
+      if (facts.draft && !['in_review', 'done', 'blocked'].includes(issue.status)) facts.stage.status = 'in_review';
+    }
+  }
+  return facts;
+}
+
+async function planningTick(state, plan, nowMs) {
+  state.planning ??= { phase: 'idle', attempts: 0 };
+  const facts = await planningFacts(state.planning, plan, nowMs);
+  const { pl, actions } = decidePlanning(state.planning, facts);
+  Object.assign(state.planning, pl);
+  for (const act of actions) {
+    if (DRY) { log('[dry-run] perencanaan ' + JSON.stringify(act).slice(0, 160)); continue; }
+    if (act.type === 'createPlanning') { if (existsSync(DRAFT_FILE)) { mkdirSync(path.join(MEGACLASS_DIR, 'arsip-draf'), { recursive: true }); copyFileSync(DRAFT_FILE, path.join(MEGACLASS_DIR, 'arsip-draf', `draf-${Date.now()}.json`)); unlinkSync(DRAFT_FILE); } state.planning.issueId = await createPlanningIssue(act.week, act.feedback ?? null, plan); state.planning.startedMs = Date.now(); }
+    else if (act.type === 'savePlan') {
+      const r = savePlan(facts.draft.items, { rules: { ...DEFAULT_RULES } });
+      if (!r.saved) { log('rencana gagal disimpan: ' + r.errors.join('; ')); state.planning.phase = 'idle'; continue; }
+      if (facts.draft.notes) { mkdirSync(MEGACLASS_DIR, { recursive: true }); writeFileSync(NOTES_FILE, JSON.stringify({ at: new Date().toISOString(), notes: String(facts.draft.notes).slice(0, 2000) }) + '\n', { flag: 'a' }); }
+      mkdirSync(path.join(MEGACLASS_DIR, 'arsip-draf'), { recursive: true }); copyFileSync(DRAFT_FILE, path.join(MEGACLASS_DIR, 'arsip-draf', `diterima-${Date.now()}.json`)); unlinkSync(DRAFT_FILE);
+      log(`rencana diterima kode: ${facts.draft.items.length - plan.length} butir baru`);
+    } else if (act.type === 'block') log('perencanaan DIBLOKIR: ' + act.reason);
+  }
+}
+
 export async function once() {
-  const state = readState(); const plan = readPlan(); const nowMs = Date.now();
+  const state = readState(); let plan = readPlan(); const nowMs = Date.now();
+  await planningTick(state, plan, nowMs); plan = readPlan();
   // Mulai konten baru bila slot kosong.
   for (const p of pickNext(plan, state.jobs)) { state.jobs.push(newJob({ id: p.id, nowMs })); log(`${p.id}: masuk jalur produksi`); }
   for (const job of state.jobs) {

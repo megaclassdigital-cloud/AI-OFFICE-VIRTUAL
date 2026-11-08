@@ -73,3 +73,26 @@ describe('perencanaan', () => {
     const d = planningDescription({ context: ctx, week: '2026-W46', ids: ['MC-010'], files: { draft: 'd.json', schema: 's.json' } }); expect(d).toMatch(/MC-010/); expect(d).toMatch(/=== DATA/);
   });
 });
+
+import { decidePlanning, PLANNING } from '../scripts/megaclass/planning.mjs';
+describe('mesin status perencanaan', () => {
+  const T = 5_000_000;
+  it('idle→meminta Manager hanya bila perlu', () => {
+    expect(decidePlanning({}, { nowMs: T, needed: false }).actions).toEqual([]);
+    const r = decidePlanning({}, { nowMs: T, needed: true, week: '2026-W46' }); expect(r.pl.phase).toBe('running'); expect(r.actions[0]).toMatchObject({ type: 'createPlanning', week: '2026-W46' });
+  });
+  it('draf sah → savePlan; tidak sah → ulang berumpan balik, lalu blokir, lalu coba lagi setelah jeda', () => {
+    const run = { phase: 'running', startedMs: T, attempts: 0, issueId: 'i1' };
+    expect(decidePlanning(run, { nowMs: T, stage: { status: 'in_review' }, draft: { ok: true } }).actions[0].type).toBe('savePlan');
+    let r = decidePlanning(run, { nowMs: T, week: 'W', stage: { status: 'in_review' }, draft: { ok: false, errors: ['id ganda'] } });
+    expect(r.actions[0].feedback).toMatch(/id ganda/); expect(r.pl.attempts).toBe(1);
+    r = decidePlanning({ ...run, attempts: PLANNING.maxAttempts - 1 }, { nowMs: T, stage: { status: 'in_review' }, draft: { ok: false, errors: ['x'] } }); expect(r.pl.phase).toBe('blocked');
+    expect(decidePlanning(r.pl, { nowMs: T + 1000, needed: true, week: 'W' }).actions).toEqual([]);
+    expect(decidePlanning(r.pl, { nowMs: T + PLANNING.retryAfterBlockMs + 1, needed: true, week: 'W' }).actions[0].type).toBe('createPlanning');
+  });
+  it('Manager gagal / melewati waktu', () => {
+    const run = { phase: 'running', startedMs: T, attempts: 0 };
+    expect(decidePlanning(run, { nowMs: T, stage: { status: 'in_progress', failed: true, error: 'x' } }).actions[0].type).toBe('createPlanning');
+    expect(decidePlanning(run, { nowMs: T + PLANNING.timeoutMs + 1, stage: { status: 'in_progress' } }).pl.phase).toBe('blocked');
+  });
+});

@@ -78,3 +78,25 @@ describe('orkestrator Mega Class (Paperclip palsu)', () => {
     expect(existsSync(path.join(f.dir, 'arsip'))).toBe(true);
   }, 60_000);
 });
+
+describe('perencanaan oleh Manager', () => {
+  it('Manager diminta → draf sah diterima KODE → rencana bertambah; draf buruk ditolak dengan umpan balik', async () => {
+    const store = await import('../scripts/megaclass/plan-store.mjs');
+    const planning = await import('../scripts/megaclass/planning.mjs');
+    // antrean "rencana" habis → Manager diminta
+    const items = store.readPlan().map((i) => ({ ...i, status: 'tayang' })); expect(store.savePlan(items).saved).toBe(true);
+    const now = Date.now(); const week = planning.needsPlanning(items, new Date(now)).week;
+    let s = await orch.once(); expect(s.planning.phase).toBe('running'); const mgr = fp.last('Rencana konten'); expect(mgr.description).toMatch(/=== DATA/); expect(mgr.description).toMatch(new RegExp(`minggu ${week}`));
+    const ids = planning.nextIds(items, 4);
+    const mk = (id, funnel, cta, style) => ({ id, week, platforms: ['tiktok'], funnel, segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', style, cta, hypothesis: plan.hypothesis });
+    // draf buruk: 4 butir tanpa BOFU
+    writeFileSync(orch.DRAFT_FILE, JSON.stringify({ items: [mk(ids[0], 'tofu', 'follow', 'edukasi'), mk(ids[1], 'tofu', 'follow', 'edukasi'), mk(ids[2], 'mofu', 'simpan', 'bukti'), mk(ids[3], 'mofu', 'simpan', 'bukti')] }));
+    mgr.status = 'in_review'; s = await orch.once();
+    const again = fp.last('Rencana konten'); expect(again.id).not.toBe(mgr.id); expect(again.description).toMatch(/minimal 1 konten BOFU/); expect(store.readPlan().filter((i) => i.status === 'rencana')).toHaveLength(0);
+    // draf sah
+    writeFileSync(orch.DRAFT_FILE, JSON.stringify({ notes: 'belum cukup data', items: [mk(ids[0], 'tofu', 'follow', 'edukasi'), mk(ids[1], 'tofu', 'follow', 'edukasi'), mk(ids[2], 'mofu', 'simpan', 'bukti'), mk(ids[3], 'bofu', 'wa', 'lead')] }));
+    again.status = 'in_review'; s = await orch.once();
+    const queued = store.readPlan().filter((i) => i.status === 'rencana'); expect(queued.length).toBeGreaterThanOrEqual(2); expect(s.planning.phase).toBe('idle');
+    expect(existsSync(orch.NOTES_FILE)).toBe(true);
+  }, 60_000);
+});
