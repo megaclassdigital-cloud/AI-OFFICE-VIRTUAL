@@ -177,6 +177,16 @@ function drawMegaBoard(c, b2) {
     c.font = '700 20px "Segoe UI", sans-serif'; c.fillStyle = '#e6eaf2'; c.fillText(wk + ' · ' + (s.total ?? 0) + ' konten', b2.x + 14, b2.y + 56);
     c.font = '600 16px "Segoe UI", sans-serif'; c.fillStyle = '#60a5fa'; c.fillText('TOFU ' + (s.tofu ?? 0), b2.x + 14, b2.y + 96); c.fillStyle = '#facc15'; c.fillText('MOFU ' + (s.mofu ?? 0), b2.x + 110, b2.y + 96); c.fillStyle = '#4ade80'; c.fillText('BOFU ' + (s.bofu ?? 0), b2.x + 210, b2.y + 96);
   }
+  // Baris status detail (dibaca dari /api/inspect/megaclass; hanya teks): jalur produksi, antrean owner, jadwal tayang.
+  const jobs = app.mega?.pipeline?.jobs ?? []; const live = jobs.filter((j) => ['queued', 'running', 'rendering'].includes(j.phase));
+  const STG = { scriptwriter: 'Scriptwriter', designer: 'Designer', 'video-editor': 'Video Editor', qa: 'QA' };
+  const waiting = (app.mega?.queue ?? []).filter((x) => x.status === 'menunggu').length; const posted = items.filter((i) => i.status === 'tayang').length;
+  const pv = app.mega?.publish; const lines = [
+    [live.length ? '⚙ ' + live.map((j) => j.id + ' ' + (j.phase === 'rendering' ? 'render kode' : STG[j.stage] ?? 'antre')).join(', ') : '⚙ tidak ada produksi berjalan', live.length ? '#60a5fa' : '#6b7a93'],
+    ['📥 Menunggu owner: ' + waiting + (jobs.some((j) => j.phase === 'blocked') ? ' · ⛔ ada yang terblokir' : ''), waiting ? '#facc15' : '#6b7a93'],
+    ['📣 Tayang: ' + posted + (pv ? (pv.settings?.paused ? ' · penerbitan DIJEDA' : pv.next ? ' · berikutnya ' + pv.next.id : '') : ''), '#4ade80'],
+  ];
+  c.font = '600 13px "Segoe UI", sans-serif'; lines.forEach(([t, col], i) => { c.fillStyle = col; c.fillText(t.slice(0, 44), b2.x + 14, b2.y + 128 + i * 24); });
   const ls = app.mega?.leads?.summary;
   c.font = '600 15px "Segoe UI", sans-serif'; c.fillStyle = '#9fb0cc'; c.textAlign = 'left'; c.fillText('Lead: ' + (ls?.total ?? 0) + ' · berkualitas ' + (ls?.qualified ?? 0), b2.x + 14, b2.y + b2.h - 22);
   c.restore();

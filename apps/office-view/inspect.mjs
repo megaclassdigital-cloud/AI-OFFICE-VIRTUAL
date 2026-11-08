@@ -9,7 +9,8 @@ import { groupByPeriod, perContent, dayOf } from '../../scripts/usage-core.mjs';
 import { loadQueue } from '../../scripts/engagement/reply-queue.mjs';
 import { readPlan, summarizePlan } from '../../scripts/megaclass/plan-store.mjs';
 import { readLeads, summarizeLeads, MEGACLASS_DIR } from '../../scripts/megaclass/leads.mjs';
-import { ownerQueue, publishView } from '../../scripts/megaclass/owner-gate.mjs';
+import { ownerQueue, publishView, readDecisions, readLedger } from '../../scripts/megaclass/owner-gate.mjs';
+import { STAGES } from '../../scripts/megaclass/pipeline-core.mjs';
 import { readMetrics, latestMetrics, diagnose } from '../../scripts/megaclass/metrics.mjs';
 import { experimentReport, needsPlanning } from '../../scripts/megaclass/planning.mjs';
 import { CONTENT_RE, RUN_KEY_RE, runDirOf, runKeyFor, latestRunKey, listRevisions, masterIdentifierOf, labelOf, revisionOf } from '../../scripts/run-registry.mjs';
@@ -169,11 +170,25 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
     return { status: 200, body: {
       plan: { items, summary: summarizePlan(items) },
       leads: { summary: leadSum, recent: leads.slice(-10).reverse() },
-      pipeline: { jobs: (state.jobs ?? []).map((x) => ({ id: x.id, phase: x.phase, stage: x.phase === 'running' ? ['scriptwriter', 'designer', 'qa'][x.stageIndex] ?? null : null, qaLoops: x.qaLoops ?? 0, remaining: x.remaining ?? [], blockReason: x.blockReason ?? null, history: (x.history ?? []).slice(-4) })), planning: { ...(state.planning ?? { phase: 'idle' }), needed: need.needed, week: need.week } },
+      pipeline: { jobs: (state.jobs ?? []).map((x) => ({ id: x.id, phase: x.phase, stage: x.phase === 'running' ? STAGES[x.stageIndex] ?? null : null, qaLoops: x.qaLoops ?? 0, remaining: x.remaining ?? [], blockReason: x.blockReason ?? null, history: (x.history ?? []).slice(-4) })), planning: { ...(state.planning ?? { phase: 'idle' }), needed: need.needed, week: need.week } },
       queue: ownerQueue({ plan: items }),
       results: { metrics: latest.slice(-30), diagnosis: diagnose(items, rows, leadSum.byContent), experiments: experimentReport(items, rows, leadSum.byContent), managerNotes: notes },
       publish: publishView({ plan: items }),
     } };
+  }
+  /** Semua keluaran satu konten Mega Class (brief, desain/storyboard, QA, hasil render, keputusan, ledger) untuk tab TV per agen. Hanya dibaca. */
+  async function megaContentView(id) {
+    if (!/^MC-[0-9]{3,4}$/.test(id ?? '')) return { status: 400, body: { error: 'kode konten tidak valid' } };
+    const dir = path.join(MEGACLASS_DIR, 'runs', id); const item = readPlan().find((x) => x.id === id) ?? null;
+    if (!item) return { status: 404, body: { error: 'konten tidak ada di rencana' } };
+    const J = (f) => readJsonSafe(path.join(dir, f));
+    const render = await readJsonSafe(path.join(dir, 'render', 'render-result.json'));
+    const state = (await readJsonSafe(path.join(MEGACLASS_DIR, 'pipeline-state.json'))) ?? { jobs: [] };
+    const job = (state.jobs ?? []).find((x) => x.id === id) ?? null;
+    let archive = []; try { archive = (await readdir(path.join(dir, 'arsip'))).slice(-12); } catch { /* belum ada */ }
+    return { status: 200, body: { id, item, job: job ? { phase: job.phase, stage: job.phase === 'running' ? STAGES[job.stageIndex] ?? null : null, qaLoops: job.qaLoops ?? 0, blockReason: job.blockReason ?? null, remaining: job.remaining ?? [], history: (job.history ?? []).slice(-8) } : null,
+      brief: await J('brief.json'), design: await J('design.json'), storyboard: await J('storyboard.json'), qa: await J('qa-result.json'), checks: await J('checks.json'), render,
+      video: Boolean(render?.video), decisions: readDecisions().filter((d) => d.content === id || d.id === id).slice(-6), ledger: readLedger().filter((e) => e.content === id).slice(-6), archive } };
   }
   async function repliesView() {
     const dir = path.join(outputRoot, 'engagement');
@@ -361,6 +376,7 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
       else if (p === '/api/inspect/autonomy') r = await autonomyView();
       else if (p === '/api/inspect/replies') r = await repliesView();
       else if (p === '/api/inspect/megaclass') r = await megaclassView();
+      else if (p === '/api/inspect/megacontent') r = await megaContentView(q('id'));
       else if (p === '/api/inspect/megavideo') {
         const id = q('id'); const abs = /^MC-[0-9]{3,4}$/.test(id) ? path.join(MEGACLASS_DIR, 'runs', id, 'render', 'video.webm') : null;
         const st = abs ? await stat(abs).catch(() => null) : null;

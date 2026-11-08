@@ -27,3 +27,6 @@ Menolak (catatan SPESIFIK: slide/adegan mana, apa masalahnya, perbaikan yang dim
 
 ## Larangan
 Jangan mengubah isi sendiri. Jangan meloloskan paket yang gagal cek kode. QA tidak memutuskan approval: approval hanya owner.
+
+## Video faceless
+Untuk video-faceless yang diperiksa adalah storyboard.json (bukan design.json) dan hasil render adegan di folder render (frame kunci dan contact-sheet). Bila perlu perbaikan rancangan video, isi returnTo "designer": kode mengarahkannya ke Video Editor.

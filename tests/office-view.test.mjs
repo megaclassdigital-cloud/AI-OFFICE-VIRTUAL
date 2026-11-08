@@ -39,11 +39,13 @@ describe('denah (layout.json)', () => {
     expect(roomAt(layout, layout.ownerSeat)?.id).toBe('edu');
     expect(roomAt(layout, layout.ownerDrop)?.id).toBe('edu');
   });
-  it('semua ruang hidup (Mega Class punya 4 meja agent sendiri), dan tiap ruang punya TV', () => {
+  it('semua ruang hidup (Mega Class punya 5 meja agent sendiri), dan tiap ruang punya TV (Mega: tepat satu)', () => {
     expect(layout.rooms.filter((r) => !r.live).map((r) => r.id)).toEqual([]);
-    expect(layout.desks.filter((d) => d.room === 'mega').map((d) => d.key).sort()).toEqual(['mc-designer', 'mc-manager', 'mc-qa', 'mc-scriptwriter']);
+    expect(layout.desks.filter((d) => d.room === 'mega').map((d) => d.key).sort()).toEqual(['mc-designer', 'mc-manager', 'mc-qa', 'mc-scriptwriter', 'mc-video-editor']);
     const inRoom = (t, r) => t.x >= r.x && t.x + t.w <= r.x + r.w && t.y >= r.y && t.y + t.h <= r.y + r.h;
-    for (const r of layout.rooms) expect([layout.board, ...layout.tvs].some((t) => inRoom(t, r)), r.id).toBe(true);
+    for (const r of layout.rooms) expect([layout.board, ...layout.tvs, ...(layout.boards2 ?? [])].some((t) => inRoom(t, r)), r.id).toBe(true);
+    const mega = layout.rooms.find((r) => r.id === 'mega');
+    expect([...layout.tvs, ...(layout.boards2 ?? [])].filter((t) => inRoom(t, mega))).toHaveLength(1);
   });
   it('lajur: tiap meja punya stand yang bebas dari meja lain (agent tidak menembus furnitur)', () => {
     const hit = (p, d) => p.x > d.x - 20 && p.x < d.x + d.w + 20 && p.y > d.y - 10 && p.y < d.y + d.h + 20;

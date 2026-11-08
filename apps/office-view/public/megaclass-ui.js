@@ -11,7 +11,7 @@ function h(tag, attrs = {}, ...kids) {
 const FUNNEL = { tofu: ['TOFU · perhatian', 'run'], mofu: ['MOFU · kepercayaan', 'warn'], bofu: ['BOFU · ajakan', 'ok'] };
 const OUTCOMES = ['baru', 'ngobrol', 'penawaran', 'deal', 'tidak-cocok'];
 const PHASE = { queued: 'antre', running: 'dikerjakan', rendering: 'dirender kode', awaiting_owner: 'menunggu owner', approved: 'disetujui', done: 'selesai', blocked: 'TERBLOKIR' };
-const STAGE = { scriptwriter: 'Scriptwriter', designer: 'Designer', qa: 'QA' };
+const STAGE = { scriptwriter: 'Scriptwriter', designer: 'Designer', 'video-editor': 'Video Editor', qa: 'QA' };
 const chip = (t, tone = '') => h('span', { class: `tv-chip ${tone}` }, t);
 const card = (...k) => h('div', { class: 'tv-card' }, ...k);
 const imgUrl = (id, f) => `/api/inspect/image?path=${encodeURIComponent(`megaclass/runs/${id}/render/${f}`)}`;

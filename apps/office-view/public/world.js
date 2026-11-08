@@ -40,7 +40,7 @@ export function planPath(layout, from, to) {
 
 export function deskKeyOf(layout, agent) {
   const keys = new Set(layout.desks.map((d) => d.key));
-  const name = (agent.division === 'mega' ? 'mc-' : '') + String(agent.name ?? '').toLowerCase();
+  const name = (agent.division === 'mega' ? 'mc-' : '') + String(agent.name ?? '').toLowerCase().replace(/s+/g, '-');
   if (keys.has(name)) return name;
   if (agent.division === 'mega') return null; // agent Mega Class tanpa meja sendiri tidak boleh memakai meja EdukasiAI
   const viaRole = layout.roleToDeskKey[String(agent.role ?? '').toLowerCase()];

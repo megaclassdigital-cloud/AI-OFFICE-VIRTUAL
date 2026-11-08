@@ -214,3 +214,11 @@ Label: `AUTO` (mudah dibalik) · `REVIEW-OWNER` (owner perlu melihat di laporan 
 - Profil harian owner tidak dapat dikendalikan (Chrome 136+); login ke Instagram dan TikTok dilakukan owner sekali di profil otomatis merek.
 - Biaya membalik: rendah
 - Label: REVIEW-OWNER
+
+## D-025 — Mega Class: Video Editor (LLM kreatif) terpisah dari Designer, storyboard dirender kode, gaya terang selaras akun (2026-11-08)
+- Sumber: instruksi owner (8 Nov 2026). Contoh acuan: reel motion graphic faceless (hook, angka berhitung naik, diagram, subtitle bersorot, palet berganti per adegan). Gaya carousel disesuaikan dengan akun Instagram megaclassdigital yang terang (latar putih kebiruan, judul biru tebal, aksen cyan).
+- Video faceless dikerjakan agen BARU "Video Editor" (LLM, kreatif) yang menulis storyboard.json (schemas/megaclass-storyboard.json). Designer tetap untuk carousel/desain tunggal. Kode memvalidasi (scripts/megaclass/storyboard-checks.mjs: batas karakter, angka hanya dari brief, pola terlarang, kontras, durasi, adegan pertama hook, terakhir cta) dan merender (scripts/megaclass/video-scenes.mjs + scene-page.js: animasi deterministik, cek gambar beku/kosong). Video Editor tidak memegang approval, render, status, atau penerbitan.
+- Skill storytelling-short (divisions/megaclassdigital/skills/) disusun ulang dari METODE repo MIT pihak ketiga (hanya daftar periksa; tidak ada kode/aset disalin dan tidak ada yang diunduh atau dijalankan). Skill pihak ketiga itu sendiri TIDAK dipasang: pipeline 3D berat, menyuruh agen jalan tanpa konfirmasi, dan mengirim gambar ke model luar.
+- Keluaran video masih WebM (Playwright recordVideo). MP4 untuk Instagram Reels belum ada (ffmpeg belum tersedia); video-faceless tetap hanya ke TikTok. Narasi suara belum ada (TTS belum tersedia); subtitle bersorot tampil di layar.
+- Biaya membalik: rendah (modul, skema, dan agen baru; Designer tidak berubah)
+- Label: REVIEW-OWNER

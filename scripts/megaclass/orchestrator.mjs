@@ -41,7 +41,7 @@ export const writeState = (s, file = STATE_FILE) => { mkdirSync(path.dirname(fil
 
 export function filesFor(id) {
   const d = runDir(id);
-  return { dir: d, brief: path.join(d, 'brief.json'), design: path.join(d, 'design.json'), storyboard: path.join(d, 'storyboard.json'), qa: path.join(d, 'qa-result.json'), renderDir: path.join(d, 'render'), checks: path.join(d, 'checks.json'), templates: path.join(BRAND_DIR, 'templates.json') };
+  return { dir: d, brief: path.join(d, 'brief.json'), design: path.join(d, 'design.json'), storyboard: path.join(d, 'storyboard.json'), qa: path.join(d, 'qa-result.json'), renderDir: path.join(d, 'render'), checks: path.join(d, 'checks.json'), templates: path.join(BRAND_DIR, 'templates.json'), skill: path.join(BRAND_DIR, '..', 'skills', 'storytelling-short', 'SKILL.md') };
 }
 const outFile = (id, stage) => path.join(runDir(id), STAGE_OUTPUT[stage].file);
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8').replace(/^﻿/, '')); } catch { return null; } };

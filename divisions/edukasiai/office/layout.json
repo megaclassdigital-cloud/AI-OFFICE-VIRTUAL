@@ -288,6 +288,26 @@
         "x": 2230,
         "y": 242
       }
+    },
+    {
+      "key": "mc-video-editor",
+      "room": "mega",
+      "label": "VIDEO · EDITOR",
+      "tint": "#f472b6",
+      "desk": {
+        "x": 1420,
+        "y": 320,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 1495,
+        "y": 412
+      },
+      "stand": {
+        "x": 1600,
+        "y": 412
+      }
     }
   ],
   "roleToDeskKey": {
@@ -382,27 +402,6 @@
       "w": 200,
       "h": 64,
       "text": "RAPAT"
-    },
-    {
-      "x": 1440,
-      "y": 330,
-      "w": 160,
-      "h": 90,
-      "text": "TOFU"
-    },
-    {
-      "x": 1700,
-      "y": 330,
-      "w": 160,
-      "h": 90,
-      "text": "MOFU"
-    },
-    {
-      "x": 1960,
-      "y": 330,
-      "w": 160,
-      "h": 90,
-      "text": "BOFU"
     }
   ],
   "bugSlots": [
@@ -476,7 +475,7 @@
       "y": 120,
       "w": 340,
       "h": 240,
-      "title": "PAPAN RENCANA"
+      "title": "PAPAN TAYANG"
     }
   ]
 }
