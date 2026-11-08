@@ -78,7 +78,7 @@ function open(room) {
   const mega = (room ?? focusRoom) === 'mega';
   if (mega !== (st.mode === 'mega')) { st.mode = mega ? 'mega' : 'edu'; st.tab = mega ? 'megaclass' : 'all'; setTabList(mega ? MEGA_TABS : TABS); sel.replaceChildren(); st.prod = null; st.sig = ''; }
   titleEl.textContent = mega ? '📺 PAPAN TAYANG · MEGA CLASS' : '📺 PAPAN TAYANG';
-  overlay.hidden = false; load(true); if (!mega) loadBlocked();
+  overlay.hidden = false; retryBar.hidden = true; load(true); if (!mega) loadBlocked();
 }
 function close() { overlay.hidden = true; main.replaceChildren(); stages.replaceChildren(); st.sig = ''; st.bsig = ''; freeThumbs(); } // melepas gambar terdekode dari memori
 addEventListener('office:select', (e) => { if (e.detail?.type === 'board') open(e.detail.room ?? 'edu'); });
@@ -434,6 +434,7 @@ function qa(d) {
 // Konten terblokir (merah): satu tombol konfirmasi untuk mengulang semuanya. Hanya mengantrekan retry (aman, tanpa PIN); orkestrator menerapkannya saat ada slot.
 let retrySkip = ''; let leaveNote = '';
 async function loadBlocked() {
+  if (st.mode === 'mega') { retryBar.hidden = true; return; } // blokir EdukasiAI tidak ditampilkan di TV Mega Class
   let d = null; try { d = await jget('/api/owner/blocked'); } catch { /* owner belum aktif */ }
   const todo = (d?.blocked ?? []).filter((b) => !b.queued); const waiting = (d?.blocked ?? []).filter((b) => b.queued);
   const sig = todo.map((b) => b.identifier).join(',');
