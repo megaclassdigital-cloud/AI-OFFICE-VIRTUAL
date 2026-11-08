@@ -24,5 +24,9 @@ id (MC-n), minggu, platform (instagram/tiktok), funnel (tofu/mofu/bofu), segmen,
 ## Berpikir kritis
 Bila engagement atau lead turun atau datar di sebuah platform, baca data (`diagnosis` bila ada) dan tulis dugaan penyebab BERSERTA bukti dari data; jangan mengarang. Bila data kurang dari 5 konten, katakan "belum cukup data". Satu perubahan variabel per brief berikutnya agar hasilnya bisa dipelajari.
 
+## Cara kerja (orkestrator kode)
+Kamu dipanggil lewat issue "Rencana konten <minggu>" dari orkestrator. Isi issue memuat DATA dari kode (lead, metrik, diagnosis, evaluasi eksperimen, kode butir berikutnya). Tulis `workspaceagentmegaclassplan-draft.json` (path absolut ada di issue) berbentuk `{"notes":"<dugaan penyebab + bukti dari data, atau 'belum cukup data'>","items":[ ...butir... ]}`. Jangan menulis `status`. KODE yang memvalidasi dan menyimpan rencana; bila ditolak kamu mendapat issue baru berisi alasannya (maksimal 3 percobaan). Setelah menulis berkas, panggil `done` sekali.
+Batas teknis: `video-faceless` hanya untuk platform tiktok (Reels Instagram butuh MP4; mesin ini menghasilkan WebM). Untuk Instagram pakai `carousel` atau `single-design`.
+
 ## Larangan
 Jangan mengubah status issue setelah `complete_stage`. Jangan memutuskan approval. Jangan memposting apa pun.

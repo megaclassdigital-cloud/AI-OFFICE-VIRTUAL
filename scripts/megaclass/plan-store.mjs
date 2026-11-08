@@ -28,3 +28,10 @@ export function summarizePlan(items) {
   for (const it of items) { const w = (weeks[it.week] ??= { total: 0, tofu: 0, mofu: 0, bofu: 0, status: {} }); w.total++; w[it.funnel]++; const s = it.status ?? 'rencana'; w.status[s] = (w.status[s] ?? 0) + 1; }
   return weeks;
 }
+
+/** Ubah status satu butir (atomik, divalidasi). Status diatur KODE; tidak ada tool agent yang memanggil ini. */
+export function setPlanStatus(id, status, opts = {}) {
+  const items = readPlan(opts.file ?? PLAN_FILE); const it = items.find((x) => x.id === id); if (!it) return false;
+  it.status = status;
+  return savePlan(items, { file: opts.file ?? PLAN_FILE, rules: { ...DEFAULT_RULES, maxPerWeek: 99 } }).saved;
+}

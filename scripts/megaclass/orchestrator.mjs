@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { MEGACLASS_DIR, readLeads } from './leads.mjs';
 import { readMetrics } from './metrics.mjs';
 import { needsPlanning, decidePlanning, mergeDraft, nextIds, renderManagerContext, planningDescription } from './planning.mjs';
-import { readPlan, savePlan } from './plan-store.mjs';
+import { readPlan, savePlan, setPlanStatus } from './plan-store.mjs';
 import { DEFAULT_RULES } from './plan-core.mjs';
 import { validate } from '../../schemas/validate.mjs';
 import { STAGES, STAGE_AGENT, STAGE_OUTPUT, newJob, step, pickNext, stageDescription, LIMITS } from './pipeline-core.mjs';
@@ -120,11 +120,6 @@ async function doRender(job, planItem) {
 function archiveOutputs(id, stages, tag) {
   const d = path.join(runDir(id), 'arsip', tag + '-' + Date.now()); let made = false;
   for (const s of stages) { const f = outFile(id, s); if (!existsSync(f)) continue; if (!made) { mkdirSync(d, { recursive: true }); made = true; } copyFileSync(f, path.join(d, path.basename(f))); unlinkSync(f); }
-}
-
-export function setPlanStatus(id, status) {
-  const items = readPlan(); const it = items.find((x) => x.id === id); if (!it) return false;
-  it.status = status; return savePlan(items, { rules: { ...DEFAULT_RULES, maxPerWeek: 99 } }).saved;
 }
 
 async function applyActions(job, actions, plan) {

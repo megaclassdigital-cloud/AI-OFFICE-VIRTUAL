@@ -4,7 +4,8 @@
   "site": "https://megaclassdigital.com",
   "whatsapp": {
     "phone": "628987633469",
-    "note": "Nomor dari situs. Owner membalas sendiri."
+    "note": "Nomor dari situs. Owner membalas sendiri.",
+    "display": "+62 898-7633-469"
   },
   "platforms": [
     "instagram",
@@ -88,5 +89,22 @@
       "tiktok": 9352
     },
     "view": "node scripts/autopost/browser-view.mjs --brand megaclass --platform <p> [--open|--hide]"
+  },
+  "hashtags": [
+    "#websitebisnis",
+    "#jasapembuatanwebsite",
+    "#companyprofile",
+    "#landingpage",
+    "#megaclassdigital"
+  ],
+  "publish": {
+    "maxHashtags": 5,
+    "captionMax": {
+      "instagram": 2200,
+      "tiktok": 2200
+    },
+    "minGapHours": 44,
+    "maxPerDayPerPlatform": 1,
+    "note": "Jeda 2 hari (44 jam agar jadwal tidak mundur karena menit). Posting hanya setelah owner approve dan hash paket cocok."
   }
 }

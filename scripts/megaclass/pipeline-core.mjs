@@ -33,6 +33,12 @@ export function qaFeedbackText(notes, to, round) {
  */
 export function step(job, facts) {
   const j = { ...job }; const actions = [];
+  if (j.phase === 'awaiting_owner' && facts.ownerRevision) {
+    const r = facts.ownerRevision; const to = r.to === 'scriptwriter' ? 'scriptwriter' : 'designer';
+    j.qaLoops = 0; j.remaining = []; note(j, 'revisi dari owner ke ' + to, facts.nowMs);
+    startStage(j, to, facts, actions, `Revisi dari OWNER (wajib dipenuhi):\n${String(r.note ?? '').slice(0, 800)}\nUbah HANYA yang diminta.`);
+    return { job: j, actions };
+  }
   if (['awaiting_owner', 'approved', 'done', 'blocked'].includes(j.phase)) return { job: j, actions };
   if (j.phase === 'queued') { startStage(j, 'scriptwriter', facts, actions); return { job: j, actions }; }
   if (j.phase === 'rendering') {
