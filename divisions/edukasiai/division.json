@@ -37,9 +37,11 @@
       "icon": "telescope",
       "capabilities": "Mengumpulkan 5-10 kandidat berita AI dari 7 hari terakhir. Output wajib JSON sesuai schemas/research-output.json: judul, ringkasan, URL sumber, tanggal terbit, nama sumber.",
       "instructionsFile": "agents/researcher.md",
-      "adapterType": "opencode_local",
+      "adapterType": "claude_local",
       "adapterConfig": {
-        "model": "opencode/nemotron-3-ultra-free"
+        "model": "claude-haiku-4-5",
+        "effort": "medium",
+        "engine": "cli"
       },
       "reportsToKey": "manager",
       "adapterManagedBy": "manager-failover"

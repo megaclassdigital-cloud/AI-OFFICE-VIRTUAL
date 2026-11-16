@@ -65,14 +65,6 @@
         }
       },
       {
-        "id": "nemotron",
-        "label": "opencode nemotron-3-ultra (gratis)",
-        "adapterType": "opencode_local",
-        "adapterConfig": {
-          "model": "opencode/nemotron-3-ultra-free"
-        }
-      },
-      {
         "id": "g35lite",
         "label": "Gemini 3.5 flash-lite",
         "adapterType": "opencode_local",
@@ -125,14 +117,6 @@
         "envFromDotenv": [
           "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
         ]
-      },
-      {
-        "id": "nemotron",
-        "label": "opencode nemotron-3-ultra (gratis)",
-        "adapterType": "opencode_local",
-        "adapterConfig": {
-          "model": "opencode/nemotron-3-ultra-free"
-        }
       }
     ],
     "Copywriter": [
@@ -179,14 +163,6 @@
         "envFromDotenv": [
           "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
         ]
-      },
-      {
-        "id": "nemotron",
-        "label": "opencode nemotron-3-ultra (gratis)",
-        "adapterType": "opencode_local",
-        "adapterConfig": {
-          "model": "opencode/nemotron-3-ultra-free"
-        }
       }
     ],
     "Designer": [
@@ -221,14 +197,6 @@
           "model": "claude-haiku-4-5",
           "effort": "medium",
           "engine": "cli"
-        }
-      },
-      {
-        "id": "nemotron",
-        "label": "opencode nemotron-3-ultra (gratis)",
-        "adapterType": "opencode_local",
-        "adapterConfig": {
-          "model": "opencode/nemotron-3-ultra-free"
         }
       }
     ],

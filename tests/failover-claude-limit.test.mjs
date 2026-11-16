@@ -11,6 +11,6 @@ describe('failover saat Claude Haiku kena limit', () => {
     const cfg = JSON.parse(readFileSync(new URL('../divisions/edukasiai/agent-models.json', import.meta.url), 'utf8'));
     const ids = cfg.agents.Copywriter.map((e) => e.id);
     expect(ids[0]).toBe('haiku');
-    expect(ids.length).toBeGreaterThanOrEqual(3); expect(ids).toContain('g35'); expect(ids).toContain('nemotron');
+    expect(ids.length).toBeGreaterThanOrEqual(3); expect(ids).toContain('g35'); expect(ids).not.toContain('nemotron');
   });
 });
