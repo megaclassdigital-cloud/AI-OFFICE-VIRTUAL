@@ -61,6 +61,12 @@ try {
   } else if (cmd === "users") {
     const r = await db.query("select email, raw_app_meta_data->>'role' as role, last_sign_in_at from auth.users order by created_at");
     console.table(r.rows);
+  } else if (cmd === "run") {
+    if (!arg) throw new Error("pakai: run <berkas.sql>");
+    const body = fs.readFileSync(arg, "utf8");
+    await db.query("begin");
+    try { await db.query(body); await db.query("commit"); console.log(`${path.basename(arg)}: BERHASIL (commit)`); }
+    catch (e) { await db.query("rollback"); throw new Error(`${path.basename(arg)} GAGAL, rollback: ${e.message}`); }
   } else if (cmd === "role") {
     const [, email, role] = process.argv.slice(2);
     if (!["admin", "agent"].includes(role)) throw new Error("pakai: role <email> <admin|agent>");
