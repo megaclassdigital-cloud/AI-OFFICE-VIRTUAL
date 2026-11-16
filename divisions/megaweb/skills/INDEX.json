@@ -1,0 +1,619 @@
+{
+  "source": "D:/AI-Memory/GPT-Local/skill-sources/marketing-skill/skills",
+  "installedAt": "2026-11-16",
+  "roles": {
+    "strategist": [
+      "content-strategy",
+      "marketing-strategy-pmm",
+      "marketing-psychology",
+      "marketing-demand-acquisition",
+      "launch-strategy",
+      "marketing-context",
+      "marketing-ideas",
+      "campaign-analytics",
+      "analytics-tracking"
+    ],
+    "researcher": [
+      "seo-audit",
+      "content-strategy",
+      "competitor-alternatives",
+      "aeo",
+      "programmatic-seo",
+      "site-architecture",
+      "marketing-context",
+      "marketing-ideas"
+    ],
+    "writer": [
+      "copywriting",
+      "copy-editing",
+      "content-humanizer",
+      "content-production",
+      "content-creator",
+      "aeo",
+      "schema-markup",
+      "marketing-psychology",
+      "brand-guidelines"
+    ],
+    "ux-engineer": [
+      "page-cro",
+      "form-cro",
+      "signup-flow-cro",
+      "popup-cro",
+      "schema-markup",
+      "site-architecture",
+      "analytics-tracking",
+      "ab-test-setup",
+      "onboarding-cro"
+    ]
+  },
+  "skills": [
+    {
+      "name": "ab-test-setup",
+      "description": "When the user wants to plan, design, or implement an A/B test or experiment. Also use when the user mentions \"A/B test,\" \"split test,\" \"experiment,\" \"test this change,\" \"variant copy,\" \"multivariate test,\" \"hypothesis,\" \"conversion experiment,\" \"statistical significance,\" or \"test this.\" For tracking implementation, see analytics-tracking.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 1,
+      "sha256": "6a28b10fe37b",
+      "roles": [
+        "ux-engineer"
+      ]
+    },
+    {
+      "name": "ad-creative",
+      "description": "When the user needs to generate, iterate, or scale ad creative for paid advertising. Use when they say 'write ad copy,' 'generate headlines,' 'create ad variations,' 'bulk creative,' 'iterate on ads,' 'ad copy validation,' 'RSA headlines,' 'Meta ad copy,' 'LinkedIn ad,' or 'creative testing.' This is pure creative production — distinct from paid-ads (campaign strategy). Use ad-creative when you ne",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 1,
+      "sha256": "9fac670f9f2f",
+      "roles": []
+    },
+    {
+      "name": "aeo",
+      "description": "Answer Engine Optimization (AEO) skill — optimize content to be cited by AI language models (ChatGPT, Perplexity, Claude, Gemini, Mistral) as authoritative sources. Distinct from SEO — AEO optimizes for citation in LLM-generated responses, not search rankings. Use when planning content for AI-first search audiences, auditing existing content for E-E-A-T signals, tracking which pages get cited by w",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 7,
+      "scriptsNotInstalled": 3,
+      "sha256": "5d14bc868fe6",
+      "roles": [
+        "researcher",
+        "writer"
+      ]
+    },
+    {
+      "name": "analytics-tracking",
+      "description": "Set up, audit, and debug analytics tracking implementation — GA4, Google Tag Manager, event taxonomy, conversion tracking, and data quality. Use when building a tracking plan from scratch, auditing existing analytics for gaps or errors, debugging missing events, or setting up GTM. Trigger keywords: GA4 setup, Google Tag Manager, GTM, event tracking, analytics implementation, conversion tracking, t",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 4,
+      "scriptsNotInstalled": 1,
+      "sha256": "6da52430dbd7",
+      "roles": [
+        "strategist",
+        "ux-engineer"
+      ]
+    },
+    {
+      "name": "app-store-optimization",
+      "description": "App Store Optimization (ASO) toolkit for researching keywords, analyzing competitor rankings, generating metadata suggestions, and improving app visibility on Apple App Store and Google Play Store. Use when the user asks about ASO, app store rankings, app metadata, app titles and descriptions, app store listings, app visibility, or mobile app marketing on iOS or Android. Supports keyword research ",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 9,
+      "scriptsNotInstalled": 8,
+      "sha256": "625518bc7643",
+      "roles": []
+    },
+    {
+      "name": "brand-guidelines",
+      "description": "When the user wants to apply, document, or enforce brand guidelines for any product or company. Also use when the user mentions 'brand guidelines,' 'brand colors,' 'typography,' 'logo usage,' 'brand voice,' 'visual identity,' 'tone of voice,' 'brand standards,' 'style guide,' 'brand consistency,' or 'company design standards.' Covers color systems, typography, logo rules, imagery guidelines, and t",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 2,
+      "scriptsNotInstalled": 0,
+      "sha256": "82a1f8d5c5ce",
+      "roles": [
+        "writer"
+      ]
+    },
+    {
+      "name": "campaign-analytics",
+      "description": "Analyzes campaign performance with multi-touch attribution, funnel conversion analysis, and ROI calculation for marketing optimization. Use when analyzing marketing campaigns, ad performance, attribution models, conversion rates, or calculating marketing ROI, ROAS, CPA, and campaign metrics across channels.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 9,
+      "scriptsNotInstalled": 3,
+      "sha256": "55771c2e0c36",
+      "roles": [
+        "strategist"
+      ]
+    },
+    {
+      "name": "churn-prevention",
+      "description": "Reduce voluntary and involuntary churn through cancel flow design, save offers, exit surveys, and dunning sequences. Use when designing or optimizing a cancel flow, building save offers, setting up dunning emails, or reducing failed-payment churn. Trigger keywords: cancel flow, churn reduction, save offers, dunning, exit survey, payment recovery, win-back, involuntary churn, failed payments, cance",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 1,
+      "sha256": "2b1bb6cc4cec",
+      "roles": []
+    },
+    {
+      "name": "cold-email",
+      "description": "When the user wants to write, improve, or build a sequence of B2B cold outreach emails to prospects who haven't asked to hear from them. Use when the user mentions 'cold email,' 'cold outreach,' 'prospecting emails,' 'SDR emails,' 'sales emails,' 'first touch email,' 'follow-up sequence,' or 'email prospecting.' Also use when they share an email draft that sounds too sales-y and needs to be humani",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 4,
+      "scriptsNotInstalled": 1,
+      "sha256": "3a5a0fe40963",
+      "roles": []
+    },
+    {
+      "name": "competitor-alternatives",
+      "description": "When the user wants to create competitor comparison or alternative pages for SEO and sales enablement. Also use when the user mentions 'alternative page,' 'vs page,' 'competitor comparison,' 'comparison page,' '[Product] vs [Product],' '[Product] alternative,' 'competitive landing pages,' 'switch from competitor,' or 'comparison content.' Covers four formats: singular alternative, plural alternati",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 1,
+      "sha256": "fcb3e94c1b45",
+      "roles": [
+        "researcher"
+      ]
+    },
+    {
+      "name": "content-creator",
+      "description": "Deprecated redirect skill that routes legacy 'content creator' requests to the correct specialist. Use when a user invokes 'content creator', asks to write a blog post, article, guide, or brand voice analysis (routes to content-production), or asks to plan content, build a topic cluster, or create a content calendar (routes to content-strategy). Does not handle requests directly — identifies user ",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 8,
+      "scriptsNotInstalled": 0,
+      "sha256": "c001fd2291ee",
+      "roles": [
+        "writer"
+      ]
+    },
+    {
+      "name": "content-humanizer",
+      "description": "Makes AI-generated content sound genuinely human — not just cleaned up, but alive. Use when content feels robotic, uses too many AI clichés, lacks personality, or reads like it was written by committee. Triggers: 'this sounds like AI', 'make it more human', 'add personality', 'it feels generic', 'sounds robotic', 'fix AI writing', 'inject our voice'. NOT for initial content creation (use content-p",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 1,
+      "sha256": "b5fc2069f0e6",
+      "roles": [
+        "writer"
+      ]
+    },
+    {
+      "name": "content-production",
+      "description": "Full content production pipeline — takes a topic from blank page to published-ready piece. Use when you need to execute content: write a blog post, article, or guide end-to-end. Triggers: 'write a post about', 'draft an article', 'create content for', 'help me write', 'I need a blog post'. NOT for content strategy or calendar planning (use content-strategy). NOT for repurposing existing content (u",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 6,
+      "scriptsNotInstalled": 4,
+      "sha256": "7af48b71f1a8",
+      "roles": [
+        "writer"
+      ]
+    },
+    {
+      "name": "content-strategy",
+      "description": "When the user wants to plan a content strategy, decide what content to create, or figure out what topics to cover. Also use when the user mentions \\\"content strategy,\\\" \\\"what should I write about,\\\" \\\"content ideas,\\\" \\\"blog strategy,\\\" \\\"topic clusters,\\\" or \\\"content planning.\\\" For writing individual pieces, see copywriting. For SEO-specific audits, see seo-audit.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 2,
+      "scriptsNotInstalled": 1,
+      "sha256": "5db5b21d3f5b",
+      "roles": [
+        "strategist",
+        "researcher"
+      ]
+    },
+    {
+      "name": "copy-editing",
+      "description": "When the user wants to edit, review, or improve existing marketing copy. Also use when the user mentions 'edit this copy,' 'review my copy,' 'copy feedback,' 'proofread,' 'polish this,' 'make this better,' or 'copy sweep.' This skill provides a systematic approach to editing marketing copy through multiple focused passes.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 2,
+      "sha256": "880e2eb160ed",
+      "roles": [
+        "writer"
+      ]
+    },
+    {
+      "name": "copywriting",
+      "description": "When the user wants to write, rewrite, or improve marketing copy for any page — including homepage, landing pages, pricing pages, feature pages, about pages, or product pages. Also use when the user says \\\"write copy for,\\\" \\\"improve this copy,\\\" \\\"rewrite this page,\\\" \\\"marketing copy,\\\" \\\"headline help,\\\" or \\\"CTA copy.\\\" For email copy, see email-sequence. For popup copy, see popup-cro.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 1,
+      "sha256": "648b3a11d022",
+      "roles": [
+        "writer"
+      ]
+    },
+    {
+      "name": "email-sequence",
+      "description": "When the user wants to create or optimize an email sequence, drip campaign, automated email flow, or lifecycle email program. Also use when the user mentions \"email sequence,\" \"drip campaign,\" \"nurture sequence,\" \"onboarding emails,\" \"welcome sequence,\" \"re-engagement emails,\" \"email automation,\" or \"lifecycle emails.\" For in-app onboarding, see onboarding-cro.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 2,
+      "scriptsNotInstalled": 1,
+      "sha256": "b7de9aaede71",
+      "roles": []
+    },
+    {
+      "name": "form-cro",
+      "description": "When the user wants to optimize any form that is NOT signup/registration — including lead capture forms, contact forms, demo request forms, application forms, survey forms, or checkout forms. Also use when the user mentions \"form optimization,\" \"lead form conversions,\" \"form friction,\" \"form fields,\" \"form completion rate,\" or \"contact form.\" For signup/registration forms, see signup-flow-cro. For",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 2,
+      "scriptsNotInstalled": 1,
+      "sha256": "8ec450fde9d9",
+      "roles": [
+        "ux-engineer"
+      ]
+    },
+    {
+      "name": "free-tool-strategy",
+      "description": "When the user wants to build a free tool for marketing — lead generation, SEO value, or brand awareness. Use when they mention 'engineering as marketing,' 'free tool,' 'calculator,' 'generator,' 'checker,' 'grader,' 'marketing tool,' 'lead gen tool,' 'build something for traffic,' 'interactive tool,' or 'free resource.' Covers idea evaluation, tool design, and launch strategy. For pure SEO content",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 1,
+      "sha256": "c3edd138b08d",
+      "roles": []
+    },
+    {
+      "name": "launch-strategy",
+      "description": "When the user wants to plan a product launch, feature announcement, or release strategy. Also use when the user mentions 'launch,' 'Product Hunt,' 'feature release,' 'announcement,' 'go-to-market,' 'beta launch,' 'early access,' 'waitlist,' 'product update,' 'GTM plan,' 'launch checklist,' or 'launch momentum.' This skill covers phased launches, channel strategy, and ongoing launch momentum.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 2,
+      "scriptsNotInstalled": 1,
+      "sha256": "8924b4b3520c",
+      "roles": [
+        "strategist"
+      ]
+    },
+    {
+      "name": "marketing-context",
+      "description": "Create and maintain the marketing context document that all marketing skills read before starting. Use when the user mentions 'marketing context,' 'brand voice,' 'set up context,' 'target audience,' 'ICP,' 'style guide,' 'who is my customer,' 'positioning,' or wants to avoid repeating foundational information across marketing tasks. Run this at the start of any new project before using other marke",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 2,
+      "scriptsNotInstalled": 1,
+      "sha256": "038ab5d466a7",
+      "roles": [
+        "strategist",
+        "researcher"
+      ]
+    },
+    {
+      "name": "marketing-demand-acquisition",
+      "description": "Creates demand generation campaigns, optimizes paid ad spend across LinkedIn, Google, and Meta, develops SEO strategies, and structures partnership programs. Use when planning demand gen strategy, growth marketing, advertising campaigns, PPC optimization, lead generation, pipeline generation, or marketing budgets. Covers multi-channel acquisition (Google Ads, LinkedIn Ads, Meta Ads), CAC analysis,",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 5,
+      "scriptsNotInstalled": 1,
+      "sha256": "952b8f7bd731",
+      "roles": [
+        "strategist"
+      ]
+    },
+    {
+      "name": "marketing-ideas",
+      "description": "When the user needs marketing ideas, inspiration, or strategies for their SaaS or software product. Also use when the user asks for 'marketing ideas,' 'growth ideas,' 'how to market,' 'marketing strategies,' 'marketing tactics,' 'ways to promote,' or 'ideas to grow.' This skill provides 139 proven marketing approaches organized by category.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 2,
+      "scriptsNotInstalled": 0,
+      "sha256": "40e643fe5ec3",
+      "roles": [
+        "strategist",
+        "researcher"
+      ]
+    },
+    {
+      "name": "marketing-ops",
+      "description": "Central router for the marketing skill ecosystem. Use when unsure which marketing skill to use, when orchestrating a multi-skill campaign, or when coordinating across content, SEO, CRO, channels, and analytics. Also use when the user mentions 'marketing help,' 'campaign plan,' 'what should I do next,' 'marketing priorities,' or 'coordinate marketing.'",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 1,
+      "scriptsNotInstalled": 1,
+      "sha256": "fb2724788e5f",
+      "roles": []
+    },
+    {
+      "name": "marketing-psychology",
+      "description": "When the user wants to apply psychological principles, mental models, or behavioral science to marketing. Also use when the user mentions 'psychology,' 'mental models,' 'cognitive bias,' 'persuasion,' 'behavioral science,' 'why people buy,' 'decision-making,' or 'consumer behavior.' This skill provides 70+ mental models organized for marketing application.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 2,
+      "scriptsNotInstalled": 0,
+      "sha256": "951956f0b63e",
+      "roles": [
+        "strategist",
+        "writer"
+      ]
+    },
+    {
+      "name": "marketing-skills",
+      "description": "Directory and router for the marketing skills library. Use when you need to find the right marketing skill for a task, see what marketing capabilities exist, or get oriented in this plugin. 44 specialist skills across 8 pods (content, SEO + AEO, CRO, channels, growth, intelligence, sales enablement, ops), 59 stdlib Python tools. Routes to one skill — it does not execute marketing work itself.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 1,
+      "scriptsNotInstalled": 0,
+      "sha256": "8c78ece4a68d",
+      "roles": []
+    },
+    {
+      "name": "marketing-strategy-pmm",
+      "description": "Product marketing skill for positioning, GTM strategy, competitive intelligence, and product launches. Use when the user asks about product positioning, go-to-market planning, competitive analysis, target audience definition, ICP definition, market research, launch plans, or sales enablement. Covers April Dunford positioning, ICP definition, competitive battlecards, launch playbooks, and internati",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 5,
+      "scriptsNotInstalled": 0,
+      "sha256": "e14ac911509d",
+      "roles": [
+        "strategist"
+      ]
+    },
+    {
+      "name": "onboarding-cro",
+      "description": "When the user wants to optimize post-signup onboarding, user activation, first-run experience, or time-to-value. Also use when the user mentions \"onboarding flow,\" \"activation rate,\" \"user activation,\" \"first-run experience,\" \"empty states,\" \"onboarding checklist,\" \"aha moment,\" or \"new user experience.\" For signup/registration optimization, see signup-flow-cro. For ongoing email sequences, see em",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 1,
+      "scriptsNotInstalled": 1,
+      "sha256": "36133441cce4",
+      "roles": [
+        "ux-engineer"
+      ]
+    },
+    {
+      "name": "page-cro",
+      "description": "When the user wants to optimize, improve, or increase conversions on any marketing page — including homepage, landing pages, pricing pages, feature pages, or blog posts. Also use when the user says \"CRO,\" \"conversion rate optimization,\" \"this page isn't converting,\" \"improve conversions,\" or \"why isn't this page working.\" For signup/registration flows, see signup-flow-cro. For post-signup activati",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 1,
+      "scriptsNotInstalled": 1,
+      "sha256": "c9050cfe8e97",
+      "roles": [
+        "ux-engineer"
+      ]
+    },
+    {
+      "name": "paid-ads",
+      "description": "When the user wants help with paid advertising campaigns on Google Ads, Meta (Facebook/Instagram), LinkedIn, Twitter/X, or other ad platforms. Also use when the user mentions 'PPC,' 'paid media,' 'ad copy,' 'ad creative,' 'ROAS,' 'CPA,' 'ad campaign,' 'retargeting,' or 'audience targeting.' This skill covers campaign strategy, ad creation, audience targeting, and optimization.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 6,
+      "scriptsNotInstalled": 2,
+      "sha256": "0667bbfb82f2",
+      "roles": []
+    },
+    {
+      "name": "paywall-upgrade-cro",
+      "description": "When the user wants to create or optimize in-app paywalls, upgrade screens, upsell modals, or feature gates. Also use when the user mentions \"paywall,\" \"upgrade screen,\" \"upgrade modal,\" \"upsell,\" \"feature gate,\" \"convert free to paid,\" \"freemium conversion,\" \"trial expiration screen,\" \"limit reached screen,\" \"plan upgrade prompt,\" or \"in-app pricing.\" Distinct from public pricing pages (see page-",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 1,
+      "scriptsNotInstalled": 0,
+      "sha256": "afc38ed90cf0",
+      "roles": []
+    },
+    {
+      "name": "popup-cro",
+      "description": "When the user wants to create or optimize popups, modals, overlays, slide-ins, or banners for conversion purposes. Also use when the user mentions \"exit intent,\" \"popup conversions,\" \"modal optimization,\" \"lead capture popup,\" \"email popup,\" \"announcement banner,\" or \"overlay.\" For forms outside of popups, see form-cro. For general page conversion optimization, see page-cro.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 2,
+      "scriptsNotInstalled": 0,
+      "sha256": "4c19f2e019b3",
+      "roles": [
+        "ux-engineer"
+      ]
+    },
+    {
+      "name": "pricing-strategy",
+      "description": "Design, optimize, and communicate SaaS pricing — tier structure, value metrics, pricing pages, and price increase strategy. Use when building a pricing model from scratch, redesigning existing pricing, planning a price increase, or improving a pricing page. Trigger keywords: pricing tiers, pricing page, price increase, packaging, value metric, per seat pricing, usage-based pricing, freemium, good-",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 1,
+      "sha256": "dd3b7d338eed",
+      "roles": []
+    },
+    {
+      "name": "programmatic-seo",
+      "description": "When the user wants to create SEO-driven pages at scale using templates and data. Also use when the user mentions \"programmatic SEO,\" \"template pages,\" \"pages at scale,\" \"directory pages,\" \"location pages,\" \"[keyword] + [city] pages,\" \"comparison pages,\" \"integration pages,\" or \"building many pages for SEO.\" For auditing existing SEO issues, see seo-audit.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 1,
+      "scriptsNotInstalled": 1,
+      "sha256": "df34379aee3c",
+      "roles": [
+        "researcher"
+      ]
+    },
+    {
+      "name": "prompt-engineer-toolkit",
+      "description": "Turns marketing prompts into tested, versioned production assets: A/B prompt evaluation against structured test cases, immutable prompt version history with diffs, ready-to-use marketing prompt templates (ad copy, email campaigns, social posts, landing pages, SEO meta), and an LLM-governance playbook for marketing teams (claim discipline, disclosure rules, human-review gates). Use when a marketing",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 5,
+      "scriptsNotInstalled": 2,
+      "sha256": "1a875031c2cf",
+      "roles": []
+    },
+    {
+      "name": "referral-program",
+      "description": "When the user wants to design, launch, or optimize a referral or affiliate program. Use when they mention 'referral program,' 'affiliate program,' 'word of mouth,' 'refer a friend,' 'incentive program,' 'customer referrals,' 'brand ambassador,' 'partner program,' 'referral link,' or 'growth through referrals.' Covers program mechanics, incentive design, and optimization — not just the idea of refe",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 1,
+      "sha256": "989bd1998ea0",
+      "roles": []
+    },
+    {
+      "name": "schema-markup",
+      "description": "When the user wants to implement, audit, or validate structured data (schema markup) on their website. Use when the user mentions 'structured data,' 'schema.org,' 'JSON-LD,' 'rich results,' 'rich snippets,' 'schema markup,' 'FAQ schema,' 'Product schema,' 'HowTo schema,' or 'structured data errors in Search Console.' Also use when someone asks why their content isn't showing rich results or wants ",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 1,
+      "sha256": "602c2c1244e5",
+      "roles": [
+        "writer",
+        "ux-engineer"
+      ]
+    },
+    {
+      "name": "seo-audit",
+      "description": "When the user wants to audit, review, or diagnose SEO issues on their site. Also use when the user mentions \"SEO audit,\" \"technical SEO,\" \"why am I not ranking,\" \"SEO issues,\" \"on-page SEO,\" \"meta tags review,\" or \"SEO health check.\" For building pages at scale to target keywords, see programmatic-seo. For adding structured data, see schema-markup.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 5,
+      "scriptsNotInstalled": 2,
+      "sha256": "1c91d3387822",
+      "roles": [
+        "researcher"
+      ]
+    },
+    {
+      "name": "signup-flow-cro",
+      "description": "When the user wants to optimize signup, registration, account creation, or trial activation flows. Also use when the user mentions \"signup conversions,\" \"registration friction,\" \"signup form optimization,\" \"free trial signup,\" \"reduce signup dropoff,\" or \"account creation flow.\" For post-signup onboarding, see onboarding-cro. For lead capture forms (not account creation), see form-cro.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 2,
+      "scriptsNotInstalled": 1,
+      "sha256": "ba92dd74018e",
+      "roles": [
+        "ux-engineer"
+      ]
+    },
+    {
+      "name": "site-architecture",
+      "description": "When the user wants to audit, redesign, or plan their website's structure, URL hierarchy, navigation design, or internal linking strategy. Use when the user mentions 'site architecture,' 'URL structure,' 'internal links,' 'site navigation,' 'breadcrumbs,' 'topic clusters,' 'hub pages,' 'orphan pages,' 'silo structure,' 'information architecture,' or 'website reorganization.' Also use when someone ",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 3,
+      "scriptsNotInstalled": 1,
+      "sha256": "837119c94e98",
+      "roles": [
+        "researcher",
+        "ux-engineer"
+      ]
+    },
+    {
+      "name": "social-content",
+      "description": "When the user wants help creating, scheduling, or optimizing social media content for LinkedIn, Twitter/X, Instagram, TikTok, Facebook, or other platforms. Also use when the user mentions 'LinkedIn post,' 'Twitter thread,' 'social media,' 'content calendar,' 'social scheduling,' 'engagement,' or 'viral content.' This skill covers content creation, repurposing, and platform-specific strategies.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 4,
+      "scriptsNotInstalled": 0,
+      "sha256": "12b9db26327e",
+      "roles": []
+    },
+    {
+      "name": "social-media-analyzer",
+      "description": "Social media campaign analysis and performance tracking. Calculates engagement rates, ROI, and benchmarks across platforms. Use when analyzing social media performance, calculating engagement rate, measuring campaign ROI, comparing platform metrics, or benchmarking against industry standards. Also use when the user mentions \"social media audit,\" \"engagement rate,\" or \"which platform performs best.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 5,
+      "scriptsNotInstalled": 2,
+      "sha256": "7afbe9cfed06",
+      "roles": []
+    },
+    {
+      "name": "social-media-manager",
+      "description": "When the user wants to develop social media strategy, plan content calendars, manage community engagement, or grow their social presence across platforms. Also use when the user mentions 'social media strategy,' 'social calendar,' 'community management,' 'social media plan,' 'grow followers,' 'engagement rate,' 'social media audit,' or 'which platforms should I use.' For writing individual social ",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 1,
+      "scriptsNotInstalled": 1,
+      "sha256": "f302215063f2",
+      "roles": []
+    },
+    {
+      "name": "webinar-marketing",
+      "description": "When the user wants to plan, promote, run, or improve a webinar or virtual event to generate and convert demand. Use when the user mentions 'webinar,' 'virtual event,' 'online event,' 'live demo,' 'virtual summit,' 'workshop,' 'masterclass,' 'fireside chat,' 'roundtable,' 'registration funnel,' 'show-up rate,' 'attendance rate,' 'webinar promotion,' 'webinar follow-up,' or 'on-demand webinar.' Als",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 6,
+      "scriptsNotInstalled": 1,
+      "sha256": "958eb338c7e6",
+      "roles": []
+    },
+    {
+      "name": "x-twitter-growth",
+      "description": "X/Twitter growth engine for building audience, crafting viral content, and analyzing engagement. Use when the user wants to grow on X/Twitter, write tweets or threads, analyze their X profile, research competitors on X, plan a posting strategy, or optimize engagement. Complements social-content (generic multi-platform) with X-specific depth: algorithm mechanics, thread engineering, reply strategy,",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "files": 2,
+      "scriptsNotInstalled": 6,
+      "sha256": "41fbe6729f1f",
+      "roles": []
+    },
+    {
+      "name": "youtube-full",
+      "description": "Use when the user needs YouTube transcripts, video search, channel browsing, playlist extraction, or content monitoring. Trigger phrases: 'get the transcript for', 'search YouTube for', 'what are the latest videos on', 'list this playlist', 'monitor this channel', or any request involving a YouTube URL, video ID, or @handle. Do NOT use for downloading video or audio files, YouTube engagement data ",
+      "trust": "DISABLED",
+      "enabled": false,
+      "note": "butuh TRANSCRIPT_API_KEY dan layanan eksternal transcriptapi.com",
+      "files": 2,
+      "scriptsNotInstalled": 0,
+      "sha256": "6d1d7d673fd9",
+      "roles": []
+    }
+  ]
+}
