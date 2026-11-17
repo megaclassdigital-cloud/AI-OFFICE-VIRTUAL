@@ -5,7 +5,7 @@
 export const LABEL = Object.freeze({ edukasiai: 'EdukasiAI', mega: 'Mega Class' });
 export const WAIT_TTL_MS = 3 * 60_000;
 // Paralel (17 Nov 2026, usul owner): bila RAM bebas CUKUP, kedua divisi boleh memproduksi bersamaan (esensi office). Di bawah batas ini tetap bergantian.
-export const CONCURRENT_MIN_FREE_MB = 1200; // penanda "sedang menunggu giliran" dianggap basi setelah ini
+export const CONCURRENT_MIN_FREE_MB = 600; // penanda "sedang menunggu giliran" dianggap basi setelah ini
 
 /**
  * @param {{ me:'edukasiai'|'mega', busy:{edukasiai:boolean, mega:boolean}, shared?:{lastStart?:Object, waiting?:Object}, nowMs:number }} a

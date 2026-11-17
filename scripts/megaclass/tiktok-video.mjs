@@ -39,6 +39,9 @@ export async function prepareTikTokVideo({ page, pkg, evidenceDir, dryRun, log =
     await kit.shot('01-video-terunggah');
 
     step = 'isi deskripsi';
+    // Dialog "Turn on automatic content checks?" menutupi editor (TikTok, 17 Nov 2026): tutup dengan Cancel agar pengaturan akun tidak berubah.
+    const checkDlg = page.locator('div[role=dialog], div[class*=modal]').filter({ hasText: /automatic content checks/i });
+    if (await checkDlg.count().catch(() => 0)) { await checkDlg.getByRole('button', { name: /^Cancel$/i }).first().click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(800); }
     const editor = page.locator('.public-DraftEditor-content').first();
     await editor.click(); await page.keyboard.press('Control+A'); await page.keyboard.press('Delete'); // buang teks bawaan (nama berkas)
     await page.keyboard.insertText(pkg.captionFull); await page.waitForTimeout(1500);

@@ -93,20 +93,18 @@ const DEFS = [
   ...(mirrorConfigured() ? [{ key: 'mirror', label: 'Monitor Vercel', needsPaperclip: false, deferBoot: true, match: 'scripts/mirror-publisher.mjs', args: ['scripts/mirror-publisher.mjs', '--watch'] }] : []),
 ];
 const comp = new Map(DEFS.map((d) => [d.key, { def: d, child: null, pid: null, adopted: false, restarts: [], nextStartAt: 0, badSince: null, failed: false }]));
-let pcMisses = 0; let lastGoodPaperclip = null;
+let pcMisses = 0; let lastGoodPaperclip = null; let uiMisses = 0; let lastGoodUi = null;
 /** Port terbuka = prosesnya masih ada (mungkin hanya lambat): jangan pernah meluncurkan Paperclip kedua. */
 const tcpOpen = (port) => new Promise((resolve) => { const s = net.connect({ host: '127.0.0.1', port, timeout: 2000 }); s.once('connect', () => { s.destroy(); resolve(true); }); s.once('error', () => resolve(false)); s.once('timeout', () => { s.destroy(); resolve(false); }); });
 let stopping = false; let paperclipRestartAt = 0; let paperclipDownSince = null; let opened = false; const startedAt = Date.now();
-// Paperclip butuh beberapa menit untuk start (pemulihan Postgres tertanam); jangan diluncurkan ulang selama masa tunggu ini.
-const PAPERCLIP_STARTUP_GRACE_MS = 8 * 60_000;
+// Hub siap dalam beberapa detik; masa tunggu ini mencegah peluncuran ganda.
+const PAPERCLIP_STARTUP_GRACE_MS = 90_000;
 const STARTUP_WARMUP_MS = 90_000;
 const LOW_MEMORY_MB = 700; // laptop owner 7,9 GB: di bawah ini Paperclip/agent melambat dan timeout; tray memberi peringatan
-const PAPERCLIP_HUNG_MS = 30 * 60_000;
-const EMBEDDED_DB_PORT = Number(process.env.PAPERCLIP_DB_PORT ?? 54329); // Postgres tertanam Paperclip
+const PAPERCLIP_HUNG_MS = 3 * 60_000;
 let slowLogAt = 0;
 const bootMarks = new Set(); // garis waktu boot: tiap tahap dicatat sekali, supaya lambatnya start bisa diukur dan bukan ditebak
 function bootMark(name, extra = '') { if (bootMarks.has(name)) return; bootMarks.add(name); log(`BOOT +${Math.round((Date.now() - startedAt) / 1000)}s ${name}${extra ? ' ' + extra : ''}`); }
-let pluginBadSince = null; let pluginRepairAt = 0;
 
 /** Proses node yang sudah berjalan (mis. dinyalakan manual): diadopsi, bukan digandakan. */
 function listNodeProcs() {
@@ -145,7 +143,6 @@ function killComponent(c) {
 function stopPaperclipProcs() {
   try { spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f('scripts', 'start-paperclip.ps1'), '-Stop'], { cwd: ROOT, windowsHide: true, timeout: 60_000 }); } catch { /* abaikan */ }
 }
-const countPaperclipServers = () => listNodeProcs().filter((p) => /paperclipai[\/]+dist/.test(p.cmd)).length;
 
 function startPaperclip(why) {
   log(`Menyalakan Paperclip (${why})`);
@@ -191,7 +188,10 @@ async function probe() {
   }
 
   let officeView = { reachable: false, connected: null };
-  try { const r = await fetchJson(`${UI}/api/status`, 5000); if (r.data) officeView = { reachable: true, connected: r.data.connected }; } catch { /* UI belum menjawab */ }
+  // Server UI yang hanya LAMBAT (CPU/RAM sesak) jangan dibunuh: dulu satu kali telat menjawab langsung memicu restart sehingga browser sering "refused to connect".
+  // Dianggap mati bila prosesnya tidak ada, atau tidak menjawab 6 kali beruntun (15 dtk per percobaan).
+  try { const r = await fetchJson(`${UI}/api/status`, 15000); if (r.data) { officeView = { reachable: true, connected: r.data.connected }; uiMisses = 0; lastGoodUi = officeView; } else uiMisses++; } catch { uiMisses++; }
+  if (!officeView.reachable && uiMisses < 6 && lastGoodUi && isAlive(comp.get('office-view'))) officeView = lastGoodUi;
 
   const alive = { orchestrator: isAlive(comp.get('orchestrator')), failover: isAlive(comp.get('failover')), autopost: isAlive(comp.get('autopost')) };
   return { pcOk, input: { nowMs, paperclip, plugin, agents, officeView, orchestrator: liveHeartbeat('orchestrator', alive), failover: liveHeartbeat('failover', alive), autopost: liveHeartbeat('autopost', alive), alive } };
@@ -331,37 +331,18 @@ async function cycleInner() {
   if (input.plugin.ready) bootMark('plugin-siap');
   if (input.orchestrator && input.orchestrator.at >= (comp.get('orchestrator')?.startedAt ?? 0)) bootMark('orkestrator-berdetak');
 
-  // Paperclip: bila tidak terjangkau cukup lama, nyalakan ulang (dengan jeda agar tidak berulang-ulang).
+  // AAO Hub (SQLite, boot beberapa detik): bila tidak terjangkau cukup lama, nyalakan ulang. Port terbuka tetapi tak menjawab sampai HUB_HUNG_MS = macet: dihentikan lalu dinyalakan.
   if (!input.paperclip.reachable) {
     paperclipDownSince ??= nowMs;
-    if (nowMs - paperclipDownSince > 30_000 && nowMs - paperclipRestartAt > 60_000 && countPaperclipServers() > 1) { log('Terdeteksi lebih dari satu server Paperclip (berebut database): semua dihentikan, lalu dinyalakan satu'); stopPaperclipProcs(); startPaperclip('duplikat dibersihkan'); return; }
     if (nowMs - paperclipDownSince > 30_000 && nowMs - paperclipRestartAt > PAPERCLIP_STARTUP_GRACE_MS) {
-      const procs = listNodeProcs().filter((p) => /paperclipai/.test(p.cmd));
-      if (await tcpOpen(3177)) { if (nowMs - slowLogAt > 300_000) { slowLogAt = nowMs; log('Paperclip lambat tetapi prosesnya hidup (port 3177 terbuka): tidak diluncurkan ulang'); } }
-      // Database internal (embedded Postgres) yang mati setelah laptop tidur membuat server Paperclip tidak pernah membuka port. Port DB tertutup di luar masa
-      // tenggang = DB sudah mati (bukan sedang memulihkan diri; saat pulih, port DB sudah terbuka): jangan tunggu sampai PAPERCLIP_HUNG_MS, langsung nyalakan ulang.
-      else if (procs.length && nowMs - paperclipRestartAt < PAPERCLIP_HUNG_MS && (await tcpOpen(EMBEDDED_DB_PORT))) {
-        // Proses Paperclip ADA tetapi belum membuka port: masih memulai (pemulihan database bisa lama setelah laptop tidur). Meluncurkan lagi hanya menumpuk proses yang berebut database.
-        if (nowMs - slowLogAt > 300_000) { slowLogAt = nowMs; log('Paperclip masih memulai (proses ada, port belum terbuka): menunggu, tidak diluncurkan ulang'); }
-      } else {
-        if (procs.length) { log('Paperclip macet (port tidak terbuka; database internal mati atau >' + Math.round(PAPERCLIP_HUNG_MS / 60_000) + ' menit): dihentikan lalu dinyalakan ulang'); try { spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f('scripts', 'start-paperclip.ps1'), '-Stop'], { cwd: ROOT, windowsHide: true, timeout: 60_000 }); } catch { /* lanjut menyalakan */ } }
-        startPaperclip('tidak terjangkau');
-      }
+      const procs = listNodeProcs().filter((p) => /hub[\/]+server.mjs/.test(p.cmd));
+      if (procs.length && nowMs - paperclipDownSince < PAPERCLIP_HUNG_MS && (await tcpOpen(3177))) { if (nowMs - slowLogAt > 300_000) { slowLogAt = nowMs; log('Hub lambat tetapi prosesnya hidup (port 3177 terbuka): tidak diluncurkan ulang'); } }
+      else { if (procs.length) { log('Hub macet (tidak menjawab >' + Math.round(PAPERCLIP_HUNG_MS / 60_000) + ' menit): dihentikan lalu dinyalakan ulang'); stopPaperclipProcs(); } startPaperclip('tidak terjangkau'); }
     }
   } else paperclipDownSince = null;
 
   // Komponen: nyalakan yang belum berjalan, pulihkan yang mati/tidak terhubung.
-  // Plugin approval-gate sering berstatus error setelah boot dingin (RPC initialize 15 dtk habis saat mesin sibuk). start-paperclip.ps1 yang dijalankan saat
-  // Paperclip sudah sehat hanya memperbaiki plugin (`plugin enable`), tanpa menyalakan ulang server. Dilakukan otomatis, maks sekali per 5 menit.
-  const pluginState = health.components.find((x) => x.key === 'plugin')?.state;
-  if (pcOk && pluginState && pluginState !== 'ok' && pluginState !== 'mulai') {
-    pluginBadSince ??= nowMs;
-    if (nowMs - pluginBadSince > 20_000 && nowMs - pluginRepairAt > 45_000) {
-      pluginRepairAt = nowMs; log('Plugin approval-gate belum siap >20 dtk: memperbaiki lewat plugin enable');
-      // Panggilan API langsung: jalur skrip PowerShell terbukti gagal diam-diam di konteks login asli (17 Nov 2026: 7 percobaan tanpa hasil). Hasil dicatat ke log.
-      (async () => { try { const r = await fetch(`${API}/api/plugins/aao-approval-gate/enable`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(90_000) }); log(`plugin enable via API: HTTP ${r.status}`); } catch (e) { log('plugin enable via API gagal: ' + String(e?.message ?? e).slice(0, 120)); } })();
-    }
-  } else pluginBadSince = null;
+  // (Perbaikan plugin approval-gate lewat 'plugin enable' dihapus: di Hub tool plugin dimuat sebagai modul biasa, tidak ada RPC yang bisa gagal.)
   const procsOnce = { list: null };
   for (const c of comp.values()) {
     const h = health.components.find((x) => x.key === c.def.key) ?? { state: 'ok' }; // komponen tanpa penilaian kesehatan (mis. mirror): cukup dijaga agar hidup

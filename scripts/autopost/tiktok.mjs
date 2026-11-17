@@ -53,6 +53,9 @@ export async function prepareTikTok({ page, pkg, evidenceDir, dryRun, log = () =
     if ((await titleBox.first().inputValue()) !== title) throw new StepError(step, 'judul yang terisi tidak cocok');
 
     step = 'isi deskripsi';
+    // Dialog "Turn on automatic content checks?" menutupi editor (TikTok, 17 Nov 2026): tutup dengan Cancel agar pengaturan akun tidak berubah.
+    const checkDlg = page.locator('div[role=dialog], div[class*=modal]').filter({ hasText: /automatic content checks/i });
+    if (await checkDlg.count().catch(() => 0)) { await checkDlg.getByRole('button', { name: /^Cancel$/i }).first().click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(800); }
     const editor = page.locator('.public-DraftEditor-content').first();
     if (!(await editor.count())) throw new StepError(step, 'editor deskripsi tidak ditemukan');
     await editor.click(); await page.keyboard.insertText(pkg.captionFull); await page.waitForTimeout(1500);

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { uuid } from './store.mjs';
 
 const REDACTED = '***REDACTED***';
+const CODEX_VENDORED = path.resolve(import.meta.dirname, '../../tools/codex/codex.exe'); // salinan codex-cli 0.156.1 (dulu hanya ada di cache npx Paperclip)
 const asNum = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d);
 const jline = (l) => { try { return JSON.parse(l); } catch { return null; } };
 
@@ -30,7 +31,7 @@ export function buildInvocation(agent, { prompt, instructions }) {
     if (model) args.push('--model', model);
     if (cfg.modelReasoningEffort) args.push('-c', `model_reasoning_effort=${JSON.stringify(cfg.modelReasoningEffort)}`);
     args.push('-');
-    return { cmd: cfg.command || process.env.AAO_CODEX_BIN || 'codex', args, stdin: `${instructions ? instructions + '\n\n' : ''}${prompt}`, parse: parseCodex };
+    return { cmd: cfg.command || process.env.AAO_CODEX_BIN || (fs.existsSync(CODEX_VENDORED) ? CODEX_VENDORED : 'codex'), args, stdin: `${instructions ? instructions + '\n\n' : ''}${prompt}`, parse: parseCodex };
   }
   if (type === 'opencode_local') {
     const args = ['run', '--format', 'json'];
@@ -71,12 +72,34 @@ export function parseOpencode(out) {
   return { summary: texts.join('\n').trim(), isError: !texts.length && !!err, error: !texts.length ? err : null, costUsd: null, usage: null, noResult: !texts.length && !err };
 }
 
+// Nilai env agen yang tersamar (***REDACTED*** dari impor Paperclip) diambil dari .env repo. Kunci Gemini Mega Class terpisah dari EdukasiAI/Marketing.
+let dotenv = null;
+function loadDotenv() {
+  if (dotenv) return dotenv;
+  dotenv = {};
+  try {
+    const text = fs.readFileSync(path.resolve(import.meta.dirname, '../../.env'), 'utf8');
+    for (const line of text.split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+      if (m) dotenv[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+    }
+  } catch { /* tanpa .env */ }
+  return dotenv;
+}
+export function resolveSecret(key, companyName = '') {
+  const e = loadDotenv();
+  if (key === 'GOOGLE_GENERATIVE_AI_API_KEY' || key === 'GEMINI_API_KEY') return (/^mega class digital$/i.test(companyName) ? e.MEGA_GEMINI_API_KEY : null) || e.GEMINI_API_KEY || null;
+  if (key === 'GEMINI_CLI_TRUST_WORKSPACE') return 'true';
+  if (key === 'ACPX_GEMINI_ACP_STARTUP_TIMEOUT_MS') return '120000';
+  return e[key] ?? process.env[key] ?? null;
+}
+
 const killTree = (pid) => {
   if (!pid) return;
   try { if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 15_000 }); else process.kill(-pid, 'SIGKILL'); } catch { /* sudah mati */ }
 };
 
-export function createRunner({ store, dataDir, log = () => {}, minFreeMB = Number(process.env.AAO_HUB_MIN_FREE_MB || 650), maxConcurrent = 1, freeMB = () => os.freemem() / 1048576, now = () => new Date(), spawnImpl = spawn, apiUrl = 'http://127.0.0.1:3177', env: baseEnv = process.env } = {}) {
+export function createRunner({ store, dataDir, log = () => {}, minFreeMB = Number(process.env.AAO_HUB_MIN_FREE_MB || 650), extraMinFreeMB = Number(process.env.AAO_HUB_EXTRA_MIN_FREE_MB || 700), maxConcurrent = Number(process.env.AAO_HUB_MAX_CONCURRENT || 2), freeMB = () => os.freemem() / 1048576, now = () => new Date(), spawnImpl = spawn, apiUrl = 'http://127.0.0.1:3177', env: baseEnv = process.env } = {}) {
   const queue = []; const active = new Map(); // runId -> { child, timer, cancelled }
   let ticking = false; let stopped = false;
   const iso = () => now().toISOString();
@@ -106,7 +129,8 @@ export function createRunner({ store, dataDir, log = () => {}, minFreeMB = Numbe
     if (ticking || stopped) return; ticking = true;
     try {
       while (!stopped && active.size < maxConcurrent && queue.length) {
-        if (freeMB() < minFreeMB && active.size === 0 && !globalThis.__hubForce) { await new Promise((r) => setTimeout(r, 1000)); if (freeMB() < minFreeMB) { schedule(15_000); break; } }
+        const need = active.size === 0 ? minFreeMB : extraMinFreeMB; // run pertama butuh minFreeMB; run tambahan (paralel lintas divisi) butuh lebih banyak RAM bebas
+        if (freeMB() < need && !globalThis.__hubForce) { await new Promise((r) => setTimeout(r, 1000)); if (freeMB() < need) { schedule(15_000); break; } }
         const next = queue.shift(); startRun(next.runId);
       }
     } finally { ticking = false; }
@@ -136,7 +160,7 @@ export function createRunner({ store, dataDir, log = () => {}, minFreeMB = Numbe
       : 'Periksa pekerjaan yang menunggu dan laporkan ringkas.';
     let inv; try { inv = buildInvocation(agent, { prompt, instructions }); } catch (e) { return finish(run, { status: 'failed', error: e.message, errorCode: 'adapter_unsupported' }, issueId, { status: 'error', errorReason: e.message }); }
     const env = { ...baseEnv, PAPERCLIP_API_URL: apiUrl, PAPERCLIP_RUN_ID: run.id, PAPERCLIP_TASK_ID: issueId ?? '', PAPERCLIP_AGENT_ID: agent.id, PAPERCLIP_COMPANY_ID: agent.companyId };
-    for (const [k, v] of Object.entries(cfg.env ?? {})) { const val = typeof v === 'object' && v ? v.value : v; if (val !== undefined && val !== REDACTED) env[k] = String(val); } // nilai tersamar dari impor: pakai env proses/.env
+    for (const [k, v] of Object.entries(cfg.env ?? {})) { const val = typeof v === 'object' && v ? v.value : v; if (val !== undefined && val !== REDACTED) env[k] = String(val); else { const r = resolveSecret(k, store.get('company', agent.companyId)?.name); if (r != null) env[k] = r; } } // nilai tersamar dari impor Paperclip: ambil dari .env repo
     const cwd = cfg.cwd && fs.existsSync(cfg.cwd) ? cfg.cwd : process.cwd();
     const lf = logFile(run); fs.mkdirSync(path.dirname(lf), { recursive: true });
     store.put('run', { ...run, status: 'running', startedAt: iso(), updatedAt: iso(), logRef: path.relative(path.join(dataDir, 'logs'), lf) });
@@ -146,7 +170,7 @@ export function createRunner({ store, dataDir, log = () => {}, minFreeMB = Numbe
     active.set(run.id, slot);
     let child;
     // Node 24 menolak spawn langsung .cmd/.bat di Windows (EINVAL): lewat shell dengan kutip bila perlu.
-    const viaShell = /\.(cmd|bat)$/i.test(inv.cmd);
+    const viaShell = process.platform === 'win32' && !/\.exe$/i.test(inv.cmd); // nama tanpa ekstensi atau .cmd/.bat (shim npm) butuh shell/PATHEXT
     const q = (s) => (/[\s"&|<>^]/.test(s) ? `"${String(s).replace(/"/g, '\\"')}"` : s);
     try { child = viaShell ? spawnImpl(q(inv.cmd), inv.args.map(q), { cwd, env, windowsHide: true, shell: true, stdio: ['pipe', 'pipe', 'pipe'] }) : spawnImpl(inv.cmd, inv.args, { cwd, env, windowsHide: true, shell: false, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { return finish(run, { status: 'failed', error: String(e.message), errorCode: 'spawn_failed' }, issueId, { status: 'error', errorReason: String(e.message) }); }
     slot.child = child;

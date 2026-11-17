@@ -6,7 +6,6 @@
 //
 // Pemakaian:
 //   node scripts/smoke-test.mjs
-//   node scripts/smoke-test.mjs --with-core-hash   # + hash isi core (~90 dtk)
 
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -200,19 +199,7 @@ if (!existsSync(pngPath)) {
   );
 }
 
-// ── Integritas core Paperclip (opsional: ~90 detik) ──────────────────────────────────────────
-if (process.argv.includes('--with-core-hash')) {
-  console.log('\nIntegritas core Paperclip (hash isi berkas, ~90 detik)');
-  const { spawnSync } = await import('node:child_process');
-  const r = spawnSync(
-    process.execPath,
-    [path.join(repoRoot, 'scripts', 'core-hash.mjs'), '--check', path.join(repoRoot, 'docs', 'evidence', 'G0', 'core-hash-baseline.json')],
-    { encoding: 'utf8' }
-  );
-  check('hash isi core Paperclip identik dengan baseline', r.status === 0, (r.stdout || r.stderr || '').split('\n')[0]);
-} else {
-  console.log('\n(lewati hash core Paperclip; tambahkan --with-core-hash untuk menjalankannya)');
-}
+// (Pemeriksaan hash core Paperclip dihapus 17 Nov 2026: Paperclip tidak dipakai lagi; core-hash.mjs ikut dihapus.)
 
 // ── Integritas repo ───────────────────────────────────────────────────────────
 console.log('\nIntegritas repo');

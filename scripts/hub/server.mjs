@@ -57,7 +57,7 @@ export async function createHub({ dataDir = path.join(REPO, 'workspace/hub'), po
     store.put('issue', next);
     if (body.comment) addComment(next, { authorUserId: 'local-board', body: body.comment });
     const reassigned = body.assigneeAgentId && body.assigneeAgentId !== cur.assigneeAgentId;
-    if (['todo'].includes(next.status) && next.assigneeAgentId && (reassigned || cur.status !== 'todo')) wakeFor(next);
+    if (['todo', 'in_progress'].includes(next.status) && next.assigneeAgentId && (reassigned || cur.status !== next.status)) wakeFor(next);
     return next;
   }
   function addComment(issue, { body, authorAgentId = null, authorUserId = 'local-board' }) {
@@ -78,6 +78,12 @@ export async function createHub({ dataDir = path.join(REPO, 'workspace/hub'), po
     if (p === '/health') return send(res, 200, { status: 'ok', version: 'aao-hub-1', bootstrapStatus: 'ready', startedAt, uptimeSec: Math.round(process.uptime()), rssMB: Math.round(process.memoryUsage().rss / 1048576), ...runner.state() });
     if (p === '/companies' && m === 'GET') return send(res, 200, store.list('company'));
     if ((mt = p.match(/^\/companies\/([^/]+)$/)) && m === 'GET') return send(res, 200, store.get('company', mt[1]) ?? null) ?? undefined;
+    if ((mt = p.match(/^\/companies\/([^/]+)$/)) && m === 'PATCH') { const c = store.get('company', mt[1]); if (!c) return notFound(res, 'company tidak ada'); const b = await readBody(req); const n = { ...c, ...b, id: c.id, updatedAt: iso() }; store.put('company', n); return send(res, 200, n); }
+    if ((mt = p.match(/^\/companies\/([^/]+)\/agents$/)) && m === 'POST') {
+      const c = store.get('company', mt[1]); if (!c) return notFound(res, 'company tidak ada'); const b = await readBody(req);
+      const a = { id: uuid(), companyId: c.id, name: b.name, role: b.role ?? 'general', title: b.title ?? null, icon: b.icon ?? null, status: 'idle', reportsTo: b.reportsTo ?? null, capabilities: b.capabilities ?? null, adapterType: b.adapterType ?? 'claude_local', adapterConfig: b.adapterConfig ?? {}, runtimeConfig: b.runtimeConfig ?? {}, budgetMonthlyCents: b.budgetMonthlyCents ?? 0, spentMonthlyCents: 0, permissions: b.permissions ?? {}, metadata: b.metadata ?? null, createdAt: iso(), updatedAt: iso(), urlKey: String(b.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-') };
+      store.put('agent', a); return send(res, 201, withAgentView(a));
+    }
     if ((mt = p.match(/^\/companies\/([^/]+)\/(agents|projects|routines|approvals)$/)) && m === 'GET') {
       const t = { agents: 'agent', projects: 'project', routines: 'routine', approvals: 'approval' }[mt[2]];
       const l = store.list(t, mt[1]); return send(res, 200, t === 'agent' ? l.map(withAgentView) : l);
@@ -93,7 +99,7 @@ export async function createHub({ dataDir = path.join(REPO, 'workspace/hub'), po
     if ((mt = p.match(/^\/agents\/([^/]+)$/))) {
       const a = store.get('agent', mt[1]); if (!a) return notFound(res, 'agen tidak ada');
       if (m === 'GET') return send(res, 200, withAgentView(a));
-      if (m === 'PATCH') { const b = await readBody(req); const n = { ...a, updatedAt: iso() }; for (const k of ['name', 'title', 'status', 'capabilities', 'budgetMonthlyCents', 'metadata', 'reportsTo', 'role']) if (k in b) n[k] = b[k]; if (b.adapterConfig) n.adapterConfig = { ...a.adapterConfig, ...b.adapterConfig }; if (b.runtimeConfig) n.runtimeConfig = { ...a.runtimeConfig, ...b.runtimeConfig }; store.put('agent', n); return send(res, 200, withAgentView(n)); }
+      if (m === 'PATCH') { const b = await readBody(req); const n = { ...a, updatedAt: iso() }; for (const k of ['name', 'title', 'status', 'capabilities', 'budgetMonthlyCents', 'metadata', 'reportsTo', 'role', 'adapterType']) if (k in b) n[k] = b[k]; if (b.adapterConfig) n.adapterConfig = { ...a.adapterConfig, ...b.adapterConfig }; if (b.runtimeConfig) n.runtimeConfig = { ...a.runtimeConfig, ...b.runtimeConfig }; store.put('agent', n); return send(res, 200, withAgentView(n)); }
     }
     if ((mt = p.match(/^\/agents\/([^/]+)\/(configuration|instructions-bundle)$/)) && m === 'GET') {
       const a = store.get('agent', mt[1]); if (!a) return notFound(res, 'agen tidak ada');
@@ -102,11 +108,11 @@ export async function createHub({ dataDir = path.join(REPO, 'workspace/hub'), po
       try { if (root) for (const f of fs.readdirSync(root, { withFileTypes: true })) if (f.isFile()) files.push({ path: f.name, size: fs.statSync(path.join(root, f.name)).size }); } catch { /* tanpa bundel */ }
       return send(res, 200, { mode: 'managed', rootPath: root ?? null, entryFile: a.adapterConfig?.instructionsEntryFile ?? 'AGENTS.md', files });
     }
-    if ((mt = p.match(/^\/agents\/([^/]+)\/(resume|pause|reset-session|wakeup|runtime-state)$/))) {
+    if ((mt = p.match(/^\/agents\/([^/]+)\/(resume|pause|reset-session|wakeup|runtime-state(?:\/reset-session)?)$/))) {
       const a = store.get('agent', mt[1]); if (!a) return notFound(res, 'agen tidak ada');
       if (mt[2] === 'resume') { const n = { ...a, status: 'idle', pauseReason: null, pausedAt: null, errorReason: null, updatedAt: iso() }; store.put('agent', n); return send(res, 200, withAgentView(n)); }
       if (mt[2] === 'pause') { const n = { ...a, status: 'paused', pausedAt: iso(), updatedAt: iso() }; store.put('agent', n); return send(res, 200, withAgentView(n)); }
-      if (mt[2] === 'reset-session') return send(res, 200, { ok: true });
+      if (mt[2].endsWith('reset-session')) return send(res, 200, { ok: true });
       if (mt[2] === 'runtime-state') return send(res, 200, { agentId: a.id, status: a.status });
       if (mt[2] === 'wakeup' && m === 'POST') { const b = await readBody(req).catch(() => ({})); const r = runner.wake(a.id, { issueId: b.issueId ?? b.payload?.issueId ?? null, reason: b.reason ?? 'wakeup', source: b.source ?? 'on_demand' }); return send(res, 202, r ?? { status: 'skipped' }); }
     }

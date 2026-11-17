@@ -114,3 +114,13 @@ test('plugin: tool post_comment lewat /plugins/tools/execute', async () => {
     assert.equal(hello.data.result.data.echo, 'x');
   } finally { await h.close(); }
 });
+
+test('PATCH agen mengganti adapterType dan menggabung adapterConfig (dipakai failover)', async () => {
+  const h = await mkHub(fakeSpawn(claudeOk('x')));
+  try {
+    h.hub.store.put('company', { id: 'c1', name: 'T', issuePrefix: 'T', issueCounter: 0, createdAt: new Date().toISOString() });
+    h.hub.store.put('agent', { id: 'a1', companyId: 'c1', name: 'R', status: 'idle', adapterType: 'codex_local', adapterConfig: { cwd: 'x', model: null }, createdAt: new Date().toISOString() });
+    const { data } = await h.api('/agents/a1', { method: 'PATCH', body: { adapterType: 'claude_local', adapterConfig: { model: 'claude-sonnet-5' } } });
+    assert.equal(data.adapterType, 'claude_local'); assert.equal(data.adapterConfig.model, 'claude-sonnet-5'); assert.equal(data.adapterConfig.cwd, 'x');
+  } finally { await h.close(); }
+});
