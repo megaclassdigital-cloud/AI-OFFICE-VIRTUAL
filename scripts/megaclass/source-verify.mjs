@@ -38,7 +38,7 @@ export function titleOverlap(judul, text) {
  * Vonis satu kandidat terhadap halamannya. c: { judul, url, terbit, ringkasan }.
  * Hasil: { ok, errors[], terbit (ISO yang dipakai), tanggalTerverifikasi, pageDate }.
  * Aturan: halaman tak terbaca/paywall = tolak; judul tak cocok isi halaman = tolak; tanggal halaman beda >12 jam dari klaim = tolak
- * (dan tanggal halaman yang dipakai untuk jendela 48 jam); halaman tanpa tanggal = lolos tetapi ditandai tanggalTerverifikasi:false.
+ * (dan tanggal halaman yang dipakai untuk jendela 7 hari); halaman tanpa tanggal = lolos tetapi ditandai tanggalTerverifikasi:false.
  */
 export function verifyPage(c, html, nowMs = Date.now(), windowHours = SOURCE_WINDOW_HOURS) {
   const errors = []; const text = pageText(html ?? '');

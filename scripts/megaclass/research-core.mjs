@@ -1,7 +1,7 @@
 // research-core.mjs — logika MURNI riset Mega Class Digital (meniru Researcher EdukasiAI). Tanpa LLM, jaringan, atau berkas.
-// Researcher (LLM) hanya MENGUSULKAN kandidat berita; KODE yang menilai: terbit <= 48 jam, tanggal terbaca, URL sah dan unik,
+// Researcher (LLM) hanya MENGUSULKAN kandidat berita; KODE yang menilai: terbit <= 7 hari, tanggal terbaca, URL sah dan unik,
 // maksimal 2 per domain, minimal 3 domain. Manager memilih dari kolam ini; Scriptwriter menerima fakta dari kolam yang sama.
-export const SOURCE_WINDOW_HOURS = 48;
+export const SOURCE_WINDOW_HOURS = 168; // 7 hari: edukasi IT terupdate (keputusan owner 17 Nov 2026); EdukasiAI tetap 48 jam
 export const RESEARCH = Object.freeze({ minCandidates: 3, maxCandidates: 8, minDomains: 2, maxPerDomain: 2, maxAttempts: 3, timeoutMs: 30 * 60_000, freshMs: 20 * 3_600_000, retryAfterBlockMs: 90 * 60_000 });
 
 /** Niche EdukasiAI (berita AI) tidak boleh masuk kolam Mega Class: domain lab AI dan kata kunci khas berita AI ditolak oleh KODE. */
@@ -46,7 +46,7 @@ export function validateResearch(draft, nowMs = Date.now(), cfg = RESEARCH, wind
   return { ok: errors.length === 0 || (out.length >= cfg.minCandidates && domains.size >= cfg.minDomains), errors, candidates: out.slice(0, cfg.maxCandidates), rejected: errors };
 }
 
-/** Kolam riset masih segar dan masih dalam jendela 48 jam? */
+/** Kolam riset masih segar dan masih dalam jendela 7 hari? */
 export function researchReady(pool, nowMs = Date.now(), cfg = RESEARCH) {
   if (!pool?.generatedAt || !Array.isArray(pool.candidates)) return false;
   if (nowMs - Date.parse(pool.generatedAt) > cfg.freshMs) return false;
@@ -73,7 +73,7 @@ export function bindSumberToPool(items, pool) {
 /** Teks kolam untuk konteks Manager. */
 export function renderPool(pool) {
   if (!pool?.candidates?.length) return '';
-  return ['KANDIDAT BERITA (terverifikasi kode, terbit ≤48 jam; pilih dari sini untuk "sumber", salin URL persis):', ...pool.candidates.map((c) => `- [${c.id}] ${c.judul} — ${c.sumberNama}, ${c.terbit.slice(0, 16)}Z${c.tanggalTerverifikasi === false ? ' (TANGGAL TIDAK TERVERIFIKASI di halaman: jangan jadi sumber tunggal)' : ''}\n  URL: ${c.url}\n  Ringkasan: ${c.ringkasan}\n  Relevansi: ${c.relevansi}${c.sistem ? ` (sistem: ${c.sistem})` : ''}`)].join('\n');
+  return ['KANDIDAT BERITA (terverifikasi kode, terbit ≤7 hari; pilih dari sini untuk "sumber", salin URL persis):', ...pool.candidates.map((c) => `- [${c.id}] ${c.judul} — ${c.sumberNama}, ${c.terbit.slice(0, 16)}Z${c.tanggalTerverifikasi === false ? ' (TANGGAL TIDAK TERVERIFIKASI di halaman: jangan jadi sumber tunggal)' : ''}\n  URL: ${c.url}\n  Ringkasan: ${c.ringkasan}\n  Relevansi: ${c.relevansi}${c.sistem ? ` (sistem: ${c.sistem})` : ''}`)].join('\n');
 }
 
 export function researchDescription({ files, feedback = null, topics = [] }) {

@@ -5,18 +5,18 @@ const NOW = Date.parse('2026-11-12T12:00:00Z');
 const cand = (n, hoursAgo = 6, host = `situs${n}.example`) => ({ judul: `Berita ${n}`, url: `https://${host}/b${n}`, terbit: new Date(NOW - hoursAgo * 3_600_000).toISOString(), sumberNama: host, ringkasan: 'Ringkasan dari isi halaman yang cukup panjang untuk lolos batas empat puluh karakter.', relevansi: 'Lead hilang karena tidak ada follow-up.', sistem: 'CRM' });
 const good = () => [1, 2, 3, 4, 5].map((n) => cand(n));
 
-describe('validateResearch (aturan 48 jam, sama seperti Researcher EdukasiAI)', () => {
+describe('validateResearch (aturan 7 hari, sama seperti Researcher EdukasiAI)', () => {
   it('draf sah diterima, id r01.. dan tanggal ISO', () => {
     const r = validateResearch({ candidates: good() }, NOW);
     expect(r.ok).toBe(true); expect(r.candidates.map((c) => c.id)).toEqual(['r01', 'r02', 'r03', 'r04', 'r05']);
   });
-  it('kandidat basi (>48 jam) dibuang; sisa kurang dari minimal → ditolak', () => {
-    const r = validateResearch({ candidates: [...good().slice(0, 2), cand(6, 60), cand(7, 100)] }, NOW);
-    expect(r.ok).toBe(false); expect(r.errors.join()).toMatch(/batas 48 jam/); expect(r.errors.join()).toMatch(/minimal 3/);
+  it('kandidat basi (>168 jam) dibuang; sisa kurang dari minimal → ditolak', () => {
+    const r = validateResearch({ candidates: [...good().slice(0, 2), cand(6, 200), cand(7, 300)] }, NOW);
+    expect(r.ok).toBe(false); expect(r.errors.join()).toMatch(/batas 168 jam/); expect(r.errors.join()).toMatch(/minimal 3/);
   });
   it('satu kandidat basi tetap diterima bila sisanya cukup, basi dicatat', () => {
-    const r = validateResearch({ candidates: [...good(), cand(6, 72)] }, NOW);
-    expect(r.ok).toBe(true); expect(r.candidates).toHaveLength(5); expect(r.errors.join()).toMatch(/72 jam/);
+    const r = validateResearch({ candidates: [...good(), cand(6, 200)] }, NOW);
+    expect(r.ok).toBe(true); expect(r.candidates).toHaveLength(5); expect(r.errors.join()).toMatch(/200 jam/);
   });
   it('tanpa tanggal, URL ganda, domain berlebih, ringkasan pendek ditolak', () => {
     const base = good();
@@ -59,7 +59,7 @@ describe('decideResearch (mesin status)', () => {
     const run = { phase: 'running', attempts: 0, startedMs: NOW, issueId: 'i1' };
     expect(decideResearch(run, { nowMs: NOW, stage: { status: 'in_review' }, draft: { ok: true } }).actions).toEqual([{ type: 'saveResearch' }]);
     const bad = decideResearch(run, { nowMs: NOW, stage: { status: 'in_review' }, draft: { ok: false, errors: ['x'] } });
-    expect(bad.actions[0].type).toBe('createResearch'); expect(bad.actions[0].feedback).toMatch(/48 jam/);
+    expect(bad.actions[0].type).toBe('createResearch'); expect(bad.actions[0].feedback).toMatch(/168 jam/);
     const last = decideResearch({ ...run, attempts: RESEARCH.maxAttempts - 1 }, { nowMs: NOW, stage: { status: 'in_review' }, draft: { ok: false, errors: ['x'] } });
     expect(last.rs.phase).toBe('blocked');
   });

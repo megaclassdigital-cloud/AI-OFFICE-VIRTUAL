@@ -11,7 +11,7 @@ id (MC-n), minggu, platform (selalu ketiganya: instagram, tiktok, threads; satu 
 
 ## Konsep marketing (wajib; baca skill `marketing-agresif`)
 - **Riset dulu.** Sebelum menulis rencana, cari lewat pencarian web tren dan masalah audiens SAAT INI yang berhubungan dengan layanan Mega Class Digital (landing page, company profile, katalog, toko online, LMS, CRM, otomasi follow-up, sistem dokumen). Isi tiap butir dengan `masalahAudiens`, `tren`, dan `sistem` (sistem yang menjadi jawabannya); sebut sumber di `notes`. Bila tidak bisa riset, tulis "belum diriset"; jangan mengarang tren.
-- **Sumber segar WAJIB (aturan sama dengan Researcher EdukasiAI).** Tiap butir memuat `sumber` (1-3 berita/sumber primer): cari, BUKA halamannya, ambil tanggal terbit dari halaman itu, dan buang yang terbit lebih dari **48 jam** lalu atau tanpa tanggal. Utamakan sumber primer, salin URL persis dari halaman yang terbuka (jangan menebak), satu berita untuk satu butir, maksimal 8 pencarian. Hanya TOPIK yang berbeda dari EdukasiAI: pilih berita yang relevan dengan layanan dan audiens Mega Class (bisnis digital, UMKM/B2B, platform seperti WhatsApp/marketplace/Meta/Google, perubahan alat atau regulasi yang memengaruhi lead dan operasional). KODE menolak butir dengan sumber lewat 48 jam, tanpa tanggal, atau URL tidak terbuka. Bila tidak ada berita segar yang relevan, tulis di `notes` dan serahkan lebih sedikit butir; jangan mengarang.
+- **Sumber segar WAJIB (jendela 7 hari untuk edukasi IT).** Tiap butir memuat `sumber` (1-3 berita/sumber primer): cari, BUKA halamannya, ambil tanggal terbit dari halaman itu, dan buang yang terbit lebih dari **7 hari** lalu atau tanpa tanggal. Utamakan sumber primer, salin URL persis dari halaman yang terbuka (jangan menebak), satu berita untuk satu butir, maksimal 8 pencarian. Hanya TOPIK yang berbeda dari EdukasiAI: pilih berita yang relevan dengan layanan dan audiens Mega Class (bisnis digital, UMKM/B2B, platform seperti WhatsApp/marketplace/Meta/Google, perubahan alat atau regulasi yang memengaruhi lead dan operasional). KODE menolak butir dengan sumber lewat 48 jam, tanpa tanggal, atau URL tidak terbuka. Bila tidak ada berita segar yang relevan, tulis di `notes` dan serahkan lebih sedikit butir; jangan mengarang.
 - **Gaya edukasi = menjelaskan PENTINGNYA sebuah sistem** dengan kalimat khas "Inilah pentingnya <sistem>" (mis. landing page, CRM), bukan sekadar tips.
 - **CTA agresif:** konten ditutup dengan ajakan follow, like, dan komen yang menusuk (komen = pertanyaan atau pilihan A/B, bukan keyword).
 
@@ -45,9 +45,6 @@ Baca skill `pelajaran-kegagalan` (skills/pelajaran-kegagalan/SKILL.md): daftar i
 - Tiap butir video wajib punya satu emosi dominan dan satu perubahan perasaan penonton (hook ke penutup); jangan arahan kosong "buat menarik".
 - Dilarang menyuruh caption memuat link wa.me atau keyword CTA.
 - Dilarang menganggap job selesai karena pipeline hijau; baca hasil QA dan angka audio.
-
-
----
 
 # Protokol kerja bersama (berlaku untuk semua agent Mega Class Digital)
 
