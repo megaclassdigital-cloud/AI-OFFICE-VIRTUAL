@@ -70,6 +70,7 @@ export const bridge = createMultiBridge(
   { log: () => {} },
 );
 
+const markViewer = () => { const first = Date.now() - viewerAt > 90_000; viewerAt = Date.now(); if (first && timer) { clearTimeout(timer); timer = setTimeout(() => startPolling.tick?.(), 0); } };
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': MIME['.json'], 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
 const strip = (s) => s.replace(/^﻿/, '');
 
@@ -100,8 +101,8 @@ export const server = http.createServer(async (req, res) => {
       return J(res, 200, { offline: !!(fresh && st.hold === true), announced: !!(fresh && st.announcedOffline), since: fresh ? st.since : null, known: !!fresh });
     }
     if (p === '/api/status') return J(res, 200, bridge.status());
-    if (p === '/api/snapshot') return J(res, 200, bridge.snapshot());
-    if (p === '/api/events') return J(res, 200, bridge.eventsSince(Number(u.searchParams.get('since') ?? 0) || 0));
+    if (p === '/api/snapshot') { markViewer(); return J(res, 200, bridge.snapshot()); }
+    if (p === '/api/events') return markViewer() ?? J(res, 200, bridge.eventsSince(Number(u.searchParams.get('since') ?? 0) || 0));
     if (p === '/api/replay') return J(res, 200, { events: await readReplay() });
     if (p.startsWith('/api/')) return J(res, 404, { error: 'rute tidak ada' });
     const rel = p === '/' ? '/index.html' : decodeURIComponent(p);
@@ -122,16 +123,26 @@ export const server = http.createServer(async (req, res) => {
 });
 
 let timer;
+let viewerAt = 0; // terakhir ada UI yang meminta data
+let running = false;
 export function startPolling(ms = POLL_MS) {
   // Adaptif: cepat (ms) selama ada agen bekerja; saat sepi 4 dtk; saat Paperclip tidak terjangkau mundur bertahap sampai 15 dtk (tidak menghantam yang sedang pulih).
+  // Hemat RAM/CPU Paperclip: tanpa penonton (tidak ada permintaan data UI > 90 dtk) cukup satu detak per 60 dtk untuk kesehatan; poll lambat memperpanjang jeda.
   let fails = 0;
   const tick = async () => {
+    if (running) return; running = true;
+    const t0 = Date.now();
     await bridge.poll();
+    const took = Date.now() - t0;
     const st = bridge.status();
     fails = st.connected ? 0 : Math.min(fails + 1, 5);
-    const next = !st.connected ? Math.min(15_000, ms * 2 ** fails) : bridge.isBusy() ? ms : Math.max(ms, 4000);
+    const watched = Date.now() - viewerAt < 90_000;
+    let next = !st.connected ? Math.min(30_000, ms * 2 ** fails) : !watched ? 60_000 : bridge.isBusy() ? ms : Math.max(ms, 6000);
+    next = Math.max(next, took * 2); // pembacaan yang memakan waktu lama berarti Paperclip sedang tertekan: beri napas
+    running = false;
     timer = setTimeout(tick, next);
   };
+  startPolling.tick = tick;
   tick();
 }
 

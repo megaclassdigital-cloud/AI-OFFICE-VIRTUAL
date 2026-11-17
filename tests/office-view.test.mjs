@@ -23,8 +23,27 @@ const until = (w, pred, max = 30, dt = 0.05) => { for (let t = 0; t < max; t += 
 const issue = { id: 'i1', identifier: 'EDU-3', title: 'Uji' };
 
 describe('denah (layout.json)', () => {
-  it('4 ruang: kantor terbuka EdukasiAI, Mega Class, Ruang Meeting, Studio Talent', () => {
-    expect(layout.rooms.map((r) => r.id).sort()).toEqual(['edu', 'lounge', 'mega', 'studio']);
+  it('dua lantai: lantai 1 (EdukasiAI, Mega Class, Meeting, Studio, Lobi) dan lantai 2 (tim Marketing)', () => {
+    const FLH = layout.canvas.floorHeight;
+    expect(layout.canvas.floors).toBe(2);
+    const onFloor = (n) => layout.rooms.filter((r) => Math.floor(r.y / FLH) === n - 1).map((r) => r.id).sort();
+    expect(onFloor(1)).toEqual(['edu', 'lobi', 'lounge', 'mega', 'studio']);
+    expect(onFloor(2)).toEqual(['marketing', 'mkclient', 'mklounge', 'mkwar']);
+    for (const r of layout.rooms) expect(Math.floor((r.y + r.h) / FLH) === Math.floor(r.y / FLH) || (r.y + r.h) % FLH === 0, `${r.id} tidak boleh melintasi batas lantai`).toBe(true);
+  });
+  it('lantai 2: meja, slot pantry, dan pojok bug marketing berada di ruang yang benar', () => {
+    const F = layout.floor2;
+    for (const s of F.loungeSlots) expect(roomAt(layout, s)?.id).toBe('mklounge');
+    for (const s of F.bugSlots) expect(roomAt(layout, s)?.id).toBe('mklounge');
+    expect(layout.desks.filter((d) => d.room === 'marketing')).toHaveLength(9);
+  });
+  it('perjalanan lintas lantai = naik lift (satu titik snap), dalam lantai = lewat koridor lantai itu', () => {
+    const mk = layout.desks.find((d) => d.room === 'marketing');
+    const up = planPath(layout, mk.seat, layout.loungeSlots[0]);
+    expect(up).toHaveLength(1); expect(up[0].snap).toBe(true);
+    const inFloor = planPath(layout, mk.seat, layout.floor2.loungeSlots[0]);
+    expect(inFloor.some((q) => q.y === layout.floor2.corridorY)).toBe(true);
+    expect(inFloor.every((q) => q.y >= layout.canvas.floorHeight)).toBe(true);
   });
   it('semua meja, kursi, pintu, dan slot berada di dalam kanvas dan di dalam ruang yang benar', () => {
     const inside = (p) => p.x >= 0 && p.x <= layout.canvas.width && p.y >= 0 && p.y <= layout.canvas.height;
@@ -43,7 +62,7 @@ describe('denah (layout.json)', () => {
     expect(layout.rooms.filter((r) => !r.live).map((r) => r.id)).toEqual([]);
     expect(layout.desks.filter((d) => d.room === 'mega').map((d) => d.key).sort()).toEqual(['mc-admin-publikasi', 'mc-designer', 'mc-manager', 'mc-qa', 'mc-researcher', 'mc-scriptwriter', 'mc-video-editor']);
     const inRoom = (t, r) => t.x >= r.x && t.x + t.w <= r.x + r.w && t.y >= r.y && t.y + t.h <= r.y + r.h;
-    for (const r of layout.rooms) expect([layout.board, ...layout.tvs, ...(layout.boards2 ?? [])].some((t) => inRoom(t, r)), r.id).toBe(true);
+    for (const r of layout.rooms.filter((x) => ['edu', 'mega', 'lounge', 'studio'].includes(x.id))) expect([layout.board, ...layout.tvs, ...(layout.boards2 ?? [])].some((t) => inRoom(t, r)), r.id).toBe(true);
     const mega = layout.rooms.find((r) => r.id === 'mega');
     expect([...layout.tvs, ...(layout.boards2 ?? [])].filter((t) => inRoom(t, mega))).toHaveLength(1);
   });
@@ -384,7 +403,7 @@ describe('office-view server', () => {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) expect((await fetch(`${base}/api/status`, { method })).status).toBe(405);
   });
   it('layout, replay, status, dan halaman utama terlayani', async () => {
-    expect((await (await fetch(`${base}/api/layout`)).json()).rooms).toHaveLength(4);
+    expect((await (await fetch(`${base}/api/layout`)).json()).rooms).toHaveLength(9);
     expect((await (await fetch(`${base}/api/replay`)).json()).events.length).toBeGreaterThan(30);
     expect(await (await fetch(`${base}/api/status`)).json()).toHaveProperty('connected');
     const html = await (await fetch(`${base}/`)).text();

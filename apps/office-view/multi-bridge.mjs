@@ -19,7 +19,12 @@ export function createMultiBridge(primary, secondaries = [], { log = () => {} } 
   }
 
   async function poll() {
-    await Promise.all(all.map((s) => s.b.poll().catch((e) => log(`multi-bridge: ${e?.message ?? e}`))));
+    // Berurutan, bukan serentak: tiga company x tiga pembacaan sekaligus menghantam Paperclip yang sedang kekurangan RAM (puluhan detik per jawaban).
+    // Bila yang utama gagal, sisanya dilewati pada putaran ini (tidak ada gunanya menambah beban ke server yang tidak menjawab).
+    for (const s of all) {
+      await s.b.poll().catch((e) => log(`multi-bridge: ${e?.message ?? e}`));
+      if (s.main && !s.b.status().connected && s.b.status().error) break;
+    }
     ingest();
   }
   function snapshot() {

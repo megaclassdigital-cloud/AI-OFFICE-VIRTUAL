@@ -383,7 +383,7 @@ async function cycleInner() {
     // Masa pemanasan: komponen yang baru dinyalakan (apalagi saat PC berat) butuh waktu sebelum menjawab; jangan dibunuh karena belum menjawab.
     if (c.startedAt && nowMs - c.startedAt < STARTUP_WARMUP_MS && h.state !== 'ok') { c.badSince = null; continue; }
     // RAM tipis membuat detak komponen terlambat (event loop tersendat/paging), bukan komponen yang rusak; memulai ulang justru menambah beban (impor dingin) dan memicu rantai restart. Beri tenggang 5 menit.
-    const d = shouldRestart({ state: h.state, sinceMs: c.badSince, nowMs, paperclipOk: pcOk, graceMs: os.freemem() / 1048576 < LOW_MEMORY_MB ? 300_000 : 60_000 });
+    const d = shouldRestart({ state: h.state, sinceMs: c.badSince, nowMs, paperclipOk: pcOk, graceMs: os.freemem() / 1048576 < LOW_MEMORY_MB ? 900_000 : 60_000 });
     if (d.restart && !c.failed) { log(`${c.def.label}: dimulai ulang (${d.why})`); killComponent(c); c.nextStartAt = nowMs + 2000; }
   }
 

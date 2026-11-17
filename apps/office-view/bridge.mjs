@@ -24,7 +24,7 @@ export function createBridge({ base = 'http://127.0.0.1:3177', fetchImpl = fetch
   };
 
   async function get(path) {
-    const r = await fetchImpl(api + path, { method: 'GET', signal: AbortSignal.timeout(8000) });
+    const r = await fetchImpl(api + path, { method: 'GET', signal: AbortSignal.timeout(20_000) }); // 8 dtk terlalu pendek saat laptop mem-paging: memicu kegagalan beruntun dan pemulaian ulang yang memperburuk beban
     if (!r.ok) throw new Error(`Paperclip HTTP ${r.status} ${path}`);
     return r.json();
   }
@@ -93,6 +93,7 @@ export function createBridge({ base = 'http://127.0.0.1:3177', fetchImpl = fetch
     return [...issueMap.values()];
   }
 
+  let agentCache = null; const AGENTS_IDLE_MS = 30_000;
   const commentCache = new Map(); // issueId -> { key, at, list }
   const COMMENT_CACHE_MS = 15_000;
   const ACTIVE_COMMENT_CACHE_MS = 4_000; // issue yang sedang dikerjakan: komentar baru muncul <= 4 dtk (sebelumnya dibaca ulang tiap poll)
@@ -103,7 +104,11 @@ export function createBridge({ base = 'http://127.0.0.1:3177', fetchImpl = fetch
     const t0 = now();
     try {
       const co = await resolveCompany();
-      const [agents, issues, runs] = await Promise.all([get(`/companies/${co.id}/agents`), readIssues(co.id, t0), get(`/companies/${co.id}/heartbeat-runs?limit=15`)]);
+      // Daftar agen jarang berubah (status berubah lewat runs): dibaca tiap 30 dtk saat sepi, tiap poll hanya saat ada yang bekerja.
+      let agents;
+      if (agentCache && !isBusy() && t0 - agentCache.at < AGENTS_IDLE_MS) agents = agentCache.list;
+      else { agents = await get(`/companies/${co.id}/agents`); agentCache = { at: t0, list: agents }; }
+      const [issues, runs] = await Promise.all([readIssues(co.id, t0), get(`/companies/${co.id}/heartbeat-runs?limit=15`)]);
       const tracked = issues
         .filter((i) => ['in_progress', 'in_review', 'blocked', 'todo'].includes(i.status) && t0 - (Date.parse(i.lastActivityAt ?? i.updatedAt ?? 0) || 0) < ACTIVE_COMMENT_WINDOW_MS)
         .slice(0, MAX_TRACKED_ISSUES);

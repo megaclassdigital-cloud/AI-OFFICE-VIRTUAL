@@ -22,7 +22,11 @@ function dedupe(path) {
 export function planPath(layout, from, to) {
   const a = roomAt(layout, from);
   const b = roomAt(layout, to);
-  const cy = layout.corridorY;
+  // Dua lantai dalam satu kanvas (lantai 2 = y >= floorHeight): lantai berbeda = naik lift (pindah seketika, tanpa berjalan menembus kehampaan).
+  const FLH = layout.canvas?.floorHeight ?? 1100;
+  const fl = (p) => Math.floor(p.y / FLH);
+  if (fl(from) !== fl(to)) return [{ x: to.x, y: to.y, snap: true }];
+  const cy = layout.corridorY + fl(from) * FLH;
   // Ruang terbuka bermeja banyak: dari/ke kursi, agent lewat lajur antar-meja (titik `stand`) supaya tidak menembus meja.
   const seatOf = (p) => (layout.desks ?? []).find((d) => d.seat.x === p.x && d.seat.y === p.y) ?? null;
   const dFrom = seatOf(from), dTo = seatOf(to);
@@ -56,11 +60,17 @@ export function homeOf(world, c) {
   if (c.isOwner) return L.ownerSeat;
   if (c.talent) return talentHome(world, c);
   const slot = (arr) => arr[c.slot % arr.length];
-  if (c.state === 'failed' || c.state === 'alert') return slot(L.bugSlots);
+  const F = floorSet(L, c);
+  if (c.state === 'failed' || c.state === 'alert') return slot(F.bugSlots);
   const desk = deskOf(world, c);
   if (c.duty && desk) return desk.seat; // karyawan jaga (kode, bukan agen Paperclip): selalu di mejanya, termasuk saat siaga
   if ((c.state === 'working' || c.state === 'paused') && desk) return desk.seat;
-  return slot(L.loungeSlots);
+  return slot(F.loungeSlots);
+}
+
+/** Perabot tempat karakter beristirahat/ke Pojok Bug: tim Marketing di lantai 2 memakai Pantry-nya sendiri, selebihnya lantai 1. */
+export function floorSet(L, c) {
+  return c.division === 'marketing' && L.floor2 ? L.floor2 : L;
 }
 
 export const TALENT_IDS = { cowok: 'talent-cowok', cewek: 'talent-cewek' };
@@ -76,8 +86,8 @@ function talentHome(world, c) {
 
 /** Slot Lounge/Pojok Bug berikutnya yang belum dipakai karakter lain (tidak ada dua karakter menumpuk). */
 function freeSlot(world, c) {
-  const n = world.layout.loungeSlots.length;
-  const taken = new Set([...world.chars.values()].filter((o) => o !== c && !o.isOwner && !o.talent).map((o) => o.slot % n));
+  const n = floorSet(world.layout, c).loungeSlots.length;
+  const taken = new Set([...world.chars.values()].filter((o) => o !== c && !o.isOwner && !o.talent && (o.division === 'marketing') === (c.division === 'marketing')).map((o) => o.slot % n));
   for (let k = 1; k <= n; k++) { const idx = (c.slot + k) % n; if (!taken.has(idx)) return idx; }
   return c.slot;
 }
@@ -116,7 +126,7 @@ function goHome(world, c) {
 }
 function standNear(world, key) {
   const d = world.layout.desks.find((x) => x.key === key);
-  return d ? d.stand : world.layout.loungeSlots[0];
+  return d ? d.stand : (world.layout.floor2 && key?.startsWith('mk-') ? world.layout.floor2.loungeSlots[0] : world.layout.loungeSlots[0]);
 }
 
 const VERB = {
@@ -213,7 +223,7 @@ export function applyEvent(world, ev, { instant = false } = {}) {
       const from = world.chars.get(ev.from);
       const to = world.chars.get(ev.to);
       if (!from || !to) break;
-      const target = to.deskKey ? standNear(world, to.deskKey) : L.loungeSlots[0];
+      const target = to.deskKey ? standNear(world, to.deskKey) : floorSet(L, to).loungeSlots[0];
       from.queue = [{ go: target, carry: true }, { bubbleBoth: ev.emoji ?? '📄', other: to.id, text: ev.emoji === '❌' ? `${to.name}, perlu revisi: ${title(ev.issue)}` : `${to.name}, ini untukmu: ${title(ev.issue)}`, otherText: ev.emoji === '❌' ? 'Baik, aku perbaiki.' : `Diterima dari ${from.name}, kukerjakan.` }, { wait: 1.2 }, { drop: true }];
       from.path = [];
       break;
@@ -231,6 +241,7 @@ export function applyEvent(world, ev, { instant = false } = {}) {
     case 'deliver': {
       const c = world.chars.get(ev.agentId);
       if (!c) break;
+      if (c.division === 'marketing') { say(world, c, '📥', `Siap untuk Owner: ${title(ev.issue)}`, 5); break; } // antrean owner ada di lantai 1: tim Marketing menyampaikan lewat gelembung, tidak turun lantai
       c.queue = [{ go: L.ownerDrop, carry: true }, { owner: ev.count ?? null }, { bubble: '✋', text: `Paket siap untuk Manager: ${title(ev.issue)}`, s: 4 }, { bubbleOther: { name: 'Manager', emoji: '📥', text: `Diterima, saya kumpulkan untuk Owner: ${title(ev.issue)}` } }, { wait: 1.5 }, { drop: true }];
       c.path = [];
       break;
@@ -276,7 +287,7 @@ function runStep(world, c, step) {
 
 /** Titik patroli OB: tiga titik di lorong tiap ruang kerja dan lounge. */
 export function patrolPoints(layout) {
-  return (layout.rooms ?? []).filter((r) => ['edu', 'mega', 'marketing', 'lounge'].includes(r.id)).flatMap((r) => [0.2, 0.5, 0.8].map((f) => ({ x: Math.round(r.x + r.w * f), y: r.aisleY })));
+  return (layout.rooms ?? []).filter((r) => ['edu', 'mega', 'lounge'].includes(r.id)).flatMap((r) => [0.2, 0.5, 0.8].map((f) => ({ x: Math.round(r.x + r.w * f), y: r.aisleY })));
 }
 
 export function stepWorld(world, dt) {
@@ -289,6 +300,7 @@ export function stepWorld(world, dt) {
       const target = c.path[0];
       const d = dist(c, target);
       const stepLen = SPEED * dt;
+      if (target.snap) { c.x = target.x; c.y = target.y; c.path.shift(); continue; }
       if (d <= stepLen) { c.x = target.x; c.y = target.y; c.path.shift(); }
       else { c.x += ((target.x - c.x) / d) * stepLen; c.y += ((target.y - c.y) / d) * stepLen; }
       const dx = target.x - c.x; const dy = target.y - c.y;
