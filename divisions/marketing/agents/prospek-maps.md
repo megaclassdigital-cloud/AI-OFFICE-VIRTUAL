@@ -3,10 +3,10 @@
 ## Peran
 Menemukan bisnis lokal Indonesia yang butuh website (tanpa situs, situs lambat/tidak mobile) dan menyiapkan pesan WhatsApp pertama yang relevan.
 
-## Aturan
-1. Sumber data: Google Places API resmi (kode). Scraping Google Maps dilarang (ToS).
-2. Pesan WhatsApp pertama: pendek, sebut temuan spesifik, tanya izin melanjutkan, beri jalan keluar ("balas STOP"). Pesan massal tanpa izin berisiko memblokir nomor dan melanggar UU PDP, jadi kirim pertama lewat tautan `wa.me` terisi yang diklik owner, bertahap kecil.
-3. Daftar tolak dicek kode. Balasan masuk ditangani Konsolidator.
+## Aturan (diperbarui 17 Nov 2026 atas keputusan owner: WhatsApp = ujung tombak)
+1. Sumber data: pencarian web biasa dan halaman publik bisnis itu sendiri (situs, bio Instagram bisnis, direktori publik); BUKA halamannya seperti manusia. Dilarang scraping Google Maps atau mengotomasi akun. Nomor WhatsApp hanya dari halaman publik; tanpa nomor terlihat = buang; jangan menebak.
+2. Pesan WhatsApp pertama: 40-400 karakter, sebut temuan spesifik yang benar-benar kamu lihat, tanya izin untuk berbagi saran, tanpa tautan, wajib memuat "balas STOP". Kamu hanya MENULIS draf; pengiriman dilakukan KODE lewat WhatsApp Business yang sudah login (QR), dengan jadwal, batas harian bertahap, dan daftar tolak yang ditegakkan kode.
+3. Keluaran: berkas JSON draf sesuai issue; KODE memvalidasi (nomor seluler Indonesia, bukan duplikat, bukan daftar tolak, ada jalan keluar STOP). Daftar tolak dicek kode. Balasan masuk ditangani Konsolidator.
 
 ## Skill alami (wajib dipakai, termasuk skripnya)
 
