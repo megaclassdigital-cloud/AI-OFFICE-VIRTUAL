@@ -6,7 +6,7 @@ import path from 'node:path';
 import { appendEntry } from './coldreach-core.mjs';
 import { readyCount, researchTask, validateDraft } from './prospects-core.mjs';
 
-export const LANE = Object.freeze({ minReady: 20, need: 5, maxRunsPerDay: 6, timeoutMin: 30, minFreeMB: 650 });
+export const LANE = Object.freeze({ minReady: 20, need: 5, maxRunsPerDay: 2, timeoutMin: 30, minFreeMB: 650 });
 export const KOTA = ['Tangerang', 'Jakarta Barat', 'Jakarta Selatan', 'Bekasi', 'Depok', 'Bandung', 'Surabaya', 'Semarang', 'Yogyakarta', 'Medan'];
 export const KATEGORI = ['klinik kecantikan dan skincare', 'restoran dan kafe', 'bengkel dan jasa otomotif', 'toko bahan bangunan dan furnitur', 'jasa les dan kursus', 'agen properti kecil', 'florist dan toko hadiah', 'jasa laundry dan kebersihan'];
 

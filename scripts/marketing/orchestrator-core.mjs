@@ -30,6 +30,8 @@ export function decideNext(state, ctx) {
   const day = ctx.now.toISOString().slice(0, 10);
   const articlesToday = state.day === day ? state.articlesToday ?? 0 : 0;
   if (state.weeklyPlan !== week) return { action: 'create', task: 'weekly-plan', agent: 'Marketing Manager', week };
+  // Prioritas owner (17 Nov 2026): pemeliharaan SEO dan strategi website megaclassdigital.com dijamin tiap minggu; prospek dibangun lewat konten dan website dulu.
+  if (state.siteAuditWeek !== week) return { action: 'create', task: 'site-audit', agent: 'Researcher Artikel', week };
   if (state.pendingVerify) return { action: 'create', task: 'verify-article', agent: 'Researcher Artikel', path: state.pendingVerify };
   if (state.pendingMeta) return { action: 'create', task: 'meta-article', agent: 'Copywriter Artikel', path: state.pendingMeta };
   if (state.pendingTopic) return { action: 'create', task: 'write-article', agent: 'Copywriter Artikel', topic: state.pendingTopic };
@@ -37,10 +39,23 @@ export function decideNext(state, ctx) {
   return { action: 'create', task: 'research-topic', agent: 'Researcher Artikel' };
 }
 
+export const AUDIT_RE = /AUDIT:[*_`]*\s*(\S+\.md)/i;
+
 export const TASKS = {
+  'site-audit': (w) => ({
+    title: `Audit SEO dan strategi website Mega Class Digital ${w.week}`,
+    description: [
+      'Pemeliharaan SEO website https://megaclassdigital.com (situs jasa custom website). Prioritas owner: website dan konten adalah mesin prospek utama sekarang; cold reach hanya pendamping.',
+      'LANGKAH: pakai alat browser (node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs open <url>) untuk membuka: beranda, /jasa-website, /portfolio, /tentang, /kontak, /artikel dan 2 artikel terbaru, /sitemap.xml, /robots.txt, /llms.txt. BACA saja; jangan mengubah apa pun di situs atau repo.',
+      'PERIKSA per halaman: title dan meta description (ada, unik, panjang wajar), satu H1, struktur heading, schema (Organization/Service/Article/FAQ), tautan internal antar halaman dan antar artikel, CTA WhatsApp yang jelas, teks alternatif gambar, kecepatan (catatan kasar), konten tipis, kanibalisasi kata kunci, sitemap memuat artikel baru, tautan rusak.',
+      'Google Search Console BELUM terhubung (butuh login lewat profil browser Mega Class); tulis di laporan sebagai "belum bisa dicek", jangan mengarang data pencarian.',
+      `TULIS laporan UTF-8 di workspace/marketing/seo/audit-${w.week}.md dengan bagian persis: "## Temuan" (tabel: halaman, masalah, tingkat tinggi/sedang/rendah), "## Perbaikan siap kerja" (maks 8, urut dampak; tiap butir menyebut file/halaman dan isi perubahan konkret yang bisa langsung dikerjakan; jangan mengerjakannya), "## Strategi marketing minggu ini" (maks 3 prioritas: topik konten yang mendorong kunjungan ke /jasa-website dan klik WhatsApp, satu eksperimen, satu metrik yang dilacak), "## Yang belum bisa dicek".`,
+      'BACA ULANG berkasnya, lalu balas komentar dengan baris persis: AUDIT: workspace/marketing/seo/audit-' + w.week + '.md',
+    ].join('\n'),
+  }),
   'weekly-plan': (w) => ({
     title: `Rencana mingguan Marketing ${w.week}`,
-    description: 'Tulis rencana mingguan (maks 3 prioritas) sebagai komentar: target artikel, status cold reach (kunci Places/email belum tentu ada), dan satu risiko. Jangan membuat berkas, jangan mengirim atau menerbitkan apa pun.',
+    description: 'Tulis rencana mingguan (maks 3 prioritas) sebagai komentar. Prioritas owner: pemeliharaan SEO dan strategi website megaclassdigital.com serta konten sebagai mesin prospek utama (cold reach hanya pendamping): target artikel, status cold reach (kunci Places/email belum tentu ada), dan satu risiko. Jangan membuat berkas, jangan mengirim atau menerbitkan apa pun.',
   }),
   'research-topic': () => ({
     title: 'Pilih 1 topik artikel (SEO) untuk Mega Class Digital',
@@ -80,6 +95,10 @@ export function applyResult(state, task, ctx, comment = '') {
   const day = ctx.now.toISOString().slice(0, 10);
   const s = { ...state, day, articlesToday: state.day === day ? state.articlesToday ?? 0 : 0 };
   if (task === 'weekly-plan') s.weeklyPlan = isoWeek(ctx.now);
+  if (task === 'site-audit') {
+    if (AUDIT_RE.test(comment)) { s.siteAuditWeek = isoWeek(ctx.now); s.failedAudit = 0; s.lastAudit = AUDIT_RE.exec(comment)[1]; }
+    else { s.failedAudit = (s.failedAudit ?? 0) + 1; if (s.failedAudit >= 2) { s.siteAuditWeek = isoWeek(ctx.now); s.failedAudit = 0; } } // gagal 2x: lewati minggu ini agar tidak macet
+  }
   if (task === 'research-topic') {
     const m = TOPIK_RE.exec(comment);
     s.pendingTopic = m ? m[1].replace(/[*_`]+/g, '').trim().slice(0, 160) : null;

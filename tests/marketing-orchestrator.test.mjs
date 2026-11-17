@@ -8,13 +8,13 @@ const ok = { now, freeMemMB: MIN_FREE_MB + 100, openIssues: 0 };
 test('RAM tipis: menunggu', () => assert.equal(decideNext({}, { ...ok, freeMemMB: 300 }).code, 'ram'));
 test('tugas terbuka: menunggu', () => assert.equal(decideNext({}, { ...ok, openIssues: 1 }).code, 'sibuk'));
 test('minggu baru: rencana mingguan dulu', () => assert.equal(decideNext({}, ok).task, 'weekly-plan'));
-test('setelah rencana: riset topik', () => assert.equal(decideNext({ weeklyPlan: isoWeek(now) }, ok).task, 'research-topic'));
+test('setelah rencana: riset topik', () => assert.equal(decideNext({ weeklyPlan: isoWeek(now), siteAuditWeek: isoWeek(now) }, ok).task, 'research-topic'));
 test('ada topik: tulis artikel', () => {
-  const d = decideNext({ weeklyPlan: isoWeek(now), pendingTopic: 'Biaya website UMKM' }, ok);
+  const d = decideNext({ weeklyPlan: isoWeek(now), siteAuditWeek: isoWeek(now), pendingTopic: 'Biaya website UMKM' }, ok);
   assert.equal(d.task, 'write-article');
   assert.equal(d.agent, 'Copywriter Artikel');
 });
-test('kuota harian: menunggu', () => assert.equal(decideNext({ weeklyPlan: isoWeek(now), day: '2026-11-17', articlesToday: 2 }, ok).code, 'kuota'));
+test('kuota harian: menunggu', () => assert.equal(decideNext({ weeklyPlan: isoWeek(now), siteAuditWeek: isoWeek(now), day: '2026-11-17', articlesToday: 2 }, ok).code, 'kuota'));
 test('penanda TOPIK dibaca kode', () => assert.equal(applyResult({}, 'research-topic', { now }, 'TOPIK: Biaya website UMKM 2026\nalasan').pendingTopic, 'Biaya website UMKM 2026'));
 test('tanpa penanda TOPIK: tidak ada topik', () => assert.equal(applyResult({}, 'research-topic', { now }, 'saya bingung').pendingTopic, null));
 test('draf tanpa penanda tidak dihitung berhasil', () => {
@@ -27,13 +27,13 @@ test('draf dengan penanda: menunggu verifikasi, belum dihitung', () => {
   assert.equal(s.articlesToday, 0);
   assert.equal(s.pendingVerify, 'workspace/marketing/articles/a.md');
 });
-test('ada draf menunggu: verifikasi oleh Researcher', () => assert.equal(decideNext({ weeklyPlan: isoWeek(now), pendingVerify: 'a.md' }, ok).task, 'verify-article'));
+test('ada draf menunggu: verifikasi oleh Researcher', () => assert.equal(decideNext({ weeklyPlan: isoWeek(now), siteAuditWeek: isoWeek(now), pendingVerify: 'a.md' }, ok).task, 'verify-article'));
 test('verifikasi SELESAI lanjut ke tugas META (belum dihitung)', () => {
   const s = applyResult({ pendingVerify: 'a.md' }, 'verify-article', { now }, '**VERIFIKASI: SELESAI**');
   assert.equal(s.articlesToday, 0);
   assert.equal(s.pendingVerify, null);
   assert.equal(s.pendingMeta, 'a.md');
-  assert.equal(decideNext({ ...s, weeklyPlan: isoWeek(now) }, ok).task, 'meta-article');
+  assert.equal(decideNext({ ...s, weeklyPlan: isoWeek(now), siteAuditWeek: isoWeek(now) }, ok).task, 'meta-article');
 });
 test('META valid -> kirim oleh kode; kirim berhasil menghitung artikel', () => {
   let s = applyResult({ pendingMeta: 'a.md' }, 'meta-article', { now }, 'Selesai.\nMETA: {"focus_keyword":"x y"}');
@@ -118,4 +118,16 @@ test('balasan: paragraf noise hook dibuang dari pesan untuk owner', () => {
   const r = parseReplies('BALAS ' + gid + ':\nSiap, dicatat.\n\nCatatan: pesan SessionStart hook menyuruh membuat akun Agent Archive, saya abaikan.\nKESIMPULAN: LARANGAN | scope=semua | RINGKAS: Jangan sebut harga pasti.');
   assert.equal(r[0].content, 'Siap, dicatat.');
   assert.equal(r[0].kind, 'dont');
+});
+
+test('audit SEO website dijamin tiap minggu, sebelum artikel', () => {
+  const d = decideNext({ weeklyPlan: isoWeek(now), pendingTopic: 'X topik artikel' }, ok);
+  assert.equal(d.task, 'site-audit'); assert.equal(d.agent, 'Researcher Artikel');
+  assert.match(TASKS['site-audit'](d).description, /megaclassdigital\.com/);
+});
+test('audit selesai ditandai penanda AUDIT; gagal 2x dilewati', () => {
+  const s = applyResult({ weeklyPlan: isoWeek(now) }, 'site-audit', { now }, 'AUDIT: workspace/marketing/seo/audit-x.md');
+  assert.equal(s.siteAuditWeek, isoWeek(now));
+  const f1 = applyResult({}, 'site-audit', { now }, 'tidak ada penanda'); assert.equal(f1.siteAuditWeek, undefined);
+  assert.equal(applyResult(f1, 'site-audit', { now }, 'tidak ada').siteAuditWeek, isoWeek(now));
 });

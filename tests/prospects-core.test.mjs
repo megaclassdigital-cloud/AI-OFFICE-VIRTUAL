@@ -38,7 +38,7 @@ describe('lane riset prospek', () => {
   it('mulai bila stok kurang dan sumber daya cukup', () => expect(shouldStart(base).go).toBe(true));
   it('menahan: masih berjalan, jam sepi, RAM tipis, batas harian, stok cukup', () => {
     expect(shouldStart({ ...base, st: { issueId: 'x' } }).go).toBe(false); expect(shouldStart({ ...base, hourWib: 2 }).go).toBe(false);
-    expect(shouldStart({ ...base, freeMemMB: 300 }).go).toBe(false); expect(shouldStart({ ...base, runsToday: 6 }).go).toBe(false); expect(shouldStart({ ...base, ready: 25 }).go).toBe(false);
+    expect(shouldStart({ ...base, freeMemMB: 300 }).go).toBe(false); expect(shouldStart({ ...base, runsToday: 2 }).go).toBe(false); expect(shouldStart({ ...base, ready: 25 }).go).toBe(false);
   });
   it('intake menulis prospek dan ledger research dari draf agen', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cr-')); const f = path.join(dir, 'd.json'); fs.writeFileSync(f, JSON.stringify({ prospects: [ok()] }));
