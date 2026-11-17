@@ -15,11 +15,11 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("AI Office")]
-[assembly: AssemblyDescription("AI Office: menyalakan dan menjaga Paperclip, agent, dan Office View dari satu aplikasi")]
+[assembly: AssemblyDescription("AI Office: menyalakan dan menjaga AAO Hub, agent, dan Office View dari satu aplikasi")]
 [assembly: AssemblyCompany("Mega Class Digital")]
 [assembly: AssemblyProduct("AI Office")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace AIOffice
 {
@@ -95,7 +95,7 @@ namespace AIOffice
             menu.Items.Add("Buka AI Office", null, (s, e) => OpenUi());
             pauseItem = new ToolStripMenuItem("Jeda pekerjaan", null, (s, e) => TogglePause());
             menu.Items.Add(pauseItem);
-            menu.Items.Add("Mulai ulang Paperclip", null, (s, e) => SendCommand("restart", "paperclip"));
+            menu.Items.Add("Mulai ulang AAO Hub", null, (s, e) => SendCommand("restart", "paperclip"));
             menu.Items.Add("Mulai ulang Office View", null, (s, e) => SendCommand("restart", "office-view"));
             menu.Items.Add("Mulai ulang Orkestrator", null, (s, e) => SendCommand("restart", "orchestrator"));
             menu.Items.Add(new ToolStripSeparator());
@@ -205,7 +205,7 @@ namespace AIOffice
             var marker = Path.Combine(DataDir(), "setup.done");
             if (File.Exists(marker)) return;
             MakeShortcut(StartMenuLnk(), root);
-            if (MessageBox.Show("Pasang AI Office seperti aplikasi biasa?\n\n- Pintasan di Desktop dan Start Menu\n- Mulai otomatis saat Windows menyala (bisa diubah di menu ikon)\n\nSelama komputer mati, pekerjaan agent berhenti; Paperclip butuh beberapa menit untuk siap setelah dinyalakan.", "AI Office — pengaturan awal", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (MessageBox.Show("Pasang AI Office seperti aplikasi biasa?\n\n- Pintasan di Desktop dan Start Menu\n- Mulai otomatis saat Windows menyala (bisa diubah di menu ikon)\n\nSelama komputer mati, pekerjaan agent berhenti; AAO Hub butuh beberapa menit untuk siap setelah dinyalakan.", "AI Office — pengaturan awal", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 MakeShortcut(DesktopLnk(), root);
                 MakeShortcut(StartupLnk(), root);
@@ -247,14 +247,14 @@ namespace AIOffice
 
         void SafeShutdown()
         {
-            if (MessageBox.Show("Matikan semua dengan aman?\n\nPekerjaan dijeda, agent yang sedang bekerja diselesaikan dulu (maksimal 20 menit), lalu seluruh komponen dan Paperclip dihentikan.", "AI Office", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (MessageBox.Show("Matikan semua dengan aman?\n\nPekerjaan dijeda, agent yang sedang bekerja diselesaikan dulu (maksimal 20 menit), lalu seluruh komponen dan AAO Hub dihentikan.", "AI Office", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             SendCommand("shutdown", null);
             tray.ShowBalloonTip(4000, "AI Office", "Mematikan dengan aman… ikon ini hilang sendiri setelah selesai.", ToolTipIcon.Info);
         }
 
         void ExitNow()
         {
-            if (MessageBox.Show("Keluar sekarang?\n\nKomponen dihentikan; agent yang sedang bekerja bisa terputus (Paperclip mencoba ulang saat dinyalakan lagi). Untuk keluar tanpa risiko pakai \"Matikan semua dengan aman\".", "AI Office", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (MessageBox.Show("Keluar sekarang?\n\nKomponen dihentikan; agent yang sedang bekerja bisa terputus (AAO Hub mencoba ulang saat dinyalakan lagi). Untuk keluar tanpa risiko pakai \"Matikan semua dengan aman\".", "AI Office", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             SendCommand("stop-now", null);
             Thread.Sleep(1500);
             Quit();
@@ -304,7 +304,7 @@ namespace AIOffice
                 if (overall != lastOverall)
                 {
                     tray.Icon = MakeIcon(c);
-                    if (lastOverall != "" && overall == "ok") tray.ShowBalloonTip(3000, "AI Office", "Semua terhubung ke Paperclip.", ToolTipIcon.Info);
+                    if (lastOverall != "" && overall == "ok") tray.ShowBalloonTip(3000, "AI Office", "Semua terhubung ke AAO Hub.", ToolTipIcon.Info);
                     else if (lastOverall == "ok" && overall != "ok") tray.ShowBalloonTip(5000, "AI Office", summary, ToolTipIcon.Warning);
                     if (lastOverall == "" && overall == "ok") { tray.ShowBalloonTip(3000, "AI Office", "Siap. Klik dua kali ikon untuk membuka.", ToolTipIcon.Info); OpenUi(); }
                     if (overall == "mati") { Quit(); return; }
