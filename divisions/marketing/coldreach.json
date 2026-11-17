@@ -1,0 +1,18 @@
+{
+  "_catatan": "Keputusan Claude (delegasi owner, 17 Nov 2026). Nomor WhatsApp baru rawan diblokir bila langsung ramai: batas harian naik bertahap. startDate diisi KODE saat login WhatsApp (QR) pertama berhasil; selama null tidak ada pesan terkirim.",
+  "timezoneOffsetMinutes": 420,
+  "startDate": null,
+  "sendWindow": { "start": "09:00", "end": "17:00" },
+  "intervalMinutes": 45,
+  "jitterMinutes": 10,
+  "ramp": [
+    { "fromDay": 0, "maxPerDay": 5 },
+    { "fromDay": 3, "maxPerDay": 10 },
+    { "fromDay": 7, "maxPerDay": 15 },
+    { "fromDay": 14, "maxPerDay": 20 }
+  ],
+  "researchBetweenSends": true,
+  "nightlyReportAt": "21:00",
+  "hotDefinition": "balasan yang menanyakan harga/paket, meminta demo atau meeting, atau menyetujui lanjut bicara",
+  "optOutWords": ["stop", "berhenti", "jangan hubungi", "unsubscribe"]
+}

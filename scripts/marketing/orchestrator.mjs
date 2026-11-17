@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process';
 import { META_RE } from './enrich.mjs';
 import { decideNext, TASKS, applyResult, applyPush, TOPIK_RE, DRAF_RE, VERIF_RE, renderGuidelines, parseReplies } from './orchestrator-core.mjs';
 import { readGuidelines, saveReply } from './guidelines.mjs';
+import { writeReport as writeColdReport } from './coldreach-report.mjs';
+import { dayKey } from './coldreach-core.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const API = process.env.PAPERCLIP_API || 'http://127.0.0.1:3177/api';
@@ -43,6 +45,11 @@ async function tick() {
   let st = load();
   const now = new Date();
   reapStrayRuns();
+  // Laporan malam cold reach (KODE, bukan LLM): sekali per hari setelah jam 21:00 WIB, dari ledger.
+  try {
+    const wibHour = new Date(now.getTime() + 420 * 60000).getUTCHours(); const today = dayKey(now.getTime(), 420);
+    if (wibHour >= 21 && st.lastColdReport !== today) { const r = writeColdReport(now.getTime()); st.lastColdReport = today; save(st); log(`laporan malam cold reach ditulis: ${path.relative(ROOT, r.out)} (terkirim ${r.summary.today.sent}, panas ${r.summary.today.hot})`); }
+  } catch (e) { log('laporan malam gagal: ' + e.message); }
   if (st.current) {
     const iss = await j(`/issues/${st.current.issueId}`);
     if (!['done', 'cancelled', 'blocked'].includes(iss.status)) {
