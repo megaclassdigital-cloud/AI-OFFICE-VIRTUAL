@@ -118,6 +118,37 @@ function Repair-Plugins {
     }
 }
 
+# Backend pilihan: berkas workspace\BACKEND berisi "hub" = AAO Hub (scripts\hub\server.mjs, SQLite, ~75 MB) menggantikan Paperclip di port 3177.
+# Hapus berkas itu (atau isi "paperclip") untuk kembali ke Paperclip. Pemanggil lama (launcher, skrip) tidak berubah.
+$BackendFile = Join-Path $LogDir 'BACKEND'
+$UseHub = (Test-Path -LiteralPath $BackendFile) -and ((Get-Content -LiteralPath $BackendFile -Raw).Trim() -eq 'hub')
+if ($UseHub) {
+    $hubProcs = { @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'hub[\\/]+server\.mjs' -and $_.CommandLine -notmatch '--port 3178' }) }
+    if ($Status) {
+        $h = Test-PaperclipHealth
+        if ($h) { Write-Host "AAO Hub HIDUP  status=$($h.status) version=$($h.version)"; exit 0 }
+        Write-Host 'AAO Hub MATI'; exit 1
+    }
+    if ($Stop) {
+        foreach ($p in (& $hubProcs)) { Write-Host "Menghentikan Hub PID $($p.ProcessId)"; Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+        exit 0
+    }
+    if (Test-PaperclipHealth) { Write-Host 'AAO Hub sudah berjalan.'; exit 0 }
+    if ((& $hubProcs).Count -gt 0) { Write-Host 'Proses Hub ada tetapi belum menjawab: tidak menyalakan duplikat.'; exit 0 }
+    $env:Path = Get-NodePath
+    $toolsBin = Join-Path $RepoRoot 'tools\npm-global'
+    if (Test-Path $toolsBin) { $env:Path = "$toolsBin;$($env:Path)" }
+    if (-not (Test-Path $LogDir)) { New-Item -ItemType Directory -Path $LogDir -Force | Out-Null }
+    $hubScript = Join-Path $RepoRoot 'scripts\hub\server.mjs'
+    $hubOut = Join-Path $LogDir 'hub-server.out.log'; $hubErr = Join-Path $LogDir 'hub-server.err.log'
+    $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+    $inner = "`$env:Path = '$($env:Path -replace "'","''")'; & '$($node -replace "'","''")' --max-old-space-size=256 '$($hubScript -replace "'","''")' --port 3177"
+    Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile', '-NonInteractive', '-Command', $inner -WindowStyle Hidden -RedirectStandardOutput $hubOut -RedirectStandardError $hubErr | Out-Null
+    $deadline = (Get-Date).AddSeconds(90)
+    while ((Get-Date) -lt $deadline) { Start-Sleep -Seconds 2; if (Test-PaperclipHealth) { Write-Host 'SIAP. AAO Hub di http://127.0.0.1:3177'; exit 0 } }
+    Write-Warning "Hub belum menjawab dalam 90 detik. Periksa $hubOut dan $hubErr."; exit 1
+}
+
 if ($Status) {
     $h = Test-PaperclipHealth
     if ($h) {

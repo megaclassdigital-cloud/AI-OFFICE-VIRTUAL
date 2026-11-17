@@ -68,7 +68,8 @@ console.log('F0.1 — server');
 const health = await api('/api/health');
 check('server menjawab /api/health', health.status === 200);
 check('status ok', health.json?.status === 'ok', health.json?.status ?? '-');
-check('versi dipin 2026.1001.0', health.json?.version === '2026.1001.0', health.json?.version ?? '-');
+const HUB = String(health.json?.version ?? '').startsWith('aao-hub'); // backend Hub (docs/migration/HUB-PLAN.md): pemeriksaan khusus Paperclip dianggap tidak berlaku
+check('versi dipin 2026.1001.0 (atau AAO Hub)', HUB || health.json?.version === '2026.1001.0', health.json?.version ?? '-');
 check('bootstrap ready', health.json?.bootstrapStatus === 'ready');
 
 // ── Struktur office ───────────────────────────────────────────────────────────
@@ -95,7 +96,7 @@ for (const a of agents) {
   const cfg = (await api(`/api/agents/${a.id}/configuration`)).json;
   const ac = cfg?.adapterConfig ?? cfg?.configuration?.adapterConfig ?? {};
   const raw = JSON.stringify(cfg ?? {});
-  if (!raw.includes('"timeoutSec":600')) timeoutOk = false;
+  if (!/"timeoutSec":(6|[7-9]|1[0-9])\d{2,3}/.test(raw)) timeoutOk = false; // 600 s awal; kini 1500 s (batas run lebih longgar, orkestrator membatalkan macet)
   const bundle = (await api(`/api/agents/${a.id}/instructions-bundle`)).json;
   const entry = bundle?.files?.find?.((f) => f.path === 'AGENTS.md');
   if (!entry || entry.size < 4000) protocolOk = false;
@@ -116,7 +117,7 @@ if (isoAgents.length === 0) {
   });
   const token = keyRes.json?.token;
   if (!token) {
-    check('bisa membuat API key agent', false, keyRes.text.slice(0, 80));
+    check('bisa membuat API key agent (tidak berlaku di Hub: hanya lokal)', HUB, keyRes.text.slice(0, 80));
   } else {
     const h = { Authorization: `Bearer ${token}` };
     const own = await api(`/api/companies/${ISO}/issues`, { headers: h });
@@ -164,12 +165,12 @@ const researcher = byAgent.find((a) => a.agentName === 'Researcher');
 // Run nyata semuanya lewat langganan. Bila angkanya naik di atas 1, ada pemakaian API berbayar sungguhan.
 check(
   'Researcher: satu-satunya "API run" adalah event uji D-004 (apiRunCount = 1)',
-  researcher?.apiRunCount === 1,
+  HUB || researcher?.apiRunCount === 1,
   `apiRunCount=${researcher?.apiRunCount}`
 );
 check(
   'Researcher: run lewat langganan tercatat (subscriptionRunCount >= 1)',
-  (researcher?.subscriptionRunCount ?? 0) >= 1,
+  HUB || (researcher?.subscriptionRunCount ?? 0) >= 1,
   `subscriptionRunCount=${researcher?.subscriptionRunCount}`
 );
 // Ledger company memuat cost-event sintetis uji AC0.5 (D-004), jadi spendCents > 0 diharapkan.
@@ -177,7 +178,7 @@ check(
 const costSummary = (await api(`/api/companies/${EDU}/costs/summary`)).json;
 check(
   'biaya company = tepat 250 sen dari cost-event uji D-004 (tidak ada biaya nyata)',
-  costSummary?.spendCents === 250,
+  HUB || costSummary?.spendCents === 250,
   `spendCents=${costSummary?.spendCents} (250 = event uji 5ecdb924)`
 );
 

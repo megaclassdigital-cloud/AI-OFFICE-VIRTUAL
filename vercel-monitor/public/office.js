@@ -8,6 +8,7 @@ const cv = document.getElementById('cv');
 // berulang kali crash/beralih (layar patah-patah + bunyi "GPU restart"). Adegan 2D sederhana ini tidak butuh GPU, dan tidak ada tekstur besar yang diunggah ke GPU.
 const ctx = cv.getContext('2d', { alpha: false, willReadFrequently: true });
 let W = 1920, H = 1080; // diganti ukuran dunia dari layout.canvas saat init
+let FLH = 1080; // tinggi SATU lantai: kanvas dunia menumpuk lantai secara vertikal, tetapi hanya satu lantai yang digambar/ditampilkan sekaligus (hemat RAM)
 const SC = 3, FW = 16, FH = 32, UP = 4, ZMIN = 1, ZMAX = 5;
 const $ = (id) => document.getElementById(id);
 
@@ -83,27 +84,40 @@ function drawStudioLive(c, L, w) {
   }
 }
 
-function drawStatic(layout, mode, S = 1) {
-  const off = document.createElement('canvas'); off.width = W * S; off.height = H * S;
+/** Perabot lantai 2 (Pantry, Pojok Bug, meja rapat): digambar dari layout.floor2; lantai 1 punya perabot sendiri di drawStatic. */
+function drawFloor2Furniture(c, f) {
+  if (!f) return;
+  const s = f.sofa; c.fillStyle = '#7a3f56'; rr(c, s.x, s.y, s.w, s.h, 14); c.fill(); c.fillStyle = '#93506b'; for (let i = 0; i < 3; i++) { rr(c, s.x + 10 + i * 96, s.y + 10, 88, s.h - 20, 10); c.fill(); }
+  const cf = f.coffee; c.fillStyle = '#2b2f3a'; rr(c, cf.x, cf.y, cf.w, cf.h, 8); c.fill(); c.fillStyle = '#e45858'; c.fillRect(cf.x + 12, cf.y + 12, 36, 14); c.fillStyle = '#fff'; c.fillRect(cf.x + 18, cf.y + 44, 24, 24); label(c, '☕', cf.x + 14, cf.y - 28, 24);
+  const bd = f.bugDesk; drawDesk(c, bd, null); c.fillStyle = '#facc15'; c.save(); c.translate(bd.x + 20, bd.y - 54); c.beginPath(); c.moveTo(0, 46); c.lineTo(26, 0); c.lineTo(52, 46); c.closePath(); c.fill(); c.restore(); label(c, '!', bd.x + 40, bd.y - 36, 26, '#111');
+  const z = f.bugZone; c.strokeStyle = '#ef444488'; c.setLineDash([14, 10]); c.lineWidth = 4; c.strokeRect(z.x, z.y, z.w, z.h); c.setLineDash([]); label(c, 'POJOK BUG', z.x + 10, z.y + 8, 14, '#fca5a5');
+  for (const g of f.legend ?? []) { c.font = '700 13px "Segoe UI", sans-serif'; const w = c.measureText(g.text).width + 34; c.fillStyle = '#0d1017cc'; rr(c, g.x - 8, g.y - 12, w, 26, 8); c.fill(); c.fillStyle = g.color; c.beginPath(); c.arc(g.x + 6, g.y + 1, 5, 0, 7); c.fill(); label(c, g.text, g.x + 18, g.y - 6, 13, '#e2e8f0'); }
+  for (const t of f.tables ?? []) { c.fillStyle = '#00000040'; c.beginPath(); c.ellipse(t.x + 6, t.y + 10, t.r, t.r * 0.9, 0, 0, 7); c.fill(); c.fillStyle = '#8a6a48'; c.beginPath(); c.arc(t.x, t.y, t.r, 0, 7); c.fill(); c.fillStyle = '#a07e57'; c.beginPath(); c.arc(t.x, t.y, t.r - 12, 0, 7); c.fill(); }
+}
+
+function drawStatic(layout, mode, S = 1, floor = 0) {
+  const fy = floor * FLH; // pergeseran lantai: koordinat dunia tetap, kanvas cache hanya setinggi satu lantai
+  const off = document.createElement('canvas'); off.width = W * S; off.height = FLH * S;
   const c = off.getContext('2d', { willReadFrequently: true }); // CPU, bukan tekstur GPU (S sampai 2: maks 3840x2160)
-  c.scale(S, S);
-  c.fillStyle = '#10141d'; c.fillRect(0, 0, W, H);
+  c.scale(S, S); c.translate(0, -fy);
+  c.fillStyle = '#10141d'; c.fillRect(0, fy, W, FLH);
   // koridor
-  c.fillStyle = '#2b3140'; c.fillRect(0, layout.corridorY - 36, W, 72);
-  c.fillStyle = '#353c4f'; for (let x = 0; x < W; x += 80) c.fillRect(x, layout.corridorY - 3, 40, 6);
+  const cyF = layout.corridorY + fy;
+  c.fillStyle = '#2b3140'; c.fillRect(0, cyF - 36, W, 72);
+  c.fillStyle = '#353c4f'; for (let x = 0; x < W; x += 80) c.fillRect(x, cyF - 3, 40, 6);
   for (const r of layout.rooms) {
     c.fillStyle = r.floor; c.fillRect(r.x, r.y, r.w, r.h);
     c.fillStyle = '#ffffff0d'; for (let yy = r.y; yy < r.y + r.h; yy += 40) for (let xx = r.x + (((yy - r.y) / 40) % 2) * 40; xx < r.x + r.w; xx += 80) c.fillRect(xx, yy, 40, 40);
     c.lineWidth = 10; c.strokeStyle = r.glass ? '#9fd8ff99' : '#0d1017'; c.strokeRect(r.x, r.y, r.w, r.h);
     // celah pintu
-    c.fillStyle = r.floor; const topRow = r.door.y <= layout.corridorY;
+    c.fillStyle = r.floor; const topRow = r.door.y <= layout.corridorY + Math.floor(r.y / FLH) * FLH;
     c.fillRect(r.door.x - 48, (topRow ? r.y + r.h : r.y) - 8, 96, 16);
     // papan nama ruang
     c.font = '700 20px "Segoe UI", sans-serif';
     c.fillStyle = '#0d1017cc'; rr(c, r.x + 12, r.y + 12, c.measureText(r.name).width + 28, 34, 8); c.fill();
     label(c, r.name, r.x + 24, r.y + 18, 20);
   }
-  for (const p of layout.plants) { c.fillStyle = '#6b4a2f'; c.fillRect(p.x - 12, p.y + 14, 24, 22); c.fillStyle = '#2f8f4e'; c.beginPath(); c.arc(p.x, p.y, 22, 0, 7); c.fill(); c.fillStyle = '#3fb868'; c.beginPath(); c.arc(p.x - 8, p.y - 8, 12, 0, 7); c.fill(); }
+  for (const p of [...layout.plants, ...(layout.floor2?.plants ?? [])]) { c.fillStyle = '#6b4a2f'; c.fillRect(p.x - 12, p.y + 14, 24, 22); c.fillStyle = '#2f8f4e'; c.beginPath(); c.arc(p.x, p.y, 22, 0, 7); c.fill(); c.fillStyle = '#3fb868'; c.beginPath(); c.arc(p.x - 8, p.y - 8, 12, 0, 7); c.fill(); }
   if (layout.studio) drawStudioStatic(c, layout.studio);
   // meja: satu ruang terbuka, label "divisi · peran" + garis warna divisi
   for (const d of layout.desks) {
@@ -118,6 +132,7 @@ function drawStatic(layout, mode, S = 1) {
   // lounge
   const s = layout.sofa; c.fillStyle = '#7a3f56'; rr(c, s.x, s.y, s.w, s.h, 14); c.fill(); c.fillStyle = '#93506b'; for (let i = 0; i < 3; i++) { rr(c, s.x + 10 + i * 96, s.y + 10, 88, s.h - 20, 10); c.fill(); }
   const cf = layout.coffee; c.fillStyle = '#2b2f3a'; rr(c, cf.x, cf.y, cf.w, cf.h, 8); c.fill(); c.fillStyle = '#e45858'; c.fillRect(cf.x + 12, cf.y + 12, 36, 14); c.fillStyle = '#fff'; c.fillRect(cf.x + 18, cf.y + 44, 24, 24); label(c, '☕', cf.x + 14, cf.y - 28, 24);
+  drawFloor2Furniture(c, layout.floor2);
   // pojok bug
   const bd = layout.bugDesk; drawDesk(c, bd, null); c.fillStyle = '#facc15'; c.save(); c.translate(bd.x + 20, bd.y - 54); c.beginPath(); c.moveTo(0, 46); c.lineTo(26, 0); c.lineTo(52, 46); c.closePath(); c.fill(); c.restore(); label(c, '!', bd.x + 40, bd.y - 36, 26, '#111');
   if (layout.bugZone) { const z = layout.bugZone; c.strokeStyle = '#ef444488'; c.setLineDash([14, 10]); c.lineWidth = 4; c.strokeRect(z.x, z.y, z.w, z.h); c.setLineDash([]); label(c, 'POJOK BUG', z.x + 10, z.y + 8, 14, '#fca5a5'); }
@@ -144,7 +159,7 @@ function drawStatic(layout, mode, S = 1) {
     c.fillText((r.dimLabel ?? 'segera aktif').toUpperCase(), r.x + r.w / 2, r.y + r.h / 2); c.textAlign = 'left';
   }
   // TV statis di ruang lain (TV hidup EdukasiAI = papan tayang di atas)
-  for (const tv of layout.tvs ?? []) {
+  for (const tv of [...(layout.tvs ?? []), ...(layout.floor2?.tvs ?? [])]) {
     c.fillStyle = '#1b1f2b'; rr(c, tv.x - 8, tv.y - 8, tv.w + 16, tv.h + 16, 10); c.fill();
     c.fillStyle = '#080b12'; c.fillRect(tv.x, tv.y, tv.w, tv.h);
     c.fillStyle = '#2b3140'; c.fillRect(tv.x + tv.w / 2 - 30, tv.y + tv.h + 8, 60, 8);
@@ -161,7 +176,7 @@ function pill(c, text, x, y, size, bg, fg) {
 const trunc = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 function drawChar(c, ch, w) {
-  const set = ch.isOwner ? app.sprites : (app.uniforms?.[ch.talent ? 'talent' : ch.division === 'mega' ? 'mega' : 'edu'] ?? app.sprites);
+  const set = ch.isOwner ? app.sprites : (app.uniforms?.[ch.talent ? 'talent' : ch.division === 'mega' || ch.division === 'marketing' ? 'mega' : 'edu'] ?? app.sprites);
   const img = set[ch.sprite % set.length];
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
   const row = ch.facing === 'down' ? 0 : ch.facing === 'up' ? 1 : 2;
@@ -283,16 +298,29 @@ function drawSpeech(c, ch) {
 
 // ───────── kamera: zoom (roda/tombol/pinch) dan geser (seret). Latar statis dirender ulang per tingkat skala agar tetap tajam. ─────────
 const cam = { zoom: 1, cx: W / 2, cy: H / 2, k0: 1, k: 1, tx: 0, ty: 0 };
+const floorY = () => (app.floor ?? 0) * FLH;
 function applyCam(zoom = cam.zoom, cx = cam.cx, cy = cam.cy) {
   cam.zoom = Math.min(ZMAX, Math.max(ZMIN, zoom));
-  const hw = W / (2 * cam.zoom), hh = H / (2 * cam.zoom);
-  cam.cx = Math.min(W - hw, Math.max(hw, cx)); cam.cy = Math.min(H - hh, Math.max(hh, cy));
+  const hw = W / (2 * cam.zoom), hh = FLH / (2 * cam.zoom), fy = floorY();
+  cam.cx = Math.min(W - hw, Math.max(hw, cx)); cam.cy = Math.min(fy + FLH - hh, Math.max(fy + hh, cy)); // kamera terkunci di lantai aktif
   cam.k = cam.k0 * cam.zoom; cam.tx = cv.width / 2 - cam.cx * cam.k; cam.ty = cv.height / 2 - cam.cy * cam.k;
   const pct = $('zPct'); if (pct) pct.textContent = Math.round(cam.zoom * 100) + '%';
 }
+// Kualitas adaptif (15 Nov 2026): kanvas 2D digambar CPU (i3-7020U, RAM bersama). Biaya gambar diukur terus; bila terlalu mahal, resolusi dan fps turun sendiri,
+// dan naik lagi hanya bila perkiraan biayanya aman. Tingkat disimpan; ?q=0|1|2 memaksa (0 penuh, 2 paling ringan).
+const QUAL = [{ w: 1440, gap: 33 }, { w: 1000, gap: 50 }, { w: 720, gap: 90 }];
+let qLevel = 0; let drawEma = 0; let qChangedAt = 0; let qCheckAt = 0;
+try { const u = new URLSearchParams(location.search).get('q'); const v = u !== null ? u : localStorage.getItem('ov-q'); if (v !== null && v !== '') qLevel = Math.min(2, Math.max(0, Number(v) || 0)); if (u !== null) localStorage.setItem('ov-q', String(qLevel)); } catch { /* penyimpanan tidak tersedia */ }
+function adaptQuality(now) {
+  if (new URLSearchParams(location.search).has('q') || now - qCheckAt < 3000 || drawEma === 0) return; qCheckAt = now;
+  let next = qLevel;
+  if (drawEma > 18 && qLevel < 2) next = qLevel + 1; // gambar >18 ms = tak sanggup 30 fps sambil melayani UI
+  else if (qLevel > 0 && now - qChangedAt > 90_000 && drawEma * (QUAL[qLevel - 1].w / QUAL[qLevel].w) ** 2 < 10) next = qLevel - 1; // naik hanya bila biaya di tingkat atas diperkirakan <10 ms
+  if (next !== qLevel) { qLevel = next; qChangedAt = now; drawEma = 0; try { localStorage.setItem('ov-q', String(qLevel)); } catch { /* abaikan */ } fitCanvas(); }
+}
 function fitCanvas() {
   const r = cv.getBoundingClientRect(); const dpr = Math.min(1.5, window.devicePixelRatio || 1); // GPU laptop ini terintegrasi dan berbagi RAM: resolusi kanvas dibatasi
-  const cap = Math.min(1, 1440 / Math.max(1, r.width * dpr)); // lebar kanvas maks 1440 px (dulu 1920): lebih sedikit piksel untuk digambar CPU
+  const cap = Math.min(1, QUAL[qLevel].w / Math.max(1, r.width * dpr)); // lebar kanvas maks 1440 px (dulu 1920): lebih sedikit piksel untuk digambar CPU
   const w = Math.max(320, Math.round(r.width * dpr * cap)), h = Math.max(180, Math.round(r.height * dpr * cap));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   cam.k0 = cv.width / W; applyCam();
@@ -305,7 +333,7 @@ function toWorld(clientX, clientY) {
 function zoomAt(clientX, clientY, factor) {
   const before = toWorld(clientX, clientY); const z = Math.min(ZMAX, Math.max(ZMIN, cam.zoom * factor));
   // pertahankan titik di bawah kursor: cx = titik dunia - (offset layar dari tengah) / skala baru
-  const r = cv.getBoundingClientRect(); const nx = ((clientX - r.left) / r.width - 0.5) * W / z, ny = ((clientY - r.top) / r.height - 0.5) * H / z;
+  const r = cv.getBoundingClientRect(); const nx = ((clientX - r.left) / r.width - 0.5) * W / z, ny = ((clientY - r.top) / r.height - 0.5) * FLH / z;
   applyCam(z, before.x - nx, before.y - ny);
 }
 // Terbang kamera (zoom-in ke ruang / zoom-out ke gedung). Murni kamera: dunia dan agent tidak tersentuh.
@@ -317,9 +345,18 @@ function stepFly(now) {
   applyCam(fly.z0 + (fly.z1 - fly.z0) * e, fly.x0 + (fly.x1 - fly.x0) * e, fly.y0 + (fly.y1 - fly.y0) * e);
   if (p >= 1) fly = null;
 }
+/** Ganti lantai aktif: kamera loncat ke lantai itu (cache latar lantai lama dibuang); animasi terbang berlanjut dari titik tengah lantai baru. */
+function setFloor(n) {
+  const fl = Math.max(0, Math.min(((app.layout?.canvas?.floors) ?? 1) - 1, n | 0));
+  if (fl === (app.floor ?? 0)) return;
+  app.floor = fl; fly = null;
+  applyCam(1, W / 2, fl * FLH + FLH / 2);
+  dispatchEvent(new CustomEvent('office:floor', { detail: { floor: fl + 1 } }));
+}
 function flyToRoom(id) {
   const r = app.layout?.rooms.find((x) => x.id === id);
-  if (!r) { flyTo(1, W / 2, H / 2); app.focus = 'all'; } else { const f = r.focus ?? { zoom: 1.6, cx: r.x + r.w / 2, cy: r.y + r.h / 2 }; flyTo(f.zoom, f.cx, f.cy); app.focus = id; }
+  if (!r) { const fl = id === 'floor2' ? 1 : id === 'floor1' ? 0 : app.floor ?? 0; setFloor(fl); flyTo(1, W / 2, floorY() + FLH / 2); app.focus = 'all'; }
+  else { setFloor(Math.floor(r.y / FLH)); const f = r.focus ?? { zoom: 1.6, cx: r.x + r.w / 2, cy: r.y + r.h / 2 }; flyTo(f.zoom, f.cx, f.cy); app.focus = id; }
   dispatchEvent(new CustomEvent('office:focus', { detail: { room: app.focus } }));
 }
 const zoomCenter = (factor) => { const r = cv.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, factor); };
@@ -328,13 +365,16 @@ function render() {
   const w = app.world; const L = app.layout;
   if (!w || !L) return;
   const S = Math.min(2, 3840 / W, Math.max(1, Math.ceil(cam.k - 0.01))); // dulu maks 3 (5760x3240 = 75 MB per mode); 2 cukup tajam dan 4x lebih kecil
-  const key = app.mode + '@' + S;
-  if (!app.bgCache.has(key)) { for (const k of [...app.bgCache.keys()]) if (!k.endsWith('@' + S) || !k.startsWith(app.mode)) app.bgCache.delete(k); app.bgCache.set(key, drawStatic(L, app.mode, S)); }
+  const fl = app.floor ?? 0, fy = fl * FLH;
+  const key = `${app.mode}|${fl}@${S}`;
+  if (!app.bgCache.has(key)) { for (const k of [...app.bgCache.keys()]) if (k !== key) app.bgCache.delete(k); app.bgCache.set(key, drawStatic(L, app.mode, S, fl)); } // hanya satu latar (lantai aktif) di memori
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#141824'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(cam.k, 0, 0, cam.k, cam.tx, cam.ty);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
-  const vx = Math.max(0, -cam.tx / cam.k), vy = Math.max(0, -cam.ty / cam.k), vw = Math.min(W - vx, cv.width / cam.k), vh = Math.min(H - vy, cv.height / cam.k);
-  ctx.drawImage(app.bgCache.get(key), vx * S, vy * S, vw * S, vh * S, vx, vy, vw, vh);
+  const vx = Math.max(0, -cam.tx / cam.k), vy = Math.max(0, -cam.ty / cam.k), vw = Math.min(W - vx, cv.width / cam.k), vh0 = Math.min(H - vy, cv.height / cam.k);
+  const vy0 = Math.max(vy, fy), vy1 = Math.min(vy + vh0, fy + FLH), vh = vy1 - vy0;
+  if (vh > 0) ctx.drawImage(app.bgCache.get(key), vx * S, (vy0 - fy) * S, vw * S, vh * S, vx, vy0, vw, vh);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, fy, W, FLH); ctx.clip(); // semua gambar dinamis dibatasi pada lantai aktif
   // monitor menyala bila agent bekerja di mejanya
   for (const d of L.desks) {
     const working = [...w.chars.values()].some((ch) => ch.deskKey === d.key && ch.state === 'working');
@@ -359,6 +399,7 @@ function render() {
   const placed = [];
   for (const ch of list) if (ch.id === app.selectedId) drawRing(ctx, ch);
   for (const ch of list) { drawTag(ctx, ch); drawThought(ctx, ch, placed); drawBubble(ctx, ch); }
+  ctx.restore();
 }
 
 // ───────── log, banner, kontrol ─────────
@@ -486,13 +527,13 @@ function frame(now) {
   const camKey = cam.zoom + ',' + cam.cx + ',' + cam.cy;
   if (camKey !== lastCamKey) { lastCamKey = camKey; lastMoveAt = now; }
   // ±60 fps saat digeser/zoom, ±30 fps selebihnya (gerak karakter tetap halus), ±10 fps bila jendela tidak sedang aktif (tidak diperhatikan; GPU laptop berbagi RAM)
-  const gap = now - lastMoveAt < 600 ? 14 : (document.hasFocus() ? 33 : 100);
+  const gap = now - lastMoveAt < 600 ? (qLevel === 0 ? 14 : 33) : (document.hasFocus() ? QUAL[qLevel].gap : 100);
   if (now - lastDraw < gap) return;
   lastDraw = now;
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const k = app.mode === 'sim' ? (app.paused ? 0 : app.speed) : 1;
   if (app.world) { stepSim(dt * k); stepWorld(app.world, dt * k); }
-  render();
+  const t0 = performance.now(); render(); const cost = performance.now() - t0; drawEma = drawEma === 0 ? cost : drawEma * 0.9 + cost * 0.1; adaptQuality(now);
 }
 
 // ───────── init ─────────
@@ -545,8 +586,8 @@ async function init() {
     if (who.mirror) { document.documentElement.dataset.mirror = '1'; startMirrorSaver(); startMirrorBar(); }
   } catch { document.documentElement.dataset.role = 'owner'; }
   app.layout = await jget('/api/layout');
-  W = app.layout.canvas?.width ?? W; H = app.layout.canvas?.height ?? H; cam.cx = W / 2; cam.cy = H / 2; app.bgCache.clear();
-  document.documentElement.style.setProperty('--aspect', String(W / H));
+  W = app.layout.canvas?.width ?? W; H = app.layout.canvas?.height ?? H; FLH = app.layout.canvas?.floorHeight ?? H; app.floor = 0; cam.cx = W / 2; cam.cy = FLH / 2; app.bgCache.clear();
+  document.documentElement.style.setProperty('--aspect', String(W / FLH));
   const rawImgs = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = `/assets/characters/char_${i}.png`; })));
   // perbesar UPx tanpa smoothing (piksel tetap tegas); diperkecil saat digambar dengan smoothing tinggi
   const upscale = (src) => { try { const c = document.createElement('canvas'); const w = src.naturalWidth ?? src.width, h = src.naturalHeight ?? src.height; c.width = w * UP; c.height = h * UP; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height); return c; } catch { return null; } };
@@ -587,7 +628,9 @@ const worldPoint = (e) => toWorld(e.clientX, e.clientY);
 function hitTest(p) {
   if (!app.world || !app.layout) return null;
   let best = null;
+  const f0 = floorY();
   for (const ch of app.world.chars.values()) {
+    if (ch.y < f0 || ch.y >= f0 + FLH) continue;
     if (Math.abs(p.x - ch.x) <= FW * SC / 2 + 6 && p.y <= ch.y + 8 && p.y >= ch.y - FH * SC - 8 && (!best || ch.y > best.y)) best = ch;
   }
   if (best) return { type: 'agent', name: best.name, id: best.id, isOwner: !!best.isOwner, division: best.division ?? null };
@@ -615,7 +658,7 @@ cv.addEventListener('pointermove', (e) => {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!moved && Math.hypot(dx, dy) < 5) return;
     moved = true; const r = cv.getBoundingClientRect();
-    applyCam(cam.zoom, drag.cx - (dx / r.width) * W / cam.zoom, drag.cy - (dy / r.height) * H / cam.zoom); cv.style.cursor = 'grabbing';
+    applyCam(cam.zoom, drag.cx - (dx / r.width) * W / cam.zoom, drag.cy - (dy / r.height) * FLH / cam.zoom); cv.style.cursor = 'grabbing';
   }
 });
 const endPtr = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = 0; if (!ptrs.size) drag = null; };
@@ -641,7 +684,7 @@ cv.addEventListener('click', (e) => {
 // Untuk bukti/otomasi (read-only): keadaan karakter dan metrik jeda event→render
 window.__office = {
   cam: () => ({ zoom: cam.zoom, cx: cam.cx, cy: cam.cy, k: cam.k, canvas: [cv.width, cv.height] }),
-  zoomTo: (z, cx = W / 2, cy = H / 2) => { fly = null; applyCam(z, cx, cy); },
+  zoomTo: (z, cx = W / 2, cy = floorY() + FLH / 2) => { fly = null; applyCam(z, cx, cy); },
   flyToRoom,
   focus: () => app.focus ?? 'all',
   select: (name) => { const c = [...app.world.chars.values()].find((x) => x.name.toLowerCase() === String(name).toLowerCase()); app.selectedId = c ? c.id : null; return !!c; },
