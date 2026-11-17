@@ -209,7 +209,7 @@ async function loadPublisher(chips) {
       h('div', { class: 'sub' }, `Kode dan log, tanpa AI · jeda ${s.cooldownHours} jam dari posting terakhir`)));
   const plat = h('div', { class: 'card' }, h('h4', {}, 'Platform'), Object.entries(s.platforms ?? {}).map(([n, p]) => {
     const remain = p.nextAllowedAt ? Math.max(0, Date.parse(p.nextAllowedAt) - now) : 0;
-    return h('div', { class: 'cm' }, h('b', {}, n === 'instagram' ? '📷 Instagram' : n === 'tiktok' ? '🎵 TikTok' : n), ` · ${p.live ? 'LIVE' : 'dry-run'}`, h('div', { class: 'sub' }, `boleh posting lagi: ${sisaTxt(remain)} · total diposting: ${p.postedTotal}`));
+    return h('div', { class: 'cm' }, h('b', {}, n === 'instagram' ? '📷 Instagram' : n === 'tiktok' ? '🎵 TikTok' : n === 'threads' ? '🧵 Threads' : n), ` · ${p.live ? 'LIVE' : 'dry-run'}`, h('div', { class: 'sub' }, `boleh posting lagi: ${sisaTxt(remain)} · total diposting: ${p.postedTotal}`));
   }));
   const queue = h('div', { class: 'card' }, h('h4', {}, 'Antrean'), h('div', { class: 'sub' }, `${s.approvedWaiting} konten approved menunggu giliran. Riwayat lengkap di TV, tab Publikasi.`),
     s.week ? h('div', { class: 'sub' }, `Minggu ini: ${s.week.count} dari maksimal ${s.week.max} posting`) : null,

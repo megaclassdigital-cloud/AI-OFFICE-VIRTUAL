@@ -240,7 +240,7 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
         if (String(note ?? '').length > 800) { json(res, 400, { error: 'catatan terlalu panjang' }); return true; }
         const pc = checkPin(pin);
         if (!pc.ok) { json(res, pc.status, { error: pc.error }); return true; }
-        const r = megaDecisionFn({ id, decision, note: String(note ?? ''), platforms: Array.isArray(platforms) ? platforms.filter((p) => ['instagram', 'tiktok'].includes(p)) : null, to, now: new Date(now()) });
+        const r = megaDecisionFn({ id, decision, note: String(note ?? ''), platforms: Array.isArray(platforms) ? platforms.filter((p) => ['instagram', 'tiktok', 'threads'].includes(p)) : null, to, now: new Date(now()) });
         json(res, r.ok ? 200 : 409, r.ok ? { ok: true, decision: r.record.decision } : { error: r.error });
         return true;
       }
@@ -253,7 +253,7 @@ export function createOwner({ base, port, repoRoot, envFile = path.join(repoRoot
         const s = megaSettingsFns.read();
         if (action === 'pause') s.paused = true;
         else if (action === 'resume') s.paused = false;
-        else if (action === 'live' && ['instagram', 'tiktok'].includes(platform)) s.platforms[platform].live = value === true;
+        else if (action === 'live' && ['instagram', 'tiktok', 'threads'].includes(platform)) s.platforms[platform].live = value === true;
         else { json(res, 400, { error: 'aksi tidak dikenal' }); return true; }
         megaSettingsFns.write(s); json(res, 200, { ok: true, paused: s.paused, platforms: s.platforms });
         return true;
