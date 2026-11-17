@@ -42,13 +42,27 @@ async function withBrowser(headless, fn) {
   let b; try { b = await openChromeProfile({ dir: PROFILE.dir, port: PROFILE.port, url: 'about:blank', headless: false, offscreen: !headless === false ? true : false }); return await fn(b); } finally { await b?.close?.().catch(() => {}); releaseBrowser('marketing-browse', 'marketing-browse'); }
 }
 
+/** Tutup Chrome profil marketing-browse yang sedang hidup (lewat CDP, hanya port profil ini). */
+async function closeExisting() {
+  try {
+    const v = await fetch(`http://127.0.0.1:${PROFILE.port}/json/version`, { signal: AbortSignal.timeout(2500) }).then((r) => r.json());
+    if (!v?.webSocketDebuggerUrl) return;
+    const { chromium } = await import('playwright');
+    const b = await chromium.connectOverCDP(`http://127.0.0.1:${PROFILE.port}`);
+    await (await b.newBrowserCDPSession()).send('Browser.close').catch(() => {});
+    await new Promise((r) => setTimeout(r, 2500));
+  } catch { /* tidak ada instans lama */ }
+}
+
 async function main() {
   const [cmd, arg] = process.argv.slice(2); fs.mkdirSync(DIR, { recursive: true });
   if (cmd === 'status') { const u = rd(); return out({ hari: today(), pemakaian: u.day === today() ? u : {}, jatah: QUOTA, loginTersimpan: fs.existsSync(PROFILE.dir) }); }
   if (cmd === 'login') {
     const L = LOGIN[arg]; if (!L) return out({ galat: 'situs: linkedin|google|instagram' });
-    console.error('Jendela login dibuka. Login MANUAL, lalu tutup jendela Chrome ini.');
-    return withBrowser(false, async (b) => { await b.page.goto(L.url); await new Promise((r) => b.browser.on('disconnected', r)); out({ ok: true, catatan: 'sesi tersimpan di profil marketing-browse' }); });
+    // Jendela login HARUS terlihat di layar: tutup dulu Chrome profil ini yang mungkin masih hidup di luar layar (openChromeProfile akan menempel ke instans lama), lalu paksa tampil.
+    await closeExisting(); process.env.AAO_SHOW_BROWSER = '1';
+    console.error('Jendela login dibuka di layar. Login MANUAL, lalu tutup jendela Chrome ini.');
+    return withBrowser(false, async (b) => { await b.page.bringToFront().catch(() => {}); await b.page.goto(L.url); await new Promise((r) => b.browser.on('disconnected', r)); out({ ok: true, catatan: 'sesi tersimpan di profil marketing-browse' }); });
   }
   if (cmd !== 'search' && cmd !== 'open') return out({ galat: 'pakai: search "<kueri>" | open <url> | status | login <situs>' });
   if (!arg) return out({ galat: 'argumen kosong' });
