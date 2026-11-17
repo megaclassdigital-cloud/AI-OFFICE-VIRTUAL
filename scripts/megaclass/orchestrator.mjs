@@ -15,6 +15,7 @@ import { readOwnerNotes, notesContext } from './owner-notes.mjs';
 import { checkUrl } from '../../plugins/aao-approval-gate/src/url-check.js';
 import { verifyPage } from './source-verify.mjs';
 import { validateResearch, researchReady, bindSumberToPool, renderPool, researchDescription, decideResearch } from './research-core.mjs';
+import { fetchSeed, renderSeed } from './rss-seed.mjs';
 import { needsPlanning, decidePlanning, mergeDraft, nextIds, renderManagerContext, planningDescription } from './planning.mjs';
 import { readPlan, savePlan, setPlanStatus } from './plan-store.mjs';
 import { DEFAULT_RULES } from './plan-core.mjs';
@@ -268,7 +269,8 @@ async function createResearchIssue(feedback) {
   const { company, agents, project } = await context();
   const ag = agents.find((x) => x.name === 'Researcher'); if (!ag) throw new Error('agent Researcher tidak ada');
   await ensureActive(ag);
-  const description = researchDescription({ files: { draft: RESEARCH_DRAFT }, feedback, topics: loadConfig().researchTopics ?? [] });
+  const seed = renderSeed(await fetchSeed().catch(() => []));
+  const description = researchDescription({ files: { draft: RESEARCH_DRAFT }, feedback, seed, topics: loadConfig().researchTopics ?? [] });
   const made = await j(`/companies/${company.id}/issues`, jb('POST', { title: `Riset berita segar (${new Date().toISOString().slice(11, 19)})`, description, status: 'todo', projectId: project.id, assigneeAgentId: ag.id }));
   let id = made?.id;
   if (!id) { const all = await j(`/companies/${company.id}/issues`).catch(() => []); id = (Array.isArray(all) ? all : all?.issues ?? []).filter((x) => String(x.title ?? '').startsWith('Riset berita segar (') && !['cancelled', 'done'].includes(x.status)).sort((p, q) => Date.parse(q.createdAt ?? 0) - Date.parse(p.createdAt ?? 0))[0]?.id; }
