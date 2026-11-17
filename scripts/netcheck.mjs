@@ -63,4 +63,4 @@ export function isOffline(state, nowMs = Date.now(), maxAgeMs = 120_000) {
 }
 
 /** Network-type error text (the agent's request itself could not reach the provider). */
-export const isNetworkError = (text) => /cannot connect to api|unable to connect|socket connection was closed|econnreset|enotfound|etimedout|eai_again|fetch failed|getaddrinfo|network|typo in the url|connection (was )?(refused|reset)/i.test(String(text ?? ''));
+export const isNetworkError = (text) => /cannot connect to api|unable to connect|socket connection was closed|econnreset|enotfound|etimedout|eai_again|fetch failed|getaddrinfo|err_tls_|altname|ssl certificate|network|typo in the url|connection (was )?(refused|reset)/i.test(String(text ?? ''));
