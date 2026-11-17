@@ -27,10 +27,22 @@ const j = async (p, init) => {
   return r.json();
 };
 
+// Paperclip mengakui pembatalan run tetapi proses claude-nya bisa tetap hidup (kebocoran RAM di laptop 8 GB). Kode menghentikan HANYA proses agen company
+// Marketing (jalur claude-code milik repo ini + id company) yang sudah berumur > 50 menit, lebih lama dari batas run (25 menit) dan batas macet (45 menit).
+function reapStrayRuns() {
+  const ps = `$m = '${COMPANY}'; Get-CimInstance Win32_Process -Filter "Name='claude.exe'" | Where-Object { $_.CommandLine -like '*npm-global*claude-code*' -and $_.CommandLine -like "*$m*" } | ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; if ($p -and ((Get-Date) - $p.StartTime).TotalMinutes -gt 50) { Stop-Process -Id $_.ProcessId -Force; "$($_.ProcessId)" } }`;
+  try {
+    const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', timeout: 30_000, windowsHide: true });
+    const killed = String(r.stdout || '').trim().split(/\s+/).filter(Boolean);
+    if (killed.length) log(`proses agen Marketing sisa dihentikan (umur > 50 menit): ${killed.join(', ')}`);
+  } catch { /* pembersihan opsional */ }
+}
+
 async function tick() {
   if (fs.existsSync(path.join(DIR, 'PAUSED'))) return log('dijeda (PAUSED)');
   let st = load();
   const now = new Date();
+  reapStrayRuns();
   if (st.current) {
     const iss = await j(`/issues/${st.current.issueId}`);
     if (!['done', 'cancelled', 'blocked'].includes(iss.status)) {
