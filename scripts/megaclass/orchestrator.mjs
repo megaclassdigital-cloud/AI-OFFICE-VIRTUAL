@@ -273,7 +273,7 @@ async function createResearchIssue(feedback) {
   let id = made?.id;
   if (!id) { const all = await j(`/companies/${company.id}/issues`).catch(() => []); id = (Array.isArray(all) ? all : all?.issues ?? []).filter((x) => String(x.title ?? '').startsWith('Riset berita segar (') && !['cancelled', 'done'].includes(x.status)).sort((p, q) => Date.parse(q.createdAt ?? 0) - Date.parse(p.createdAt ?? 0))[0]?.id; }
   if (!id) throw new Error('issue riset tidak terbaca setelah dibuat');
-  log('riset: Researcher diminta mencari berita segar (maks 120 jam)');
+  log('riset: Researcher diminta mencari berita segar (maks 48 jam)');
   return id;
 }
 
