@@ -20,7 +20,7 @@ const jget = (u) => fetch(u, { cache: 'no-store' }).then((r) => r.json());
 const hhmm = (ms) => (ms ? new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':') : '');
 const hhmmss = (ms) => (ms ? new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).replaceAll('.', ':') : '');
 const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 90 ? `${s} dtk lalu` : s < 5400 ? `${Math.round(s / 60)} mnt lalu` : `${Math.round(s / 3600)} jam lalu`; };
-const AGENT_ICON = { 'Admin Publikasi': '📮', Manager: '🧭', Researcher: '🔎', Verifier: '🛡️', Copywriter: '✍️', Scriptwriter: '✍️', 'Video Editor': '🎬', Designer: '🎨', QA: '✅', OB: '🧹', Owner: '👤' };
+const AGENT_ICON = { 'Admin Publikasi': '📮', Manager: '🧭', Researcher: '🔎', Verifier: '🛡️', Copywriter: '✍️', Scriptwriter: '✍️', 'Video Editor': '🎬', Designer: '🎨', QA: '✅', OB: '🧹', Owner: '👤', 'Marketing Manager': '🧭', 'Researcher Artikel': '🔎', 'Copywriter Artikel': '✍️', 'Leads Analyst': '📊', 'CS WhatsApp': '💬', 'Prospek Email Luar Negeri': '✉️', 'Prospek LinkedIn': '🔗', 'Prospek Maps dan WhatsApp': '📍', 'Konsolidator Prospek': '🗂️' };
 const RUN_COLOR = { running: 'run', succeeded: 'ok', failed: 'bad', timed_out: 'bad', error: 'bad', cancelled: 'mut' };
 
 // ───────── internet banner (read-only, always on) ─────────
@@ -38,7 +38,7 @@ const RUN_COLOR = { running: 'run', succeeded: 'ok', failed: 'bad', timed_out: '
 
 // ───────── dock shell ─────────
 const info = await jget('/api/talk/info').catch(() => ({ enabled: false }));
-const state = { open: ls.get('dock.open', true), tab: ls.get('dock.tab', 'chat'), agent: ls.get('dock.agent', null), adiv: ls.get('dock.adiv', 'edu') === 'mega' ? 'mega' : 'edu', appr: null };
+const state = { open: ls.get('dock.open', true), tab: ls.get('dock.tab', 'chat'), agent: ls.get('dock.agent', null), adiv: ['mega', 'marketing'].includes(ls.get('dock.adiv', 'edu')) ? ls.get('dock.adiv', 'edu') : 'edu', appr: null };
 
 const tabs = [['chat', '💬 Manager'], ['agent', '🧑 Agen'], ['appr', '📥 Approval']];
 const badge = h('span', { class: 'badge', hidden: true });
@@ -186,12 +186,12 @@ pollOutbox(); setInterval(() => { if (!document.hidden) pollOutbox(); }, 8000);
 // ───────── Agent "memory" inspector ─────────
 const agentTab = $('tab-agent');
 // Dua divisi: daftar agen tiap divisi berbeda; OB (kode, tanpa LLM) berpatroli di keduanya sehingga muncul di keduanya.
-const AGENTS_BY_DIV = { edu: ['Manager', 'Researcher', 'Verifier', 'Copywriter', 'Designer', 'QA', 'Admin Publikasi', 'OB'], mega: ['Manager', 'Researcher', 'Scriptwriter', 'Designer', 'Video Editor', 'QA', 'Admin Publikasi', 'OB'] };
-const DIV_LABEL = { edu: 'EdukasiAI', mega: 'Mega Class Digital' };
+const AGENTS_BY_DIV = { edu: ['Manager', 'Researcher', 'Verifier', 'Copywriter', 'Designer', 'QA', 'Admin Publikasi', 'OB'], mega: ['Manager', 'Researcher', 'Scriptwriter', 'Designer', 'Video Editor', 'QA', 'Admin Publikasi', 'OB'], marketing: ['Marketing Manager', 'Researcher Artikel', 'Copywriter Artikel', 'Leads Analyst', 'CS WhatsApp', 'Prospek Email Luar Negeri', 'Prospek LinkedIn', 'Prospek Maps dan WhatsApp', 'Konsolidator Prospek'] };
+const DIV_LABEL = { edu: 'EdukasiAI', mega: 'Mega Class Digital', marketing: 'Marketing Mega Class Digital' };
 const agentNames = () => AGENTS_BY_DIV[state.adiv];
 function setAgentDiv(d) {
-  state.adiv = d === 'mega' ? 'mega' : 'edu'; ls.set('dock.adiv', state.adiv);
-  if (!agentNames().includes(state.agent)) { state.agent = 'Manager'; ls.set('dock.agent', state.agent); }
+  state.adiv = d === 'mega' || d === 'marketing' ? d : 'edu'; ls.set('dock.adiv', state.adiv);
+  if (!agentNames().includes(state.agent)) { state.agent = agentNames()[0]; ls.set('dock.agent', state.agent); }
   agentTab.replaceChildren(); loadAgent();
 }
 function pickAgent(name) { state.agent = name; ls.set('dock.agent', name); window.__office?.select?.(name); loadAgent(); }
@@ -256,7 +256,7 @@ async function loadAgent() {
   if (!agentTab.querySelector('.card')) setKids(agentTab, chips, h('p', { class: 'hint' }, `Memuat ${state.agent}…`)); // kerangka seketika, data menyusul
   if (state.agent === 'Admin Publikasi') { await loadPublisher(chips); return; }
   if (state.agent === 'OB') { await loadOb(chips); return; }
-  let d; try { d = await jget(`/api/inspect/agent?name=${encodeURIComponent(state.agent)}${state.adiv === 'mega' ? '&division=mega' : ''}`); } catch { d = { error: 'tidak terhubung' }; }
+  let d; try { d = await jget(`/api/inspect/agent?name=${encodeURIComponent(state.agent)}${state.adiv === 'mega' ? '&division=mega' : state.adiv === 'marketing' ? '&division=marketing' : ''}`); } catch { d = { error: 'tidak terhubung' }; }
   if (state.tab !== 'agent') return;
   if (d.error) { setKids(agentTab, chips, h('p', { class: 'hint' }, `Gagal memuat: ${d.error}`)); return; }
   const a = d.agent;
@@ -348,7 +348,7 @@ function fileRow(f) {
 // ───────── wiring ─────────
 addEventListener('office:select', (e) => {
   const d = e.detail ?? {};
-  if (d.type === 'agent' && !d.isOwner) { if (d.division === 'mega' || d.division === 'edu') state.adiv = d.division; setOpen(true); state.agent = d.name; ls.set('dock.agent', d.name); setTab('agent'); }
+  if (d.type === 'agent' && !d.isOwner) { if (d.division === 'mega' || d.division === 'edu' || d.division === 'marketing') state.adiv = d.division; setOpen(true); state.agent = d.name; ls.set('dock.agent', d.name); setTab('agent'); }
   else if (d.type === 'agent' && d.isOwner) { setOpen(true); state.appr = null; setTab('appr'); }
   else if (d.type === 'approvals') { setOpen(true); state.appr = null; setTab('appr'); }
 });
