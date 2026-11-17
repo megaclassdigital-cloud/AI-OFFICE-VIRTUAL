@@ -47,3 +47,11 @@ describe('lane riset prospek', () => {
     expect(intake({ draftFile: f, dir }).accepted).toHaveLength(0); // idempoten: duplikat tak masuk lagi
   });
 });
+
+describe('alat browser: ekstraksi kontak', async () => {
+  const { extractContacts } = await import('../scripts/marketing/browse.mjs');
+  it('mengekstrak email, telepon, nomor WhatsApp (dari tautan, tanpa duplikat), dan sosial', () => {
+    const r = extractContacts('hubungi 0812-3456-7890 atau a@b.co', ['https://api.whatsapp.com/send?phone=628881107088&text=x', 'https://api.whatsapp.com/send?phone=628881107088&text=y', 'https://wa.me/6281234567890?text=z', 'https://instagram.com/x/']);
+    expect(r.email).toEqual(['a@b.co']); expect(r.telepon).toEqual(['081234567890']); expect(r.whatsapp).toEqual(['628881107088', '6281234567890']); expect(r.sosial).toEqual(['https://instagram.com/x/']);
+  });
+});

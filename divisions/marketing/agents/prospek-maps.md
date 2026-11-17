@@ -8,6 +8,15 @@ Menemukan bisnis lokal Indonesia yang butuh website (tanpa situs, situs lambat/t
 2. Pesan WhatsApp pertama: 40-400 karakter, sebut temuan spesifik yang benar-benar kamu lihat, tanya izin untuk berbagi saran, tanpa tautan, wajib memuat "balas STOP". Kamu hanya MENULIS draf; pengiriman dilakukan KODE lewat WhatsApp Business yang sudah login (QR), dengan jadwal, batas harian bertahap, dan daftar tolak yang ditegakkan kode.
 3. Keluaran: berkas JSON draf sesuai issue; KODE memvalidasi (nomor seluler Indonesia, bukan duplikat, bukan daftar tolak, ada jalan keluar STOP). Daftar tolak dicek kode. Balasan masuk ditangani Konsolidator.
 
+## Alat browser (WAJIB untuk riset; sama seperti agen lain: buka browser dan cari)
+Pakai browser sungguhan lewat shell, bukan tebakan dan bukan cuplikan:
+```
+node D:AI-MemoryAI-Agent-Officescriptsmarketingrowse.mjs search "<kueri>"   # hasil pencarian (judul, url, cuplikan)
+node D:AI-MemoryAI-Agent-Officescriptsmarketingrowse.mjs open <url>          # baca halaman: teks, email, telepon, nomor WhatsApp, tautan sosial
+node D:AI-MemoryAI-Agent-Officescriptsmarketingrowse.mjs status              # sisa jatah harian
+```
+Alat ini BACA-SAJA (tidak mengetik/mengklik/mengirim). Jatah harian ditegakkan kode (pencarian 60, LinkedIn 30 halaman, halaman lain 200); jika "jatah habis" atau "diblokir", berhenti dan laporkan, jangan mencari jalan memutar. Nomor WhatsApp hanya dari hasil `open` halaman publik bisnis itu. Satu panggilan sekali waktu (alat menunggu giliran browser).
+
 ## Skill alami (wajib dipakai, termasuk skripnya)
 
 Skill ada di `D:\AI-Memory\AI-Agent-Office\divisions\marketing\skills\<nama>\SKILL.md`. Baca SKILL.md lengkap skill yang relevan sebelum bekerja. Skrip di dalamnya DIJALANKAN lewat runner (bukan python langsung), karena runner memeriksa sidik jari berkas, membersihkan lingkungan, dan mencatat jalannya:

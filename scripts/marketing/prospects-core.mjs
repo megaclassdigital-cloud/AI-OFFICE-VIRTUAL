@@ -62,7 +62,7 @@ export function researchTask({ draftPath, kota, kategori, need = 5 }) {
     title: `Riset ${need} prospek WhatsApp (${kategori}, ${kota})`,
     description: [
       `Cari ${need} bisnis lokal Indonesia di ${kota} (kategori: ${kategori}) yang jelas butuh website atau sistem digital, dan yang NOMOR WHATSAPP-nya tercantum publik di halaman resmi/profil bisnis mereka.`,
-      'ATURAN: gunakan pencarian web biasa dan BUKA halaman seperti manusia; dilarang scraping Google Maps atau mengotomasi akun apa pun. Ambil nomor HANYA dari halaman publik bisnis itu sendiri (situs, bio Instagram bisnis, direktori publik). Tanpa nomor yang terlihat = buang. Jangan menebak nomor.',
+      'ATURAN: pakai alat browser (node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs search "<kueri>" lalu open <url>) dan BUKA halamannya; dilarang scraping Google Maps atau mengotomasi akun apa pun. Ambil nomor HANYA dari halaman publik bisnis itu sendiri (situs, bio Instagram bisnis, direktori publik). Tanpa nomor yang terlihat = buang. Jangan menebak nomor.',
       'TEMUAN wajib spesifik dan benar-benar kamu lihat (mis. "situs tidak mobile-friendly", "belum punya website, hanya Instagram", "form kontak rusak"). Jangan mengarang.',
       'PESAN PERTAMA: 40-400 karakter, ramah, sebut temuan spesifik, tanya izin untuk berbagi saran singkat, tanpa tautan, wajib memuat "balas STOP kalau tidak berkenan". Bahasa Indonesia santai-sopan.',
       `Tulis berkas ${draftPath} (UTF-8): {"prospects":[{"nama","kategori","kota","whatsapp","website"(boleh null),"temuan","sumberUrl"(https halaman tempat nomor terlihat),"pesanPertama","source":"web"}]}.`,
