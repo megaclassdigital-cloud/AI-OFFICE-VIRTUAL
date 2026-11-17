@@ -64,3 +64,36 @@ export function visualClicheErrors(carousel, rules) {
   });
   return out;
 }
+
+// ───── Mega Class: anti AI-slop untuk brief Scriptwriter (hook, story, narasi, teks desain). Murni, tanpa I/O. ─────
+// Klise pemasaran berbahasa Indonesia yang membuat tulisan terbaca seperti iklan mesin (dilengkapi SLOP_PHRASES di atas).
+export const MARKETING_SLOP = [
+  [/\b(ke|naik) level (berikutnya|selanjutnya)\b/i, 'klise "ke level berikutnya"'],
+  [/\bdi dunia (bisnis|usaha)\b[^.!?]{0,30}\b(semakin|makin) (kompetitif|ketat)\b|\bpersaingan (yang )?(semakin|makin) (ketat|kompetitif)\b/i, 'pembuka klise "persaingan makin ketat"'],
+  [/\b(kunci|rahasia) (utama )?(sukses|kesuksesan)\b/i, 'klise "kunci sukses"'],
+  [/\bsolusi (terbaik|terpercaya|lengkap|tepat|andal)\b/i, 'klaim kabur "solusi terbaik/tepat"'],
+  [/\b(pasti|dijamin) (untung|laris|sukses|naik|ramai)\b|\bdijamin\b/i, 'janji berlebihan tanpa bukti'],
+  [/\b(maksimalkan|optimalkan) (potensi|bisnis|performa)\b/i, 'jargon kosong "maksimalkan potensi"'],
+  [/\bdalam (era|zaman) (yang )?(serba|semakin)\b/i, 'pembuka klise "dalam era serba ..."'],
+  [/\bbisa jadi (kunci|jawaban)\b|\bmenjadi (kunci|jawaban)\b/i, 'hedging kabur "bisa jadi kuncinya"'],
+];
+
+/** Galat R-SLOP untuk SATU brief Mega: [{ label, text }] dari hook, story, narasi, headline, poin, caption. */
+export function slopBriefErrors(brief) {
+  const fields = [['hook', brief?.hook], ...(brief?.story ?? []).map((t, i) => [`story[${i + 1}]`, t]), ...(brief?.video?.scenes ?? []).map((s, i) => [`adegan ${i + 1}`, s.narration]), ['design.headline', brief?.design?.headline], ...(brief?.design?.points ?? []).map((t, i) => [`design.poin[${i + 1}]`, t]), ['design.caption', brief?.design?.caption]].filter(([, t]) => typeof t === 'string' && t.trim());
+  const e = [];
+  for (const [label, t] of fields) {
+    for (const [re, why] of [...SLOP_PHRASES, ...MARKETING_SLOP]) { const m = t.match(re); if (m) e.push(`${label}: [R-SLOP] ${why}: "${m[0]}"; tulis klaim spesifik (siapa, apa, berapa, dari sumber mana)`); }
+    if (EMOJI_SLOP.test(t)) e.push(`${label}: [R-SLOP] emoji klise (roket, kilau, bohlam, api); hapus`);
+    if ((t.match(/!/g) ?? []).length > 1) e.push(`${label}: [R-SLOP] lebih dari satu tanda seru; nada berteriak terbaca seperti iklan`);
+  }
+  const all = fields.map(([, t]) => t).join(' ');
+  const dashes = (all.match(/[—–]/g) ?? []).length;
+  if (dashes > 1) e.push(`brief: [R-SLOP] tanda pisah panjang dipakai ${dashes}x; maksimal 1`);
+  const frames = fields.filter(([, t]) => CONTRAST_FRAME.test(t));
+  if (frames.length >= 2) e.push(`${frames[1][0]}: [R-SLOP] pola "bukan sekadar X, tapi Y" muncul ${frames.length}x; pakai sekali saja`);
+  const firsts = {};
+  for (const [label, t] of fields.filter(([l]) => l.startsWith('adegan'))) { const w = t.trim().split(/\s+/)[0]?.toLowerCase().replace(/[^a-z]/g, ''); if (w) (firsts[w] ??= []).push(label); }
+  for (const [w, list] of Object.entries(firsts)) if (list.length >= 4) e.push(`${list[3]}: [R-SLOP] ${list.length} narasi adegan diawali kata sama "${w}"; variasikan ritme`);
+  return e;
+}

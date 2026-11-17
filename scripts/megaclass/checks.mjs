@@ -1,9 +1,12 @@
 // checks.mjs — pemeriksaan DETERMINISTIK brief dan desain Mega Class Digital (tanpa LLM, tanpa jaringan).
 // Hasil: { ok, errors[], warnings[] }. Galat = tahap harus diulang; peringatan = diteruskan ke QA/owner sebagai catatan.
+import { slopBriefErrors } from '../slop-check.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../../schemas/validate.mjs';
+import { draftStoryboard } from './storyboard-draft.mjs';
+import { brollTexts } from './talent-rules.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const BRAND_DIR = path.join(ROOT, 'divisions', 'megaclassdigital', 'brand');
@@ -52,9 +55,56 @@ export function checkBrief(brief, planItem, config = loadConfig()) {
   if (p.source === 'fiktif-ditandai' && !/fiktif/i.test(all)) errors.push('sumber bukti fiktif-ditandai tetapi kata "fiktif" tidak muncul di narasi/caption');
   if (planItem?.funnel === 'bofu' && p.source === 'tidak-ada') warnings.push('BOFU tanpa bukti: lemah untuk ajakan; minta bukti ke owner');
   for (const t of briefTexts(brief)) for (const f of forbiddenIn(t)) errors.push(`${f}: "${String(t).slice(0, 60)}"`);
+  errors.push(...slopBriefErrors(brief)); // anti AI-slop (R-SLOP): frasa mesin, klise pemasaran, tanda pisah berlebihan, ritme monoton
+  if (planItem?.format === 'video-faceless') { // video harus mengikuti tren SAAT INI, dengan bukti yang bisa dibuka (R-TREN)
+    const t = brief.tren;
+    if (!t) errors.push('video wajib punya brief.tren {rujukan, sumber, tanggal}: cari lewat web tren/format yang sedang naik di platform tujuan, jangan menebak');
+    else {
+      let host = ''; try { const u = new URL(t.sumber); host = u.protocol === 'https:' ? u.hostname : ''; } catch { /* url rusak */ }
+      if (!host || !host.includes('.') || /(^|.)(example.(com|org|net)|localhost)$/i.test(host)) errors.push('tren.sumber harus URL https halaman nyata (bukan example.com)');
+      const ms = Date.parse(t.tanggal + 'T00:00:00Z'); const days = (Date.now() - ms) / 86400000;
+      if (!Number.isFinite(days)) errors.push('tren.tanggal bukan tanggal valid');
+      else if (days > 45) errors.push(`tren.tanggal ${t.tanggal} sudah ${Math.floor(days)} hari lalu (maks 45): cari tren yang lebih baru`);
+      else if (days < -1) errors.push('tren.tanggal di masa depan');
+    }
+  }
+  if (planItem?.format === 'video-faceless' && brief.video?.mode === 'talent-studio') { // R-SOUND-TREN: sound tren dicari Scriptwriter (yang terbukti mampu mencari sumber nyata); kode memverifikasi halaman sumbernya
+    const st = brief.soundTren ?? [];
+    if (!st.length) errors.push('video talent wajib punya brief.soundTren (minimal 1 sound TikTok yang sedang tren: title, artist, why, sumber URL halaman yang kamu buka dan memuat judul sound itu, tanggal YYYY-MM-DD maks 14 hari)');
+    st.forEach((x, i) => { let ok = false; try { const u = new URL(x.sumber); ok = u.protocol === 'https:' && u.hostname.includes('.') && !/(^|.)(example.(com|org|net)|localhost)$/i.test(u.hostname); } catch { /* rusak */ } if (!ok) errors.push(`soundTren[${i}].sumber harus URL https halaman nyata`); const d = (Date.now() - Date.parse(x.tanggal + 'T00:00:00Z')) / 86400000; if (!Number.isFinite(d) || d > 14 || d < -1) errors.push(`soundTren[${i}].tanggal harus dalam 14 hari terakhir (dapat "${x.tanggal ?? ''}")`); });
+  }
+  const talentMode = brief.video?.mode === 'talent-studio';
+  if (planItem?.format === 'video-faceless' && planItem.talent) { if (!talentMode) errors.push('butir rencana bertalent ' + planItem.talent + ': brief.video.mode harus "talent-studio"'); else if (brief.video.talent !== planItem.talent) errors.push('brief.video.talent "' + (brief.video.talent ?? '') + '" harus sama dengan rencana "' + planItem.talent + '"'); }
+  if (planItem?.format === 'video-faceless' && talentMode) { const sc = loadTemplates().scenes; errors.push(...draftStoryboard(brief, { secondsPerScene: sc.secondsPerScene, totalSeconds: sc.totalSeconds }).errors); for (const [k, st] of (brief.video.scenes ?? []).entries()) for (const t of brollTexts(st.studio?.broll)) for (const f of forbiddenIn(t)) errors.push('adegan ' + (k + 1) + ' kartu: ' + f); }
+  else if (planItem?.format === 'video-faceless') { // Scriptwriter = sutradara: adegan ditulis dengan kosakata storyboard; kode mencoba menerjemahkannya ke draf storyboard dan menolak bila ada yang tidak bisa (referensi, posisi, efek, durasi).
+    const miss = (brief.video.scenes ?? []).map((s, k) => (s.adegan ? null : k + 1)).filter(Boolean);
+    if (miss.length) errors.push('video.scenes[].adegan wajib di setiap adegan video (set, konteks, aktor, benda, efek): kurang di adegan ' + miss.join(', '));
+    else { const sc = loadTemplates().scenes; errors.push(...draftStoryboard(brief, { secondsPerScene: sc.secondsPerScene, totalSeconds: sc.totalSeconds }).errors); }
+  }
+  // Narasi adegan video dibacakan sekaligus jadi caption (maks 80 karakter di storyboard): tolak di tahap Scriptwriter, bukan di Video Editor.
+  if (planItem?.format === 'video-faceless') (brief.video.scenes ?? []).forEach((s, i) => { const n = String(s.narration ?? '').length; if (n > 80) errors.push(`video.scenes[${i}].narration ${n} > 80 karakter (jadi caption; pecah jadi adegan lain atau ringkas)`); });
+  { // Angka karangan: persentase/nominal hanya boleh bila tertulis di sumber berita butir ini (QA menangkap "35%" tanpa bukti di MC-005).
+    const all = [brief.hook, ...(brief.story ?? []), ...(brief.video?.scenes ?? []).map((s) => s.narration), brief.design?.headline, ...(brief.design?.points ?? []), brief.design?.caption].filter(Boolean).join(' ');
+    const srcText = (planItem?.sumber ?? []).map((s) => (s.judul ?? '') + ' ' + (s.ringkasan ?? '')).join(' ');
+    const nums = [...new Set([...all.matchAll(/\d+(?:[.,]\d+)?\s*(?:%|persen)|Rp\.?\s*\d[\d.,]*/gi)].map((m) => m[0].replace(/\s+/g, '').toLowerCase()))];
+    const bad = nums.filter((n) => !srcText.replace(/\s+/g, '').toLowerCase().includes(n));
+    if (bad.length) errors.push('angka tanpa sumber (' + bad.join(', ') + '): persentase/nominal hanya boleh bila tertulis di sumber berita butir ini; ganti dengan kalimat tanpa angka');
+  }
+  if (planItem?.format === 'video-faceless' && planItem?.sumber?.length) {
+    const said = (brief.video.scenes ?? []).map((s) => s.narration).join(' ') + ' ' + (brief.hook ?? '');
+    if (!/(menurut|berdasarkan|dilaporkan|diumumkan|kata)\s/i.test(said)) errors.push('butir punya sumber berita segar: sebut sumbernya di narasi atau hook (mis. "menurut <nama sumber>")');
+  }
+  if (planItem?.funnel === 'tofu' && ['wa', 'web'].includes(planItem?.cta)) errors.push('TOFU tidak boleh CTA wa/web (jual langsung)');
+  if (planItem?.style === 'edukasi') {
+    if (!brief.fokusSistem?.trim()) errors.push('gaya edukasi: isi fokusSistem (sistem yang dijelaskan pentingnya, mis. landing page atau CRM)');
+    if (!/inilah\s+pentingnya/i.test([brief.hook, ...(brief.story ?? []), ...(brief.video.scenes ?? []).map((s) => s.narration)].join(' '))) errors.push('gaya edukasi: wajib memakai kalimat khas "Inilah pentingnya <sistem>" di hook, story, atau narasi');
+    else if (brief.fokusSistem && !norm([brief.hook, ...(brief.story ?? []), ...(brief.video.scenes ?? []).map((s) => s.narration)].join(' ')).includes(norm(brief.fokusSistem))) errors.push('gaya edukasi: nama sistem (fokusSistem) harus disebut di narasi');
+  }
+  { const eng = planItem?.format === 'video-faceless' ? (brief.video.scenes ?? []).at(-1)?.narration : brief.design?.caption; const why = planItem?.format === 'video-faceless' ? 'narasi adegan terakhir' : 'design.caption';
+    if (eng != null) { for (const [re, w] of [[/follow/i, 'follow'], [/like|suka/i, 'like'], [/komen/i, 'komen']]) if (!re.test(eng)) errors.push('CTA agresif: ' + why + ' wajib memuat "' + w + '" (follow, like, dan komen)'); if (!/\?/.test(eng)) errors.push('CTA agresif: ' + why + ' wajib berisi PERTANYAAN pemancing komen (bukan keyword; O-011)'); } }
   const secs = (brief.video.scenes ?? []).reduce((a, s) => a + (s.seconds ?? 5), 0);
   if (secs < 20 || secs > 60) warnings.push(`durasi video ±${secs} dtk (target 30-45)`);
-  if (/(wajah|presenter|host|talent|orang\s+berbicara)/i.test((brief.video.scenes ?? []).map((s) => s.visual).join(' '))) warnings.push('visual menyebut wajah/presenter; format ini faceless');
+  if (!talentMode && /(wajah|presenter|host|talent|orang\s+berbicara)/i.test((brief.video.scenes ?? []).map((s) => s.visual).join(' '))) warnings.push('visual menyebut wajah/presenter; format ini faceless');
   return { ok: errors.length === 0, errors, warnings };
 }
 

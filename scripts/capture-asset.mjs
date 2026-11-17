@@ -62,7 +62,7 @@ export function inboxPath(issue, file, rootDir = root) {
   return null;
 }
 
-async function dismissConsent(page) {
+export async function dismissConsent(page) {
   for (const label of [/reject all/i, /tolak semua/i, /accept all/i, /terima semua/i]) {
     const b = page.getByRole('button', { name: label }).first();
     if (await b.count().catch(() => 0)) { await b.click({ timeout: 3000 }).catch(() => {}); break; }

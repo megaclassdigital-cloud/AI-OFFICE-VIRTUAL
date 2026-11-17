@@ -8,7 +8,7 @@ import { extractCode, readLeads, recordLead, summarizeLeads, waLink } from '../s
 const vp = (items) => validatePlan(items, { ...DEFAULT_RULES, maxPerWeek: 99 }); // uji aturan lain tanpa batas slot mingguan
 const H = 'Kami yakin cerita biaya website sebenarnya menghasilkan simpan lebih banyak karena pemilik usaha takut harga tersembunyi.';
 let n = 0;
-const item = (o = {}) => ({ id: `MC-${String(++n).padStart(3, '0')}`, week: '2026-W46', platforms: ['tiktok'], funnel: 'tofu', segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', style: 'edukasi', cta: 'follow', hypothesis: H, ...o });
+const item = (o = {}) => ({ id: `MC-${String(++n).padStart(3, '0')}`, week: '2026-W46', platforms: ['tiktok'], funnel: 'tofu', segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', style: 'edukasi', sistem: 'landing page', cta: 'follow', hypothesis: H, ...o });
 const week = (w, extra = []) => [item({ week: w }), item({ week: w }), item({ week: w, funnel: 'mofu', style: 'bukti', cta: 'simpan' }), item({ week: w, funnel: 'bofu', style: 'lead', cta: 'wa' }), ...extra];
 
 describe('validasi rencana konten', () => {

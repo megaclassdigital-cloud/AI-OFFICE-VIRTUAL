@@ -5,6 +5,7 @@ const VIEWS = [
   { id: 'edu', label: 'EdukasiAI' },
   { id: 'mega', label: 'Mega Class' },
   { id: 'lounge', label: 'Meeting' },
+  { id: 'studio', label: '🎬 Studio' },
 ];
 const bar = document.getElementById('bar');
 const stage = document.getElementById('stage');
@@ -18,7 +19,7 @@ bar.insertBefore(nav, bar.querySelector('.mode'));
 // Identitas kantor: logo + profil singkat per ruang (seperti profil perusahaan). Teks statis; tidak ada data hidup.
 const PROFILES = {
   edu: { logo: '/assets/logo/edukasiai.png', name: 'EdukasiAI', tag: 'Media edukasi dan berita AI', rows: ['Carousel berita AI (Instagram, TikTok)', 'Pipeline: Researcher, Verifier, Copywriter, Designer, QA', 'Semua posting menunggu persetujuan owner'] },
-  mega: { logo: '/assets/logo/megaclass.png', name: 'Mega Class Digital', tag: 'Jasa pembuatan website dan software', rows: ['Pasar Indonesia, bahasa Indonesia, persona profesional', 'Instagram + TikTok: video faceless dan desain tunggal, 4 posting per minggu', 'Konten terencana TOFU/MOFU/BOFU, uji audiens, lead dicatat owner', 'Tim: Manager, Scriptwriter, Designer, Video Editor, QA (Paperclip, company MEG)'] },
+  mega: { logo: '/assets/logo/megaclass.png', name: 'Mega Class Digital', tag: 'Jasa pembuatan website dan software', rows: ['Pasar Indonesia, bahasa Indonesia, persona profesional', 'Instagram + TikTok: video faceless dan desain tunggal, 4 posting per minggu', 'Konten terencana TOFU/MOFU/BOFU, uji audiens, lead dicatat owner', 'Tim: Manager, Researcher, Scriptwriter, Designer, Video Editor, QA (Paperclip, company MEG) + Admin Publikasi (kode) dan OB kebersihan (kode)'] },
 };
 const site = document.createElement('aside');
 site.id = 'megaplan';

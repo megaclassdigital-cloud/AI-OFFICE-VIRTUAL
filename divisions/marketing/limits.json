@@ -1,0 +1,8 @@
+{
+  "maxRunsPerAgentPerDay": 30,
+  "maxMinutesPerAgentPerDay": 240,
+  "timezoneOffsetMinutes": 420,
+  "perAgent": {
+    "Marketing Manager": { "maxRunsPerAgentPerDay": 20, "maxMinutesPerAgentPerDay": 180 }
+  }
+}

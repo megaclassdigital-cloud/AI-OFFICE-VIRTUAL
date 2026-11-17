@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBridge } from './bridge.mjs';
 import { createMultiBridge } from './multi-bridge.mjs';
+import { megaOverlayFor } from './mega-overlay.mjs';
 import { createTalk } from './talk.mjs';
 import { createMegaTalk } from './mega-talk.mjs';
 import { createInspector } from './inspect.mjs';
@@ -40,6 +41,8 @@ const owner = a.includes('--enable-owner') ? createOwner({ base: PAPERCLIP, port
 
 // Inspeksi hanya-baca (memori agen, approval, berkas hasil) untuk dock UI; selalu aktif, hanya GET.
 const inspector = createInspector({ cacheFile: path.join(repoRoot, 'workspace', 'board-cache.json'), base: PAPERCLIP, outputRoot: path.join(repoRoot, 'workspace', 'agent'), stateFile: path.join(repoRoot, 'workspace', 'orchestrator-state.json') });
+// Tab Agen untuk divisi Mega Class: inspektur kedua yang terikat ke company Mega (agen, run, issue, komentar).
+const inspectorMega = createInspector({ cacheFile: path.join(repoRoot, 'workspace', 'board-cache-mega.json'), base: PAPERCLIP, outputRoot: path.join(repoRoot, 'workspace', 'agent'), stateFile: path.join(repoRoot, 'workspace', 'orchestrator-state.json'), companyMatch: /^mega class digital$/i });
 const sendBuffer = (res, code, type, buf, filename, etag) => { res.writeHead(code, { 'content-type': type, 'cache-control': etag ? 'no-cache' : 'no-store', ...(etag ? { etag } : {}), ...(filename ? { 'content-disposition': `attachment; filename="${String(filename).replace(/[^A-Za-z0-9._-]/g, '_')}"` } : {}) }); res.end(buf); };
 
 // Rahasia akses review dibaca dari .env tiap 5 dtk (tanpa restart setelah setup-review-access.mjs); nilai di proses ini menang bila ada.
@@ -53,10 +56,17 @@ const envNow = () => {
   return { ...envCache.vals, ...Object.fromEntries(['AAO_SESSION_SECRET', 'AAO_REVIEW_KEY'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])) };
 };
 const gate = createGate({ port: PORT, publicMode: a.includes('--public'), env: envNow });
+// Pekerjaan Mega yang dikerjakan/ditunggu KODE (tahap berjalan, render) tampil di meja agennya; logika murni ada di mega-overlay.mjs.
+function megaOverlay(agent) {
+  const rd = (n) => { try { return JSON.parse(readFileSync(path.join(here, '..', '..', 'workspace', 'agent', 'megaclass', n), 'utf8').replace(/^﻿/, '')); } catch { return null; } };
+  const st = rd('pipeline-state.json'); if (!st) return null;
+  return megaOverlayFor(agent.name, st.jobs ?? [], rd('plan.json')?.items ?? [], Date.now(), { research: st.research, planning: st.planning });
+}
 // EdukasiAI = bridge utama; Mega Class Digital (company terpisah, division 'mega') ikut tampil di ruangnya sendiri.
 export const bridge = createMultiBridge(
   createBridge({ base: PAPERCLIP, log: (m) => console.error(m) }),
-  [createBridge({ base: PAPERCLIP, companyMatch: (n) => /^mega class digital$/i.test(n), division: 'mega', log: () => {} })],
+  [createBridge({ base: PAPERCLIP, companyMatch: (n) => /^mega class digital$/i.test(n), division: 'mega', overlay: megaOverlay, log: () => {} }),
+    createBridge({ base: PAPERCLIP, companyMatch: (n) => /^marketing mega class digital$/i.test(n), division: 'marketing', log: () => {} })],
   { log: () => {} },
 );
 
@@ -74,7 +84,7 @@ export const server = http.createServer(async (req, res) => {
     // Gerbang akses PALING DEPAN: lokal = perilaku lama; tautan review = hanya-baca + data disaring; selain itu ditolak.
     const g = gate(req, res, u, json); if (g.handled) return;
     const J = g.json;
-    if (await inspector(req, res, u, J, sendBuffer)) return;
+    if (await (u.pathname === '/api/inspect/agent' && u.searchParams.get('division') === 'mega' ? inspectorMega : inspector)(req, res, u, J, sendBuffer)) return;
     if (owner && (await owner(req, res, u, J))) return;
     if (u.pathname === '/api/owner/info' && !owner) return J(res, 200, { enabled: false });
     if (megaTalk && (await megaTalk(req, res, u, J))) return;

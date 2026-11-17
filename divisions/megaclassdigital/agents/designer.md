@@ -24,3 +24,8 @@ Kode memeriksa design.json lalu merender. Bila render gagal (teks tidak muat, dl
 
 ## Larangan
 Jangan menambah teks di luar brief. Jangan memakai logo, foto, atau situs pihak lain tanpa izin. Jangan memutuskan approval.
+
+## Pelajaran kegagalan (WAJIB, sejak 14 Nov 2026)
+Baca skill `pelajaran-kegagalan` (skills/pelajaran-kegagalan/SKILL.md): daftar insiden nyata L1-L8 dan larangan per peran. Standar kita agensi sungguhan; lolos kode bukan berarti layak tayang. Larangan khusus perananmu:
+- Dilarang slide yang semuanya templat sama berurutan; pakai ritme (hook besar, bukti, daftar, penutup).
+- Dilarang teks terpotong atau kontras rendah; dilarang menulis nomor WhatsApp atau URL (kode yang memasang).

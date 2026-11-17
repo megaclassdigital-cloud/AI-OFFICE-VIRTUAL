@@ -75,13 +75,20 @@ const megaAutostart = () => existsSync(path.join(ROOT, 'workspace', 'agent', 'me
 const DEFS = [
   { key: 'office-view', label: 'Office View', needsPaperclip: false, match: 'apps/office-view/server.mjs', args: ['apps/office-view/server.mjs', '--port', String(PORT), '--paperclip', API, '--enable-talk', '--enable-owner', ...(PUBLIC ? ['--public'] : [])] },
   { key: 'orchestrator', label: 'Orkestrator', needsPaperclip: true, match: 'scripts/orchestrator.mjs', args: ['scripts/orchestrator.mjs', '--watch'] },
-  { key: 'failover', label: 'Failover model', needsPaperclip: true, match: 'scripts/manager-failover.mjs', args: ['scripts/manager-failover.mjs', '--watch'] },
+  { key: 'failover', label: 'Failover model', needsPaperclip: true, match: 'scripts/manager-failover.mjs', exclude: '--division', args: ['scripts/manager-failover.mjs', '--watch'] },
   // Admin Publikasi (ADR-0005): kode tanpa LLM; hanya membaca berkas approval, jadi tidak butuh Paperclip. Mode dry-run/live diatur di workspace/agent/autopost/settings.json.
   { key: 'autopost', label: 'Admin Publikasi', needsPaperclip: false, deferBoot: true, match: 'scripts/autopost/worker.mjs', args: ['scripts/autopost/worker.mjs', '--watch'] },
+  // OB (Office Boy): kode tanpa LLM, membersihkan temp/cache yang tidak terpakai tiap hari (dan saat disk C: menipis). Laporan: workspace/agent/ob/status.json.
+  { key: 'ob', label: 'OB (kebersihan)', needsPaperclip: false, deferBoot: true, match: 'scripts/ob/ob.mjs', args: ['scripts/ob/ob.mjs', '--watch'] },
   ...(megaAutostart() ? [
     { key: 'mega-orchestrator', label: 'Orkestrator Mega Class', needsPaperclip: true, match: 'scripts/megaclass/orchestrator.mjs', args: ['scripts/megaclass/orchestrator.mjs', '--watch'] },
+    // Model cadangan Mega (sama seperti EdukasiAI, tetapi rantai divisions/megaclassdigital/agent-models.json dan state terpisah).
+    { key: 'mega-failover', label: 'Failover model Mega', needsPaperclip: true, match: '--division megaclassdigital', args: ['scripts/manager-failover.mjs', '--division', 'megaclassdigital', '--watch'] },
     { key: 'mega-publisher', label: 'Publisher Mega Class', needsPaperclip: false, deferBoot: true, match: 'scripts/megaclass/publish.mjs', args: ['scripts/megaclass/publish.mjs', '--watch'] },
   ] : []),
+  // Divisi Marketing (17 Nov 2026): penggerak artikel (kode; satu tugas per waktu, hanya saat RAM cukup) + model cadangan lintas penyedia.
+  { key: 'marketing-orchestrator', label: 'Penggerak Marketing', needsPaperclip: true, match: 'scripts/marketing/orchestrator.mjs', args: ['scripts/marketing/orchestrator.mjs'] },
+  { key: 'marketing-failover', label: 'Failover model Marketing', needsPaperclip: true, match: '--division marketing', args: ['scripts/manager-failover.mjs', '--division', 'marketing', '--watch'] },
   // Monitor kedua (Vercel): hanya dipasang bila MIRROR_URL dan MIRROR_INGEST_SECRET ada di .env. Hanya membaca, berprioritas rendah, dan menunda diri saat RAM menipis.
   ...(mirrorConfigured() ? [{ key: 'mirror', label: 'Monitor Vercel', needsPaperclip: false, deferBoot: true, match: 'scripts/mirror-publisher.mjs', args: ['scripts/mirror-publisher.mjs', '--watch'] }] : []),
 ];
@@ -97,6 +104,8 @@ const LOW_MEMORY_MB = 700; // laptop owner 7,9 GB: di bawah ini Paperclip/agent 
 const PAPERCLIP_HUNG_MS = 30 * 60_000;
 const EMBEDDED_DB_PORT = Number(process.env.PAPERCLIP_DB_PORT ?? 54329); // Postgres tertanam Paperclip
 let slowLogAt = 0;
+const bootMarks = new Set(); // garis waktu boot: tiap tahap dicatat sekali, supaya lambatnya start bisa diukur dan bukan ditebak
+function bootMark(name, extra = '') { if (bootMarks.has(name)) return; bootMarks.add(name); log(`BOOT +${Math.round((Date.now() - startedAt) / 1000)}s ${name}${extra ? ' ' + extra : ''}`); }
 let pluginBadSince = null; let pluginRepairAt = 0;
 
 /** Proses node yang sudah berjalan (mis. dinyalakan manual): diadopsi, bukan digandakan. */
@@ -150,7 +159,13 @@ function startPaperclip(why) {
 }
 
 // Detak jantung milik proses yang sudah mati (sesi sebelumnya) tidak boleh terbaca sebagai "hidup".
-const liveHeartbeat = (key, alive) => { const h = readHeartbeat(ROOT, key); return h && !alive[key] && h.pid !== undefined && !pidAlive(h.pid) ? null : h; };
+const liveHeartbeat = (key, alive) => {
+  const h = readHeartbeat(ROOT, key); if (!h) return h;
+  if (!alive[key] && h.pid !== undefined && !pidAlive(h.pid)) return null;
+  // Proses baru dinyalakan tetapi belum berdetak: detak di berkas milik sesi sebelumnya, bukan bukti macet (dulu terbaca "macet 3000 dtk" tepat setelah start).
+  const c = comp.get(key); if (alive[key] && c?.startedAt && h.at < c.startedAt) return null;
+  return h;
+};
 
 // ───────── probe ─────────
 async function probe() {
@@ -310,6 +325,11 @@ async function cycleInner() {
   }
   const { pcOk, input } = await probe();
   const health = evaluateHealth(input);
+  if (input.paperclip.reachable) bootMark('paperclip-menjawab', `status=${input.paperclip.status}`);
+  if (pcOk) bootMark('paperclip-siap');
+  if (input.officeView.reachable && input.officeView.connected) bootMark('office-view-terhubung');
+  if (input.plugin.ready) bootMark('plugin-siap');
+  if (input.orchestrator && input.orchestrator.at >= (comp.get('orchestrator')?.startedAt ?? 0)) bootMark('orkestrator-berdetak');
 
   // Paperclip: bila tidak terjangkau cukup lama, nyalakan ulang (dengan jeda agar tidak berulang-ulang).
   if (!input.paperclip.reachable) {
@@ -336,9 +356,10 @@ async function cycleInner() {
   const pluginState = health.components.find((x) => x.key === 'plugin')?.state;
   if (pcOk && pluginState && pluginState !== 'ok' && pluginState !== 'mulai') {
     pluginBadSince ??= nowMs;
-    if (nowMs - pluginBadSince > 60_000 && nowMs - pluginRepairAt > 300_000) {
-      pluginRepairAt = nowMs; log('Plugin approval-gate belum siap >60 dtk: memperbaiki lewat plugin enable');
-      try { const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f('scripts', 'start-paperclip.ps1')], { cwd: ROOT, windowsHide: true, stdio: 'ignore', detached: true }); p.on('error', () => {}); p.unref(); } catch { /* dicoba lagi 5 menit kemudian */ }
+    if (nowMs - pluginBadSince > 20_000 && nowMs - pluginRepairAt > 45_000) {
+      pluginRepairAt = nowMs; log('Plugin approval-gate belum siap >20 dtk: memperbaiki lewat plugin enable');
+      // Panggilan API langsung: jalur skrip PowerShell terbukti gagal diam-diam di konteks login asli (17 Nov 2026: 7 percobaan tanpa hasil). Hasil dicatat ke log.
+      (async () => { try { const r = await fetch(`${API}/api/plugins/aao-approval-gate/enable`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(90_000) }); log(`plugin enable via API: HTTP ${r.status}`); } catch (e) { log('plugin enable via API gagal: ' + String(e?.message ?? e).slice(0, 120)); } })();
     }
   } else pluginBadSince = null;
   const procsOnce = { list: null };
@@ -354,7 +375,7 @@ async function cycleInner() {
       if (crashLoop(c.restarts, nowMs)) { if (!c.failed) { c.failed = true; log(`${c.def.label}: terlalu sering berhenti; pemulihan otomatis dihentikan (butuh perhatian)`); } continue; }
       if (nowMs < c.nextStartAt) continue;
       procsOnce.list ??= listNodeProcs();
-      const existing = procsOnce.list.find((p) => p.cmd.includes(c.def.match) && p.cmd.includes(ROOT.replace(/\\/g, '/')) !== false);
+      const existing = procsOnce.list.find((p) => p.cmd.includes(c.def.match) && !(c.def.exclude && p.cmd.includes(c.def.exclude)) && p.cmd.includes(ROOT.replace(/\\/g, '/')) !== false);
       if (existing && pidAlive(existing.pid)) { c.pid = existing.pid; c.adopted = true; log(`${c.def.label}: memakai proses yang sudah berjalan (pid ${existing.pid})`); continue; }
       spawnComponent(c);
       continue;

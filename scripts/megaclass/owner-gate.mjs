@@ -5,7 +5,7 @@ import path from 'node:path';
 import { MEGACLASS_DIR } from './leads.mjs';
 import { readPlan, setPlanStatus } from './plan-store.mjs';
 import { loadConfig } from './checks.mjs';
-import { composeCaption, mergeSettings, packageHash, pngSize, validatePackage, latestDecision, nextPublication } from './publish-core.mjs';
+import { composeCaption, mergeSettings, packageHash, pngSize, validatePackage, latestDecision, nextPublication, weekCalendar } from './publish-core.mjs';
 import { readJsonSafe, writeJsonAtomic } from '../safe-json.mjs';
 
 export const DECISIONS_FILE = path.join(MEGACLASS_DIR, 'decisions.jsonl');
@@ -33,10 +33,10 @@ export function buildPackage(id, { plan = readPlan(), config = loadConfig() } = 
   const files = existsSync(renderDir) ? readdirSync(renderDir).filter((f) => /^slide-[0-9]+\.png$/.test(f)).sort() : [];
   const slides = files.map((name) => ({ name, path: path.join(renderDir, name), size: pngSize(readFileSync(path.join(renderDir, name))) }));
   const vf = rr.video?.file ? path.join(renderDir, rr.video.file) : null;
-  const video = vf && existsSync(vf) ? { file: rr.video.file, path: vf, bytes: statSync(vf).size, seconds: rr.video.seconds } : null;
+  const video = vf && existsSync(vf) ? { file: rr.video.file, path: vf, bytes: statSync(vf).size, seconds: rr.video.seconds, audio: rr.video.audio, narrated: rr.video.narrated, meanDb: rr.video.meanDb } : null;
   const cap = composeCaption({ brief, plan: item, config });
-  const errors = validatePackage({ plan: item, media: { slides, video }, captionFull: cap.captionFull, config });
-  const hash = packageHash({ captionFull: cap.captionFull, fingerprint: rr.fingerprint, format: item.format, platforms: item.platforms });
+  const errors = validatePackage({ plan: item, media: { slides, video }, captionFull: cap.captionFull, captionThreads: cap.captionThreads, config });
+  const hash = packageHash({ captionFull: cap.captionFull, captionThreads: cap.captionThreads, fingerprint: rr.fingerprint, format: item.format, platforms: item.platforms });
   return { ok: errors.length === 0, errors, id, item, brief, slides, video, ...cap, title: undefined, hash, fingerprint: rr.fingerprint, renderDir, warnings: rr.warnings ?? [] };
 }
 
@@ -76,5 +76,5 @@ export function publishView({ now = Date.now(), plan = readPlan(), config = load
   const decisions = readDecisions(); const ledger = readLedger(); const settings = readSettings();
   const hashes = {}; for (const it of plan) if (['menunggu', 'disetujui', 'tayang'].includes(it.status ?? 'rencana')) hashes[it.id] = buildPackage(it.id, { plan, config }).hash;
   const r = nextPublication({ items: plan, decisions, hashes, ledger, settings, nowMs: now });
-  return { settings, next: r.job ? { id: r.job.id, platform: r.job.platform } : null, blocked: r.blocked, ledger: ledger.slice(-8).reverse() };
+  return { settings, next: r.job ? { id: r.job.id, platform: r.job.platform } : null, blocked: r.blocked, ledger: ledger.slice(-8).reverse(), calendar: weekCalendar({ items: plan, ledger, settings, nowMs: now }) };
 }

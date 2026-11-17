@@ -54,11 +54,11 @@ describe('renderStoryboard (tanpa video)', () => {
     const b = structuredClone(brief); b.hook = 'Serangan 376079 tercatat dalam 24 jam';
     const s = {
       id: 'MC-001', format: 'video-faceless', palette: 'navy', scenes: [
-        { type: 'hook', seconds: 5, label: 'Biaya website', caption: 'Biaya website sebenarnya jarang dibahas', highlight: ['jarang'], data: { title: 'Biaya website sebenarnya jarang dibahas', icon: 'alert' } },
+        { type: 'hook', seconds: 5, label: 'Biaya website', caption: 'Yang jarang dibahas di awal', highlight: ['jarang'], data: { title: 'Biaya website sebenarnya jarang dibahas', icon: 'alert' } },
         { type: 'angka', seconds: 6, label: 'Angka', caption: 'Angka yang tercatat', highlight: ['tercatat'], transition: 'flash', data: { value: '376.079', unit: 'tercatat dalam 24 jam', source: 'Sumber contoh' } },
         { type: 'bar', seconds: 6, label: 'Perbandingan', caption: 'Perbandingan biaya', transition: 'slide', palette: 'teal', data: { bars: [{ label: 'Tanpa rincian', value: 90, text: 'tinggi' }, { label: 'Dengan rincian', value: 40, text: 'jelas' }] } },
         { type: 'ikon', seconds: 5, label: 'Rincian', caption: 'Domain, hosting, revisi', transition: 'zoom', palette: 'terang', data: { icon: 'checklist', title: 'Rincian jelas', callouts: ['Domain', 'Hosting'] } },
-        { type: 'cta', seconds: 5, label: 'Tanya kami', caption: 'Tanya kami', data: { title: 'Tanya kami untuk rincian jelas' } },
+        { type: 'cta', seconds: 5, label: 'Tanya kami', caption: 'Kirim pesan sekarang', data: { title: 'Tanya kami untuk rincian jelas' } },
       ],
     };
     const dir = path.join(OUT, 'render');

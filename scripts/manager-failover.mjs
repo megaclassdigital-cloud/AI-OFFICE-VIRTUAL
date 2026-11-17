@@ -10,9 +10,14 @@ import { writeJsonAtomic, readJsonSafe } from './safe-json.mjs';
 import { writeHeartbeat, waitForPaperclip, isConnectionError } from './heartbeat.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FAIL_RE = /first-task|onboarding-assets|acpx_session_init_failed|ensure_session|internal error|quota|rate.?limit|too many requests|\b429\b|exhausted|resource_exhausted|usage limit|limit reached|hit your (?:\w+ )?limit|reached your (?:\w+ )?limit|limit .{0,30}resets|billing|insufficient|credit|not logged in|login required|authentication required|unauthori[sz]ed|\b401\b|token (has )?expired|overloaded|high demand|spikes in demand|capacity|terminal service failure|acpx_turn_failed|model.{0,40}(not found|not available|unavailable|does not exist)/i;
+const FAIL_RE = /first-task|onboarding-assets|acpx_session_init_failed|ensure_session|internal error|quota|rate.?limit|too many requests|\b429\b|exhausted|resource_exhausted|usage limit|limit reached|hit your (?:\w+ )?limit|reached your (?:\w+ )?limit|limit .{0,30}resets|billing|insufficient|credit|not logged in|login required|authentication required|failed to authenticate|oauth session expired|session expired and could not be refreshed|unauthori[sz]ed|\b401\b|token (has )?expired|overloaded|high demand|spikes in demand|capacity|terminal service failure|acpx_turn_failed|model.{0,40}(not found|not available|unavailable|does not exist)/i;
 
 export const isFailoverError = (text) => FAIL_RE.test(String(text ?? ''));
+
+/** Paperclip melaporkan galat adapter opencode/Gemini hanya sebagai "Adapter failed" (tanpa penyebab); kuota Gemini (RESOURCE_EXHAUSTED) cuma ada di log run (Mega, 11-12 Nov 2026: 62 dari 97 run Scriptwriter). */
+export const isGenericAdapterFailure = (run) => run?.errorCode === 'adapter_failed' || /^s*adapter faileds*$/i.test(String(run?.error ?? ''));
+/** Teks galat lengkap sebuah run: pesan + kode + (bila generik) ekor log yang memuat penyebab sebenarnya. */
+export const runErrorText = (run, logTail = '') => `${run?.error ?? ''} ${run?.errorCode ?? ''} ${String(logTail ?? '').slice(-6000).replace(/\+"/g, '"')}`;
 
 /** Index of the next entry after `current`, or null when the chain is exhausted. */
 export const nextIndex = (chainLen, current) => (current + 1 < chainLen ? current + 1 : null);
@@ -44,10 +49,13 @@ export function shouldReset({ currentIdx, lastSwitchMs, nowMs }) {
 export const HOUR_MS = 3_600_000;
 const AUTH_RE = /not logged in|login required|authentication required|unauthori[sz]ed|invalid.*(token|credential)|please (log ?in|sign ?in)/i;
 /** Lama sebuah entri diblokir setelah gagal: masalah login 12 jam (butuh owner), kuota/rate-limit 3 jam (jendela umum langganan). */
+const RETRY_DELAY_RE = /retryDelayW{1,12}([0-9]+(?:.[0-9]+)?)s/i;
 const RESET_RE = /(?:try again|retry|resets?|available again)[^0-9]{0,25}([0-9]+(?:[.][0-9]+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i;
 export function blockDurationMs(errText) {
   const t = String(errText ?? '');
   if (AUTH_RE.test(t)) return 12 * HOUR_MS;
+  const rd = RETRY_DELAY_RE.exec(t); // Google: "retryDelay":"84624s" = jatah harian habis; 19s = batas per menit
+  if (rd) return Math.min(Math.max(Number(rd[1]) * 1000, 5 * 60_000), 24 * HOUR_MS) + 60_000;
   const m = RESET_RE.exec(t);
   if (m) { // pesan limit menyebut kapan pulih: pakai itu (dibatasi 5 menit - 24 jam) ditambah 1 menit
     const n = Number(m[1]); const ms = m[2].toLowerCase().startsWith('h') ? n * HOUR_MS : n * 60_000;
@@ -100,9 +108,12 @@ async function main() {
   const a = process.argv.slice(2);
   const arg = (n, d) => (a.includes(n) ? a[a.indexOf(n) + 1] : d);
   const API = arg('--api', 'http://127.0.0.1:3177/api');
-  const cfg = JSON.parse(readFileSync(path.join(ROOT, 'divisions', 'edukasiai', 'agent-models.json'), 'utf8'));
-  const stateFile = path.join(ROOT, 'workspace', 'failover-state.json');
-  const logFile = path.join(ROOT, 'reports', 'failover.log');
+  // --division <slug>: tiap divisi punya rantai model sendiri (divisions/<slug>/agent-models.json), state, log, kunci, dan detak sendiri. Bawaan: edukasiai (perilaku lama tidak berubah).
+  const division = arg('--division', 'edukasiai');
+  const sfx = division === 'edukasiai' ? '' : `-${division}`;
+  const cfg = JSON.parse(readFileSync(path.join(ROOT, 'divisions', division, 'agent-models.json'), 'utf8'));
+  const stateFile = path.join(ROOT, 'workspace', `failover-state${sfx}.json`);
+  const logFile = path.join(ROOT, 'reports', `failover${sfx}.log`);
   const readAll = () => readJsonSafe(stateFile, {});
   const readState = (name) => readAll()[name] ?? { switchedAtMs: 0, entry: null };
   const writeState = (name, st) => { const all = readAll(); all[name] = st; writeJsonAtomic(stateFile, all); };
@@ -111,7 +122,9 @@ async function main() {
   const j = async (p, o) => { const r = await fetch(API + p, o); const t = await r.text(); try { return JSON.parse(t); } catch { return t; } };
   const jb = (method, body) => ({ method, headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(body)) });
   if (!(await waitForPaperclip(API, { log, maxMs: a.includes('--watch') ? 20 * 60_000 : 0 })) && a.includes('--watch')) { log('Paperclip tidak siap dalam 20 menit; keluar agar pengawas memulai ulang'); process.exit(1); }
-  const company = (await j('/companies')).find((c) => /edukasi/i.test(c.name));
+  const companyName = division === 'edukasiai' ? null : JSON.parse(readFileSync(path.join(ROOT, 'divisions', division, 'division.json'), 'utf8')).companyName;
+  const company = (await j('/companies')).find((c) => (companyName ? c.name === companyName : /edukasi/i.test(c.name)));
+  if (!company) throw new Error(`company untuk divisi ${division} tidak ditemukan`);
   const agentOf = async (name) => (await j(`/companies/${company.id}/agents`)).find((x) => x.name === name);
   const idxOf = (name, agent) => {
     const chain = cfg.agents[name];
@@ -195,6 +208,13 @@ async function main() {
     }
     const allRuns = (await j(`/companies/${company.id}/heartbeat-runs?limit=60`)).filter((r) => r.agentId === agent.id);
     const busy = isBusy(allRuns);
+    // Perbaikan otomatis: agen berstatus error yang menganggur di-resume paling sering tiap 5 menit, supaya satu run gagal tidak membuat divisi diam
+    // (penyebab sebenarnya ditangani logika pindah model di bawah). Hanya untuk divisi non-bawaan agar perilaku EdukasiAI tidak berubah sampai terbukti efektif di Mega.
+    if (division !== 'edukasiai' && agent.status === 'error' && !busy && nowMs - (st.repairedMs ?? 0) > 5 * 60_000) {
+      await j(`/agents/${agent.id}/resume`, jb('POST', {})).catch(() => {});
+      st = { ...st, repairedMs: nowMs }; writeState(name, st);
+      log(`${name}: status error saat menganggur, di-resume otomatis`);
+    }
     const activeProviders = await activeProvidersExcept(name);
     const cur = chain[idx];
     // TERKUNCI OLEH OWNER: tidak ada pindah otomatis (kuota, login, hari baru, kembali ke prioritas). Hanya memastikan model yang dikunci terpasang saat menganggur.
@@ -216,7 +236,15 @@ async function main() {
       }
     }
     // Hari baru: blokir dihapus dan kembali ke prioritas utama.
-    if (shouldReset({ currentIdx: idx, lastSwitchMs: st.switchedAtMs, nowMs })) { writeState(name, { ...st, blocked: {} }); return apply(name, chain[0], 'hari baru, kembali ke prioritas utama'); }
+    if (shouldReset({ currentIdx: idx, lastSwitchMs: st.switchedAtMs, nowMs })) {
+      // Login Claude kosong (auth-signal "absent"): jangan kembali ke Claude, tetap di penyedia lain (kejadian 13 Nov 2026 00:00 WIB: semua agen balik ke Claude dan gagal OAuth).
+      const keep = {};
+      try { const au = await j(`/companies/${company.id}/adapters/claude_local/auth-signal`); if (au?.status === 'absent') for (const e of chain) if (e.provider === 'claude') keep[e.id] = nowMs + 12 * HOUR_MS; } catch { /* sinyal tak terbaca: perilaku lama */ }
+      const skip = Object.keys(keep).length > 0;
+      writeState(name, { ...st, blocked: keep });
+      const t = skip ? pickEntry({ chain, blocked: keep, nowMs, activeProviders, exclusive }) : null;
+      return apply(name, t ?? chain[0], 'hari baru, kembali ke prioritas utama' + (skip ? ' (Claude belum login: dilewati)' : ''));
+    }
     // Di luar rantai (mis. model manual/warisan): kembali ke rantai bila menganggur.
     if (idx < 0) {
       if (busy) return;
@@ -241,9 +269,22 @@ async function main() {
     const last = ['running', 'queued'].includes(notCancelled[0]?.status) ? (notCancelled.find((r) => !['running', 'queued'].includes(r.status)) ?? notCancelled[0]) : notCancelled[0];
     if (!last || Date.parse(last.startedAt ?? 0) <= st.switchedAtMs) { if (st.blocked && Object.keys(st.blocked).length !== Object.keys(readState(name).blocked ?? {}).length) writeState(name, st); return; }
     if (!['failed', 'error', 'timed_out'].includes(last.status)) return;
-    const errText = `${last.error ?? ''} ${last.errorCode ?? ''}`;
+    let errText = `${last.error ?? ''} ${last.errorCode ?? ''}`;
+    if (isGenericAdapterFailure(last) && !isFailoverError(errText)) { try { const lg = await j(`/heartbeat-runs/${last.id}/log`); errText = runErrorText(last, typeof lg === 'string' ? lg : JSON.stringify(lg)); } catch { /* log tidak terbaca: tetap pakai pesan singkat */ } }
     // Putus internet BUKAN masalah model: jangan pernah berpindah model karenanya (orkestrator menahan dan melanjutkan sendiri).
-    if (isNetworkError(errText) || isOffline(readNetworkState(path.join(ROOT, 'workspace', 'network-state.json')))) return;
+    const online = !isOffline(readNetworkState(path.join(ROOT, 'workspace', 'network-state.json')));
+    // Model gratis opencode yang mogok (hang tanpa jawaban / "Cannot connect to API" berulang saat internet sendiri hidup) adalah masalah model, bukan jaringan:
+    // timed_out atau dua kegagalan koneksi beruntun pada entri opencode memicu pindah ke cadangan (blokir 45 menit). Tanpa ini agent berputar di model mati (Mega, 8-11 Nov 2026).
+    const isFail = (r) => ['failed', 'error', 'timed_out'].includes(r.status);
+    const stuck = online && cur.adapterType === 'opencode_local' && (last.status === 'timed_out' || (isNetworkError(errText) && notCancelled.slice(0, 2).length === 2 && notCancelled.slice(0, 2).every((r) => isFail(r) && (r.status === 'timed_out' || isNetworkError(`${r.error ?? ''}`)))));
+    if (stuck) {
+      st.blocked = { ...st.blocked, [cur.id]: nowMs + 45 * 60_000 };
+      writeState(name, st);
+      const t = pickEntry({ chain, blocked: st.blocked, nowMs, exclude: cur.id, activeProviders, exclusive });
+      if (!t) return log(`SEMUA model ${name} habis/gagal; butuh owner (login ulang atau tunggu kuota)`);
+      return void (await apply(name, t, `${cur.label} mogok (${last.status}: ${String(last.error).slice(0, 60)}); diblokir 45 menit`));
+    }
+    if (isNetworkError(errText) || !online) return;
     if (!isFailoverError(errText)) return; // galat tugas biasa / galat sementara: bukan urusan failover
     // Gagal karena kuota/login: blokir entri ini, lalu pilih yang lain menurut prioritas (ChatGPT <-> Claude bergantian, Gemini cadangan terakhir).
     st.blocked = { ...st.blocked };
@@ -251,7 +292,7 @@ async function main() {
     writeState(name, st);
     const t = pickEntry({ chain, blocked: st.blocked, nowMs, exclude: cur.id, activeProviders, exclusive });
     if (!t) return log(`SEMUA model ${name} habis/gagal; butuh owner (login ulang atau tunggu kuota)`);
-    await apply(name, t, `${cur.label} gagal (${String(last.error).slice(0, 80)}); diblokir ${Math.round(blockDurationMs(errText) / HOUR_MS)} jam`);
+    await apply(name, t, `${cur.label} gagal (${String(last.error).slice(0, 80)}${/resource_exhausted|quota/i.test(errText) ? ', kuota habis' : ''}); diblokir ${Math.round(blockDurationMs(errText) / HOUR_MS * 10) / 10} jam`);
   }
 
   const names = arg('--agent') ? [arg('--agent')] : Object.keys(cfg.agents);
@@ -307,8 +348,8 @@ async function main() {
     for (const name of names) { writeState(name, { ...readState(name), blocked: {} }); await apply(name, cfg.agents[name][0], 'reset ke prioritas utama'); }
   } else if (a.includes('--watch')) {
     const ms = Number(arg('--interval', 30)) * 1000;
-    const lockFile = path.join(ROOT, 'workspace', 'failover.lock');
-    const hb = readJsonSafe(path.join(ROOT, 'workspace', 'heartbeats', 'failover.json'), {});
+    const lockFile = path.join(ROOT, 'workspace', `failover${sfx}.lock`);
+    const hb = readJsonSafe(path.join(ROOT, 'workspace', 'heartbeats', `failover${sfx}.json`), {});
     if (existsSync(lockFile) && lockIsLive({ lockPid: Number(readFileSync(lockFile, 'utf8')), hbPid: hb.pid, hbAtMs: hb.at, nowMs: Date.now(), alive: undefined })) { console.error('watcher lain sudah berjalan; keluar'); process.exitCode = 3; return; }
     mkdirSync(path.dirname(lockFile), { recursive: true });
     writeFileSync(lockFile, String(process.pid));
@@ -316,7 +357,7 @@ async function main() {
     for (;;) {
       let connOk = true; let err = null;
       for (const name of names) { try { await once(name); } catch (e) { log(`galat ${name}: ${e.message}`); err = String(e?.message ?? e); if (isConnectionError(err)) connOk = false; } }
-      writeHeartbeat(ROOT, 'failover', { ok: err === null, paperclipOk: connOk, error: err ? err.slice(0, 160) : null, intervalMs: ms });
+      writeHeartbeat(ROOT, `failover${sfx}`, { ok: err === null, paperclipOk: connOk, error: err ? err.slice(0, 160) : null, intervalMs: ms });
       await new Promise((r) => setTimeout(r, ms));
     }
   } else for (const name of names) await once(name);

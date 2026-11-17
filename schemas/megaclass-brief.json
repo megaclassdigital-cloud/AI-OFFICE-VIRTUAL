@@ -4,47 +4,702 @@
   "title": "Brief inti satu konten Mega Class Digital",
   "description": "Ditulis Scriptwriter dari satu butir rencana (megaclass-plan). SATU sumber untuk naskah video faceless, teks desain tunggal, dan kelak teks X/Threads/LinkedIn. Bukti hanya dari sumber nyata atau contoh yang ditandai fiktif; diperiksa kode, bukan LLM.",
   "type": "object",
-  "required": ["id", "hook", "story", "proof", "cta", "video", "design"],
+  "required": [
+    "id",
+    "hook",
+    "story",
+    "proof",
+    "cta",
+    "video",
+    "design"
+  ],
   "additionalProperties": false,
   "properties": {
-    "id": { "type": "string", "pattern": "^MC-[0-9]{3,4}$", "description": "Sama dengan kode butir rencana." },
-    "hook": { "type": "string", "minLength": 10, "maxLength": 120, "description": "Kalimat pembuka 3 detik pertama." },
-    "story": {
-      "type": "array", "minItems": 3, "maxItems": 7,
-      "description": "Alur cerita: masalah, pergulatan, titik balik, hasil. Satu kalimat per butir.",
-      "items": { "type": "string", "minLength": 10, "maxLength": 220 }
+    "id": {
+      "type": "string",
+      "pattern": "^MC-[0-9]{3,4}$",
+      "description": "Sama dengan kode butir rencana."
     },
-    "proof": {
-      "type": "object", "required": ["source"], "additionalProperties": false,
-      "properties": {
-        "source": { "type": "string", "enum": ["studi-kasus", "proyek-owner", "fiktif-ditandai", "tidak-ada"] },
-        "ref": { "type": "string", "maxLength": 120, "description": "Mis. nama studi kasus di megaclassdigital.com." },
-        "needsFromOwner": { "type": "string", "maxLength": 200, "description": "Bukti yang kurang dan hanya owner punya (testimoni, harga, hasil)." }
+    "hook": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 120,
+      "description": "Kalimat pembuka 3 detik pertama."
+    },
+    "story": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 7,
+      "description": "Alur cerita: masalah, pergulatan, titik balik, hasil. Satu kalimat per butir.",
+      "items": {
+        "type": "string",
+        "minLength": 10,
+        "maxLength": 220
       }
     },
-    "cta": { "type": "string", "enum": ["wa", "web", "follow", "simpan", "none"], "description": "Harus sama dengan CTA di rencana." },
+    "proof": {
+      "type": "object",
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "studi-kasus",
+            "proyek-owner",
+            "fiktif-ditandai",
+            "tidak-ada"
+          ]
+        },
+        "ref": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Mis. nama studi kasus di megaclassdigital.com."
+        },
+        "needsFromOwner": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Bukti yang kurang dan hanya owner punya (testimoni, harga, hasil)."
+        }
+      }
+    },
+    "cta": {
+      "type": "string",
+      "enum": [
+        "wa",
+        "web",
+        "follow",
+        "simpan",
+        "none"
+      ],
+      "description": "Harus sama dengan CTA di rencana."
+    },
     "video": {
-      "type": "object", "required": ["scenes"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "scenes"
+      ],
+      "additionalProperties": false,
       "properties": {
         "scenes": {
-          "type": "array", "minItems": 3, "maxItems": 10,
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 10,
           "items": {
-            "type": "object", "required": ["narration", "visual"], "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "narration",
+              "visual"
+            ],
+            "additionalProperties": false,
             "properties": {
-              "narration": { "type": "string", "minLength": 5, "maxLength": 200 },
-              "visual": { "type": "string", "minLength": 5, "maxLength": 160, "description": "Apa yang tampak: teks besar, rekaman layar proses, ikon. Tanpa wajah." },
-              "seconds": { "type": "number", "minimum": 1, "maximum": 15 }
+              "narration": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 80,
+                "description": " Maksimal 80 karakter: narasi = suara = caption."
+              },
+              "visual": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 160,
+                "description": "Apa yang tampak di adegan, dalam kalimat biasa (lokasi, tokoh, apa yang terjadi). Bukan wajah orang sungguhan: tokoh adalah karakter 3D."
+              },
+              "seconds": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 15
+              },
+              "adegan": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "set",
+                  "konteks",
+                  "aktor"
+                ],
+                "description": "Naskah sutradara untuk SATU adegan 3D: semua yang tampil. Kosakata sama persis dengan storyboard; kode menerjemahkannya mekanis ke draf storyboard, lalu Video Editor mengeksekusinya jadi video. Narasi adegan (di luar objek ini) otomatis jadi caption dan suara.",
+                "properties": {
+                  "set": {
+                    "type": "string",
+                    "enum": [
+                      "kantor",
+                      "studio",
+                      "luar",
+                      "voxel_kantor",
+                      "server_digital"
+                    ],
+                    "description": "kantor/studio/luar = dunia terang; voxel_kantor dan server_digital = gaya blok gelap (kacau manual -> sistem otomatis)."
+                  },
+                  "konteks": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 160,
+                    "description": "Satu kalimat: apa yang terjadi dan mengapa itu menjelaskan narasi."
+                  },
+                  "kamera": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "gaya": {
+                        "type": "string",
+                        "enum": [
+                          "orbit",
+                          "dorong"
+                        ],
+                        "description": "orbit = mengelilingi pelan; dorong = mendekat ke fokus."
+                      },
+                      "fokus": {
+                        "type": "string",
+                        "description": "id benda atau aktor yang disorot, atau \"tengah\"."
+                      }
+                    }
+                  },
+                  "aktor": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "peran",
+                        "posisi",
+                        "aksi"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                        },
+                        "peran": {
+                          "type": "string",
+                          "enum": [
+                            "pria",
+                            "wanita",
+                            "robot"
+                          ]
+                        },
+                        "baju": {
+                          "type": "string",
+                          "enum": [
+                            "biru",
+                            "merah",
+                            "hijau",
+                            "kuning",
+                            "ungu",
+                            "oranye",
+                            "putih",
+                            "abu",
+                            "hitam"
+                          ]
+                        },
+                        "posisi": {
+                          "type": "string",
+                          "enum": [
+                            "kiri",
+                            "tengah",
+                            "kanan",
+                            "belakang",
+                            "depan",
+                            "kiri-belakang",
+                            "kanan-belakang",
+                            "kiri-depan",
+                            "kanan-depan"
+                          ],
+                          "description": "Posisi bernama di lantai adegan (bukan koordinat). Dua benda/tokoh tidak boleh di posisi yang sama."
+                        },
+                        "aksi": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 4,
+                          "description": "Urutan aksi selama adegan; waktunya dibagi rata oleh kode.",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "a"
+                            ],
+                            "properties": {
+                              "a": {
+                                "type": "string",
+                                "enum": [
+                                  "diam",
+                                  "jalan",
+                                  "lambai",
+                                  "tunjuk",
+                                  "ketik",
+                                  "duduk",
+                                  "berpikir",
+                                  "panik",
+                                  "rayakan"
+                                ]
+                              },
+                              "ke": {
+                                "type": "string",
+                                "enum": [
+                                  "kiri",
+                                  "tengah",
+                                  "kanan",
+                                  "belakang",
+                                  "depan",
+                                  "kiri-belakang",
+                                  "kanan-belakang",
+                                  "kiri-depan",
+                                  "kanan-depan"
+                                ],
+                                "description": "Wajib bila a = jalan: tujuan berjalan."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "benda": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "jenis"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                        },
+                        "jenis": {
+                          "type": "string",
+                          "enum": [
+                            "meja",
+                            "kursi",
+                            "laptop",
+                            "monitor",
+                            "rak",
+                            "lemari",
+                            "server",
+                            "papan",
+                            "tanaman",
+                            "kotak",
+                            "tumpukan",
+                            "kopi",
+                            "grafik"
+                          ]
+                        },
+                        "posisi": {
+                          "type": "string",
+                          "enum": [
+                            "kiri",
+                            "tengah",
+                            "kanan",
+                            "belakang",
+                            "depan",
+                            "kiri-belakang",
+                            "kanan-belakang",
+                            "kiri-depan",
+                            "kanan-depan"
+                          ],
+                          "description": "Posisi bernama di lantai adegan (bukan koordinat). Dua benda/tokoh tidak boleh di posisi yang sama."
+                        },
+                        "pada": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,15}$",
+                          "description": "Taruh di atas benda lain (id benda yang punya posisi), mis. monitor pada meja."
+                        },
+                        "label": {
+                          "type": "string",
+                          "maxLength": 18
+                        }
+                      }
+                    }
+                  },
+                  "efek": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "jenis"
+                      ],
+                      "properties": {
+                        "jenis": {
+                          "type": "string",
+                          "enum": [
+                            "kertas",
+                            "rapikan",
+                            "aliran",
+                            "panah",
+                            "sorot",
+                            "tumbuh",
+                            "cahaya",
+                            "kilat"
+                          ]
+                        },
+                        "target": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,15}$",
+                          "description": "Wajib untuk panah dan sorot (id benda/aktor)."
+                        },
+                        "dari": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,15}$",
+                          "description": "Wajib untuk aliran."
+                        },
+                        "ke": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,15}$",
+                          "description": "Wajib untuk aliran dan rapikan (id benda tujuan)."
+                        },
+                        "kapan": {
+                          "type": "string",
+                          "enum": [
+                            "awal",
+                            "tengah",
+                            "akhir"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "studio": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "shot"
+                ],
+                "properties": {
+                  "shot": {
+                    "type": "string",
+                    "enum": [
+                      "wide",
+                      "mcu",
+                      "cu"
+                    ]
+                  },
+                  "broll": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "description": "Kartu B-roll buatan kode (diberi label ILUSTRASI). kartu (title, sub?, mark?), angka/fakta (value, unit, title, sumber), daftar (title, items 2-3, mark?), pertanyaan (title, choices tepat 2), ikon (title, icon), mockup (jenis, title, items 2-3), grafik (title, items 2-4, values sama banyak, sumber), perbandingan (title, left, right). angka/fakta/grafik WAJIB sumber {nama,url https}. after = jumlah kata A-roll sebelum potong ke kartu.",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "kartu",
+                          "angka",
+                          "daftar",
+                          "pertanyaan",
+                          "ikon",
+                          "mockup",
+                          "grafik",
+                          "fakta",
+                          "perbandingan",
+                          "tangkapan"
+                        ]
+                      },
+                      "title": {
+                        "type": "string",
+                        "maxLength": 70
+                      },
+                      "sub": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "mark": {
+                        "type": "string",
+                        "maxLength": 24
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 12
+                      },
+                      "unit": {
+                        "type": "string",
+                        "maxLength": 30
+                      },
+                      "items": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 34
+                        }
+                      },
+                      "choices": {
+                        "type": "array",
+                        "maxItems": 2,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 26
+                        }
+                      },
+                      "after": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 8
+                      },
+                      "icon": {
+                        "type": "string",
+                        "enum": [
+                          "uang",
+                          "jam",
+                          "alert",
+                          "web",
+                          "chat",
+                          "keranjang",
+                          "target",
+                          "kunci",
+                          "grafik",
+                          "orang"
+                        ]
+                      },
+                      "jenis": {
+                        "type": "string",
+                        "enum": [
+                          "web",
+                          "chat",
+                          "dashboard",
+                          "ponsel"
+                        ]
+                      },
+                      "left": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "right": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "values": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "number"
+                        }
+                      },
+                      "sumber": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "nama",
+                          "url"
+                        ],
+                        "properties": {
+                          "nama": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 60
+                          },
+                          "url": {
+                            "type": "string",
+                            "maxLength": 300
+                          }
+                        }
+                      },
+                      "latar": {
+                        "type": "string",
+                        "enum": [
+                          "terang",
+                          "gelap",
+                          "biru",
+                          "hangat"
+                        ]
+                      },
+                      "transisi": {
+                        "type": "string",
+                        "enum": [
+                          "cut",
+                          "slide",
+                          "zoom",
+                          "flash"
+                        ]
+                      },
+                      "objek": {
+                        "type": "string",
+                        "enum": [
+                          "foto",
+                          "produk",
+                          "merek",
+                          "halaman"
+                        ],
+                        "description": "tangkapan: foto = screenshot hasil pencarian gambar; produk = tampilan produk asli; merek = logo asli; halaman = screenshot halaman web url"
+                      },
+                      "query": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 120,
+                        "description": "tangkapan (foto/produk/merek): kata kunci pencarian gambar"
+                      },
+                      "merek": {
+                        "type": "string",
+                        "maxLength": 60,
+                        "description": "tangkapan objek merek: nama merek resmi"
+                      },
+                      "url": {
+                        "type": "string",
+                        "pattern": "^https://",
+                        "maxLength": 500,
+                        "description": "tangkapan objek halaman: url https halaman yang di-screenshot"
+                      }
+                    }
+                  },
+                  "mood": {
+                    "type": "string",
+                    "enum": [
+                      "netral",
+                      "senyum",
+                      "kaget",
+                      "serius",
+                      "mikir",
+                      "antusias"
+                    ]
+                  },
+                  "gesture": {
+                    "type": "string",
+                    "enum": [
+                      "diam",
+                      "tunjuk",
+                      "buka",
+                      "tegas",
+                      "dada",
+                      "angguk"
+                    ]
+                  }
+                }
+              }
             }
           }
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "dunia",
+            "talent-studio"
+          ],
+          "description": "dunia = adegan 3D (bawaan); talent-studio = talent 2D di studio + kartu B-roll (13 Nov 2026)."
+        },
+        "talent": {
+          "type": "string",
+          "enum": [
+            "cowok",
+            "cewek"
+          ],
+          "description": "Wajib bila mode talent-studio. Satu video = satu talent."
         }
       }
     },
     "design": {
-      "type": "object", "required": ["headline"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "headline"
+      ],
+      "additionalProperties": false,
       "properties": {
-        "headline": { "type": "string", "minLength": 5, "maxLength": 80 },
-        "points": { "type": "array", "maxItems": 5, "items": { "type": "string", "minLength": 3, "maxLength": 100 } },
-        "caption": { "type": "string", "maxLength": 600 }
+        "headline": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 80
+        },
+        "points": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100
+          }
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 600
+        }
+      }
+    },
+    "fokusSistem": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "Sistem yang dijelaskan pentingnya (mis. landing page, CRM). Wajib untuk gaya edukasi."
+    },
+    "tren": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rujukan",
+        "sumber",
+        "tanggal"
+      ],
+      "description": "Video: tren/format yang sedang naik di platform dan BUKTINYA (dicari lewat web, bukan dugaan).",
+      "properties": {
+        "rujukan": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 300,
+          "description": "Tren apa yang diikuti (gaya hook, format, ritme, topik) dan mengapa cocok untuk konten ini."
+        },
+        "sumber": {
+          "type": "string",
+          "pattern": "^https://",
+          "maxLength": 500,
+          "description": "URL halaman yang benar-benar dibuka sebagai bukti tren."
+        },
+        "tanggal": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Tanggal terbit sumber (YYYY-MM-DD), maks 45 hari lalu."
+        }
+      }
+    },
+    "soundTren": {
+      "type": "array",
+      "maxItems": 3,
+      "description": "Video talent: sound TikTok yang sedang tren (dicari Scriptwriter lewat web). Kode menyalinnya ke storyboard.sound.recommendations dan memverifikasi halaman sumbernya memuat judul.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "why",
+          "sumber",
+          "tanggal"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 120
+          },
+          "artist": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "why": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 200
+          },
+          "sumber": {
+            "type": "string",
+            "pattern": "^https://",
+            "maxLength": 500
+          },
+          "tanggal": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
       }
     }
   }

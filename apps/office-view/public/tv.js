@@ -1,7 +1,7 @@
 import { ownerDecisionPanel } from "./owner-ui.js";
 import { repliesTab } from "./reply-ui.js";
 import { megaclassTab } from "./megaclass-ui.js";
-import { MEGA_TABS, allContents as megaAll, VIEWS as MEGA_VIEWS } from "./megaclass-agents.js";
+import { MEGA_TABS, contentGrid, contentShow, stageBar, liveView as megaLive, VIEWS as MEGA_VIEWS } from "./megaclass-agents.js";
 // tv.js — "TV" dashboard opened by clicking the Papan Tayang. One tab per division, each showing its OUTPUT in plain language
 // (not logs), plus the slide viewer. Data comes from /api/inspect/production (built by code from the artifacts; no LLM).
 // All agent/Paperclip text is rendered with textContent only.
@@ -243,7 +243,7 @@ async function loadMega(force) {
   if (!force && main.querySelector('input:focus, select:focus')) return;
   st.megaAt = Date.now();
   try { st.mega = await jget('/api/inspect/megaclass'); st.megaOwner = await jget('/api/owner/info').catch(() => null); } catch { st.mega = { error: true }; }
-  if (st.mode === 'mega' && !overlay.hidden) { syncMegaSelect(); if (!['megaclass', 'all'].includes(st.tab)) await loadMegaContent(); renderMega(); }
+  if (st.mode === 'mega' && !overlay.hidden) { syncMegaSelect(); if (!['megaclass', 'all', 'live'].includes(st.tab)) await loadMegaContent(); renderMega(); }
   else if (st.tab === 'megaclass' && !overlay.hidden) setKids(main, megaclass());
 }
 function syncMegaSelect() {
@@ -259,18 +259,28 @@ async function loadMegaContent() {
 }
 function renderMega() {
   for (const b of tabs.children) b.classList.toggle('on', b.dataset.tab === st.tab);
-  chip.textContent = ''; chip.className = 'tv-chip'; setKids(stages);
+  chip.textContent = ''; chip.className = 'tv-chip'; setKids(stages, st.tab === 'show' ? stageBar(st.megaContent) : []);
+  const mctx = { thumbImg, owner: st.megaOwner, post: megaPost, reload: () => loadMega(true), slide: st.slide, setSlide: (n) => { st.slide = n; renderMega(); } };
+  if (st.tab === 'show') {
+    const c = st.megaContent; const q = (st.mega?.queue ?? []).find((x) => x.id === st.megaId);
+    setKids(main, c ? contentShow(c, q, mctx) : empty(st.megaId ? 'Memuat…' : 'Pilih konten di 📚 Semua Konten.')); return;
+  }
   if (st.tab === 'megaclass') { setKids(main, megaclass()); return; }
-  if (st.tab === 'all') { setKids(main, st.mega ? megaAll(st.mega.plan, (id) => { st.megaId = id; sel.value = id; st.tab = 'manager'; render(); loadMegaContent(); }, st.mega.board ?? []) : empty('Memuat…')); return; }
+  if (st.tab === 'live') { setKids(main, megaLive(st.megaLive)); if (!st.megaLive) loadMegaLive(); return; }
+  if (st.tab === 'all') { setKids(main, st.mega ? contentGrid(st.mega, (id) => { st.megaId = id; sel.value = id; st.slide = 0; st.megaContent = null; st.tab = 'show'; render(); loadMegaContent(); }, mctx) : empty('Memuat…')); return; }
   const view = MEGA_VIEWS[st.tab]; const c = st.megaContent;
   setKids(main, c && view ? view(c) : empty(st.megaId ? 'Memuat…' : 'Belum ada konten di rencana.'));
 }
+async function megaPost(url, body) { try { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); return { ok: r.ok, ...j }; } catch { return { ok: false, error: 'Koneksi gagal.' }; } }
 function megaclass() {
   if (!st.mega) return empty('Memuat…');
   if (st.mega.error) return empty('Tidak bisa memuat data Mega Class.');
   return megaclassTab(st.mega, () => loadMega(true), st.megaOwner);
 }
 setInterval(() => { if (!overlay.hidden && st.mode === 'mega') { st.megaAt = 0; loadMega(); } }, 20000);
+// Tab Live Mega: agen/job/kejadian diambil tiap 4 dtk selama TV Mega terbuka di tab Live.
+async function loadMegaLive() { try { st.megaLive = await jget('/api/inspect/megalive'); } catch { st.megaLive = { error: 'Tidak bisa memuat status live (Paperclip mati?)' }; } if (!overlay.hidden && st.mode === 'mega' && st.tab === 'live') renderMega(); }
+setInterval(() => { if (!overlay.hidden && st.mode === 'mega' && st.tab === 'live' && !document.hidden) loadMegaLive(); }, 4000);
 
 // Tab Token: pemakaian token SEMUA divisi sejak run pertama (dihitung kode dari data run Paperclip), plus temuan pemborosan berbasis bukti. Baca-saja.
 async function loadUsage() {

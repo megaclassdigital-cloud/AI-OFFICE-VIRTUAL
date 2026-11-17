@@ -19,6 +19,7 @@ import { postInstagram, StepError } from '../autopost/instagram.mjs';
 import { postTikTok, dryRunTikTok } from '../autopost/tiktok.mjs';
 import { dryRunInstagram } from '../autopost/instagram.mjs';
 import { postTikTokVideo, dryRunTikTokVideo } from './tiktok-video.mjs';
+import { postThreads, dryRunThreads } from '../autopost/threads.mjs';
 import { writeHeartbeat, acquireLock, releaseLock } from '../heartbeat.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -33,8 +34,9 @@ export function planPublication({ now = Date.now() } = {}) {
 }
 
 const flowFor = (item, platform, dry) => {
-  if (item.format === 'video-faceless') return dry ? dryRunTikTokVideo : postTikTokVideo; // plan-core menjamin video hanya tiktok
-  if (platform === 'instagram') return dry ? dryRunInstagram : postInstagram;
+  if (platform === 'threads') return dry ? dryRunThreads : postThreads; // teks + gambar atau video MP4
+  if (item.format === 'video-faceless' && platform === 'tiktok') return dry ? dryRunTikTokVideo : postTikTokVideo;
+  if (platform === 'instagram') return dry ? dryRunInstagram : postInstagram; // slide, atau MP4 sebagai Reels (instagram.mjs memilih lewat pkg.video)
   return dry ? dryRunTikTok : postTikTok;
 };
 
@@ -57,7 +59,7 @@ export async function publishJob({ id, platform, dry = false }) {
     const st = sessionState(platform, await s.ctx.cookies());
     if (!st.loggedIn) throw new StepError('sesi', `sesi ${platform} tidak masuk (${st.reason}); jalankan social-login.mjs --brand megaclass --platform ${platform}`);
     const flow = flowFor(item, platform, dry);
-    const adapted = { slides: pkg.slides, video: pkg.video, caption: pkg.caption, captionFull: pkg.captionFull, hashtags: pkg.hashtags };
+    const adapted = { slides: pkg.slides, video: pkg.video, caption: pkg.caption, captionFull: platform === 'threads' && pkg.captionThreads ? pkg.captionThreads : pkg.captionFull, hashtags: pkg.hashtags };
     if (dry) { const r = await flow({ page: s.page, pkg: adapted, evidenceDir, log }); writeLedger([...ledger, { ...entry, status: 'dry_ok' }]); return { status: 'dry_ok', ...r }; }
     writeLedger([...ledger]); // (entri live ditulis tepat sebelum klik final)
     const r = await flow({ page: s.page, pkg: adapted, evidenceDir, log, onBeforeShare: async () => { writeLedger([...readLedger(), entry]); } });
@@ -84,7 +86,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const a = process.argv.slice(2); const g = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
   if (a.includes('--plan')) { const r = planPublication(); console.log(JSON.stringify({ berikutnya: r.job ? { id: r.job.id, platform: r.job.platform } : null, ditahan: r.blocked, pengaturan: r.settings }, null, 2)); process.exit(0); }
   if (a.includes('--pause') || a.includes('--resume')) { const s = readSettings(); s.paused = a.includes('--pause'); writeSettings(s); console.log(s.paused ? 'penerbitan dijeda' : 'penerbitan dilanjutkan (pastikan saklar live platform sesuai keinginan)'); process.exit(0); }
-  if (a.includes('--live')) { const p = g('--live'); const v = a[a.indexOf('--live') + 2]; if (!['instagram', 'tiktok'].includes(p) || !['on', 'off'].includes(v)) { console.error('Pakai: --live instagram|tiktok on|off'); process.exit(1); } const s = readSettings(); s.platforms[p].live = v === 'on'; writeSettings(s); console.log(`saklar live ${p}: ${v}`); process.exit(0); }
+  if (a.includes('--live')) { const p = g('--live'); const v = a[a.indexOf('--live') + 2]; if (!['instagram', 'tiktok', 'threads'].includes(p) || !['on', 'off'].includes(v)) { console.error('Pakai: --live instagram|tiktok|threads on|off'); process.exit(1); } const s = readSettings(); s.platforms[p].live = v === 'on'; writeSettings(s); console.log(`saklar live ${p}: ${v}`); process.exit(0); }
   if (a.includes('--dry')) { const r = await publishJob({ id: g('--dry'), platform: g('--platform', 'tiktok'), dry: true }); console.log(JSON.stringify(r, null, 2)); process.exit(r.status === 'dry_ok' ? 0 : 1); }
   const watch = a.includes('--watch'); const ms = Number(g('--interval', 120)) * 1000;
   const lock = acquireLock(ROOT, 'megaclass-publisher'); if (!lock.ok) { console.error(`publisher Mega Class sudah berjalan (pid ${lock.pid})`); process.exit(1); }

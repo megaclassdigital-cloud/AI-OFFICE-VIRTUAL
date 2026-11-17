@@ -22,7 +22,7 @@ const readJsonl = (file) => {
 export function validateMetricRow(r) {
   const errors = [];
   if (!/^MC-[0-9]{3,4}$/.test(r?.content ?? '')) errors.push('content harus MC-n');
-  if (!['instagram', 'tiktok'].includes(r?.platform)) errors.push('platform tidak dikenal');
+  if (!['instagram', 'tiktok', 'threads'].includes(r?.platform)) errors.push('platform tidak dikenal');
   if (!['collector', 'owner'].includes(r?.source)) errors.push('source harus collector|owner');
   if (!r?.capturedAt || Number.isNaN(Date.parse(r.capturedAt))) errors.push('capturedAt tidak valid');
   for (const k of COUNT_KEYS) if (!isCount(r?.metrics?.[k] ?? null)) errors.push(`metrics.${k} harus bilangan bulat ≥ 0 atau null`);
@@ -80,7 +80,7 @@ export function diagnose(items, rows, leadsByContent = {}) {
   const out = { enoughData: contents.size >= 5, contents: contents.size, platforms: {}, funnels: {}, notes: [] };
   if (!out.enoughData) { out.notes.push(`belum cukup data (${contents.size} konten ber-metrik; butuh 5)`); }
   const avg = (xs, f) => (xs.length ? xs.reduce((a, x) => a + f(x), 0) / xs.length : 0);
-  for (const platform of ['instagram', 'tiktok']) {
+  for (const platform of ['instagram', 'tiktok', 'threads']) {
     const xs = scored.filter((x) => x.r.platform === platform);
     if (xs.length < 2) { out.platforms[platform] = { n: xs.length, trend: 'belum-cukup-data' }; continue; }
     const cut = Math.max(1, Math.floor(xs.length / 2)); const prev = xs.slice(0, xs.length - cut).slice(-3); const cur = xs.slice(-cut).slice(-3);

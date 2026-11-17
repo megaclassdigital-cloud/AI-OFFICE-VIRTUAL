@@ -168,3 +168,45 @@ Company `Mega Class Digital` (prefix MEG) di Paperclip, agen: Manager, Scriptwri
 - **Metrik:** `npm run mega:metrics` (TikTok Studio dan post Instagram) menambah `metrics.jsonl`; Manager membaca diagnosis kode saat merencanakan.
 - **TV Mega Class:** satu TV di kantor Mega (klik) dengan tab Ringkasan, Semua Konten, Manager, Scriptwriter, Designer, Video Editor, QA, Publikasi. Chat dock: pilih "Manager Mega Class" (dijawab kode; teks bebas dicatat sebagai arahan untuk perencanaan berikutnya).
 - **Render contoh tanpa agen:** `node scripts/megaclass/video-scenes.mjs --storyboard fixtures/megaclass/storyboard.json --brief fixtures/megaclass/brief.json --out <folder>`.
+
+### Mega Class: gerbang audio dan jadwal terstruktur (14 Nov 2026)
+- **Gerbang audio (kode, orkestrator):** video Mega yang final-nya bukan MP4, tanpa audio, `narrated` bukan true, atau `meanDb` di luar -30..-6 dB tidak boleh ke QA/owner; job kembali ke Video Editor dengan galat berawalan `AUDIO:` dan `SEBAB:`. Sumber: `video-verify.judgeAudio`, `orchestrator.gateRenderAudio`.
+- **QA wajib melihat** `talent-sheet.png` (wajah talent besar) dan membaca `render-result.json` bagian `video`.
+- **TTS:** `voice.mjs` memutar model Gemini saat 429 (`MEGA_GEMINI_TTS_MODELS`); jangan render uji paralel dengan orkestrator (kunci render).
+- **Admin Publikasi:** paket atomik (satu konten ke semua platform yang di-approve, berurutan, tidak boleh disalip), kalender mingguan di `publish-settings.json` (`calendar`: hari 0=Min..6=Sab, jam WIB, kelompok desain/video), urut approve terlama, platform gagal 3x = macet dan dilaporkan. Lihat `publish-core.nextPublication/weekCalendar`; papan di dock Office View.
+
+## Karakter talent dari desain (14 Nov 2026)
+
+- Karakter cowok/cewek kini berasal dari desain SVG di `divisions/megaclassdigital/brand/talent-design/` (`cowok.svg`, `cewek.svg`, JSON pivot, `PROMPT-karakter.md` untuk membuat ulang dengan LLM lain). `studio_bg.svg` (statis) disimpan sebagai cadangan, studio hidup tetap dipakai.
+- Renderer (`talent-studio.mjs`) memvalidasi struktur lewat `validateTalentDesign` (id wajib, tanpa raster/filter/skrip, pivot hanya `translate`, viewBox 0 0 560 520). Bila tak lolos atau berkas tak ada, rig bawaan dipakai dan alasannya dicatat di log. Paksa rig bawaan: `MEGA_TALENT_RIG=bawaan`.
+- Palet hoodie/trim diambil dari `brand/talent-studio.json` (satu sumber merek); warna kulit/rambut/bibir dari desain.
+- Pose tangan memakai varian `hd{L,R}_{rileks,terbuka,tunjuk,kepal}`; ekspresi memakai varian alis/mata/mulut per mood. Sudut pose ada di `POSE` pada skrip halaman; elbow harus tetap di dalam frame dan tangan tak boleh bertemu di tengah dada.
+- Caption diturunkan ke `captionTop: 1470` agar tidak menutup tangan.
+- Mengganti desain: timpa SVG, jalankan `npx vitest run tests/megaclass-talent.test.mjs`, lalu lihat lembar kontak pose dan ekspresi sebelum dipakai produksi.
+
+## Footage nyata: kartu `tangkapan` (14 Nov 2026)
+
+- Usul owner: footage memakai metode Designer EdukasiAI (browser + screenshot). Agen hanya MENULIS permintaan di storyboard (`broll.kind = tangkapan`, `objek` foto|produk|merek|halaman, `query`/`merek`/`url`); KODE (`scripts/megaclass/footage.mjs`, memakai `captureOne` dari `scripts/capture-asset.mjs`) membuka browser dan mengambil gambar. Maks 2 per video.
+- Urutan di `composeAndRender`: cek storyboard -> ambil footage -> narasi (TTS) -> render. Gagal = render gagal dengan galat `FOOTAGE adegan N: ...` yang kembali ke Video Editor (ubah query/objek, atau turunkan jadi `kind: kartu` dengan title sama; itu satu-satunya perubahan jenis kartu yang diizinkan). Tidak ada gambar pengganti. CAPTCHA tidak dilewati.
+- Keluaran per video: `D:\Video-Agent\video-<id>\footage\fNN.png` + `footage-manifest.json`. Pemilik dapat menaruh `owner-fNN.png` di folder itu (menang atas pencarian).
+- Pencarian gambar menghasilkan thumbnail kecil; kartu menampilkannya maks 1,7x ukuran asli di atas latar buram dari gambar itu sendiri. Sumber ditulis di kartu (host halaman, atau "hasil pencarian gambar").
+- Uji cepat: `node` skrip kecil memanggil `ensureFootage` (lihat `tests/megaclass-talent.test.mjs`, bagian footage nyata). Hak cipta tetap milik pemilik gambar; manifest mencatatnya.
+
+### Gerbang tren video dan hemat memori (14 Nov 2026)
+- Brief video wajib `tren {rujukan, sumber (https nyata), tanggal (maks 45 hari)}`; dicek `checkBrief` (R-TREN). Scriptwriter mencari tren/format yang sedang naik lewat web; QA menolak bila hook/gaya tidak mencerminkan `rujukan`.
+- Chrome otomatis (pencarian gambar/footage/publikasi) memakai flag hemat: tanpa ekstensi/sinkron/jaringan latar, 1 proses renderer, batas heap JS 384 MB.
+- Gejala "agen hilang di Office View" + banner merah "Paperclip tidak terhubung" = Paperclip (±1,5 GB) mati/lambat saat RAM bebas < 400 MB. Cek `curl http://127.0.0.1:3177/api/health`; nyalakan `.\scripts\start-paperclip.ps1`. Tutup aplikasi lain yang boros (proses `node server\index.js` di port 9999 pernah menumpuk 100+ `tasklist` menggantung).
+
+## Mode limit model: produksi dikurangi, bukan dipaksa (15 Nov 2026)
+Saat Claude (model utama) kena limit, failover turun ke cadangan. Model gratis/lemah menghasilkan keluaran tidak valid, job terblokir, dan pemutus mati 6 jam. Aturan baru (`scripts/capacity-core.mjs`, pembaca `scripts/capacity.mjs`, murni dan dites di `tests/capacity.test.mjs`): lebih baik memproduksi lebih sedikit daripada sampah.
+- **normal**: semua agen yang dibutuhkan masih bisa memakai model utama (entri pertama rantai `divisions/<slug>/agent-models.json`).
+- **hemat**: model utama sebuah agen terblokir tetapi cadangan KUAT (Claude lain, Gemini berkunci, ChatGPT) ada. Konten baru dibatasi `capacity.hematMaxPerDay` (bawaan 1/hari) dan paralel `hematMaxActive` (1). Yang sudah berjalan diselesaikan dulu. Status gerbang: `hemat-limit`.
+- **darurat**: ada agen yang SEMUA model kuatnya terblokir (tinggal model lemah). Konten baru ditahan (`limit-model`, `retryAtMs` = model kuat pertama pulih). Di pipeline Mega, tahap yang berjalan DITAHAN (maks 1 jam sekali, cek ulang) tanpa menambah `attempts`/`invalid`/`limitHits` dan tanpa diblokir; tahap lanjut sendiri saat model kuat pulih.
+- Model "lemah" = id/label/model berisi free, nemotron, mimo, glm, lightning, deepseek, gratis; paksa lewat `"tier":"lemah"` atau `"tier":"kuat"` pada entri rantai.
+- Berlaku untuk gerbang Mega (`megaclass/autonomy-core.mjs`, agen Scriptwriter/Video Editor/QA), brief otomatis EdukasiAI (`autonomy-core.mjs`, agen Researcher/Verifier/Copywriter/Designer/QA), dan `step()` pipeline Mega. Atur lewat `capacity` di `settings.json` autonomi masing-masing (`daruratHoldsNewContent:false` untuk tetap memaksa mulai). Berkas rantai/state hilang = dianggap normal (gerbang tidak boleh menghentikan produksi karena pemantau rusak).
+- Tahap EdukasiAI yang sedang berjalan belum ditahan per tahap (hanya brief baru yang dijaga); pemulihannya masih lewat failover dan percobaan ulang bawaan.
+
+### Tambahan 15 Nov 2026: draf mekanis menggantikan Video Editor, dan UI adaptif
+- **Video Editor dilewati saat limit.** Bila model utama Video Editor terblokir (hemat/darurat), tahap LLM itu tidak dibuat; `storyboard-draft.json` buatan KODE disalin jadi `storyboard.json` dan dipakai bila lolos `checkOutput` resmi (terbukti pada data MC-010: 8 adegan, 2 sound tren, 0 galat). Log: `Video Editor dilewati (mode limit)`. Umpan balik QA/owner/render tidak memakai jalur ini (tetap lewat LLM, ditahan bila model kuat habis). Matikan: env `MEGA_DRAFT_FALLBACK=off`.
+- **Office View kualitas adaptif** (`apps/office-view/public/office.js`): biaya gambar kanvas diukur; >18 ms turun satu tingkat (lebar kanvas 1440/1000/720 px, 30/20/11 fps), naik lagi hanya bila perkiraan biaya <10 ms dan >90 dtk sejak perubahan terakhir. Tingkat disimpan di `localStorage ov-q`; paksa dengan `?q=0|1|2`.
+- **Kunci proses tunggal** (`scripts/heartbeat.mjs`): di Windows PID pemegang kunci harus proses `node`; PID bekas dipakai proses lain (mis. RobloxCrashHandler) tidak lagi memblokir orkestrator.

@@ -7,7 +7,7 @@ import { isoWeek, nextIds, targetWeek, needsPlanning, mergeDraft, experimentRepo
 import { validatePlan } from '../scripts/megaclass/plan-core.mjs';
 
 let n = 0;
-const item = (o = {}) => ({ id: `MC-${String(++n).padStart(3, '0')}`, week: '2026-W46', platforms: ['tiktok'], funnel: 'tofu', segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', style: 'edukasi', cta: 'follow', hypothesis: 'Kami yakin cerita biaya website sebenarnya menghasilkan simpan lebih banyak karena pemilik usaha takut harga tersembunyi.', ...o });
+const item = (o = {}) => ({ id: `MC-${String(++n).padStart(3, '0')}`, week: '2026-W46', platforms: ['tiktok'], funnel: 'tofu', segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', talent: 'cowok', style: 'edukasi', sistem: 'landing page', cta: 'follow', hypothesis: 'Kami yakin cerita biaya website sebenarnya menghasilkan simpan lebih banyak karena pemilik usaha takut harga tersembunyi.', ...o });
 const week = (w) => [item({ week: w }), item({ week: w }), item({ week: w, funnel: 'mofu', style: 'bukti', cta: 'simpan' }), item({ week: w, funnel: 'bofu', style: 'lead', cta: 'wa' })];
 const row = (content, platform, views, likes = 0, comments = 0, at = '2026-11-01T00:00:00.000Z') => ({ content, platform, source: 'collector', capturedAt: at, metrics: { views, likes, comments, shares: null, saves: null } });
 
@@ -52,16 +52,18 @@ describe('perencanaan', () => {
   it('nextIds berurutan dari yang terbesar', () => { expect(nextIds([{ id: 'MC-007' }, { id: 'MC-003' }], 2)).toEqual(['MC-008', 'MC-009']); expect(nextIds([], 1)).toEqual(['MC-001']); });
   it('mergeDraft: sah → digabung berstatus rencana; id ganda, status, aturan mingguan ditolak', () => {
     const existing = week('2026-W46').map((i) => ({ ...i, status: 'tayang' }));
-    const draft = week('2026-W47'); const ok = mergeDraft(existing, draft);
+    const NOW = Date.parse('2026-11-12T12:00:00Z');
+    const draft = week('2026-W47').map((d, k) => ({ ...d, sumber: [{ judul: 'Berita', url: 'https://a.example/' + k, terbit: '2026-11-12T06:00:00Z' }] })); const ok = mergeDraft(existing, draft, undefined, NOW);
+    expect(mergeDraft(existing, week('2026-W47'), undefined, NOW).errors.join()).toMatch(/wajib mengisi "sumber"/);
     expect(ok.ok).toBe(true); expect(ok.items).toHaveLength(8); expect(ok.items.at(-1).status).toBe('rencana');
-    expect(mergeDraft(existing, [{ ...draft[0], id: existing[0].id }]).errors.join()).toMatch(/sudah dipakai/);
-    expect(mergeDraft(existing, [{ ...draft[0], status: 'tayang' }]).errors.join()).toMatch(/status diatur kode/);
-    expect(mergeDraft(existing, [...draft, item({ week: '2026-W47' })]).errors.join()).toMatch(/melebihi 4 slot/);
+    expect(mergeDraft(existing, [{ ...draft[0], id: existing[0].id }], undefined, NOW).errors.join()).toMatch(/sudah dipakai/);
+    expect(mergeDraft(existing, [{ ...draft[0], status: 'tayang' }], undefined, NOW).errors.join()).toMatch(/status diatur kode/);
+    expect(mergeDraft(existing, [...draft, item({ week: '2026-W47', sumber: [{ judul: 'B', url: 'https://a.example/z', terbit: '2026-11-12T06:00:00Z' }] })], undefined, NOW).errors.join()).toMatch(/melebihi 4 slot/);
     expect(mergeDraft(existing, []).ok).toBe(false);
   });
-  it('video-faceless di Instagram ditolak validasi rencana', () => {
+  it('video-faceless di Instagram kini diterima (render MP4 lewat HyperFrames)', () => {
     const r = validatePlan([item({ platforms: ['instagram'], week: '2026-W50' }), item({ week: '2026-W50', funnel: 'bofu', cta: 'wa', style: 'lead' })]);
-    expect(r.errors.join()).toMatch(/video-faceless hanya untuk tiktok/);
+    expect(r.errors.join()).not.toMatch(/video-faceless hanya untuk tiktok/);
   });
   it('laporan eksperimen dan konteks Manager memuat angka dari data', () => {
     const base = { week: '2026-W45', funnel: 'tofu', cta: 'follow', experiment: { id: 'uji-segmen', variable: 'segment' } };
@@ -69,7 +71,7 @@ describe('perencanaan', () => {
     const rows = items.slice(0, 6).map((it, i) => row(it.id, 'tiktok', 2000, i < 3 ? 300 : 20, 5));
     const rep = experimentReport(items, rows, {}); expect(rep[0].decided).toBe(true); expect(rep[0].cells.find((c) => c.value === 'kontraktor').verdict).toBe('lanjut'); expect(rep[0].cells.find((c) => c.value === 'dealer').verdict).toBe('hentikan');
     const ctx = renderManagerContext({ items, metricRows: rows, leads: [{ id: 'a', at: 'x', platform: 'tiktok', content: items[0].id, outcome: 'baru' }], now: new Date('2026-11-09T00:00:00Z'), config: { platforms: ['instagram', 'tiktok'] } });
-    expect(ctx).toMatch(/Lead: 1 tercatat/); expect(ctx).toMatch(/uji-segmen/); expect(ctx).toMatch(/kontraktor=lanjut/); expect(ctx).toMatch(/video-faceless hanya untuk tiktok/);
+    expect(ctx).toMatch(/Lead: 1 tercatat/); expect(ctx).toMatch(/uji-segmen/); expect(ctx).toMatch(/kontraktor=lanjut/); expect(ctx).toMatch(/ketiganya sekaligus/);
     const d = planningDescription({ context: ctx, week: '2026-W46', ids: ['MC-010'], files: { draft: 'd.json', schema: 's.json' } }); expect(d).toMatch(/MC-010/); expect(d).toMatch(/=== DATA/);
   });
 });
@@ -109,4 +111,18 @@ describe('parser angka dan halaman Instagram', () => {
     expect(parseIgMetrics('12K views\n55 likes').views).toBe(12000);
     expect(parseIgMetrics('tidak ada angka', null)).toEqual({ likes: null, comments: null, views: null });
   });
+});
+
+describe('sumber riset segar maksimal 48 jam (seperti Researcher EdukasiAI)', async () => {
+  const { checkSumber } = await import('../scripts/megaclass/plan-core.mjs');
+  const now = Date.parse('2026-11-12T12:00:00Z');
+  const ok = (h, url = 'https://a.example/x') => ({ id: 'MC-9', sumber: [{ judul: 'Berita', url, terbit: new Date(now - h * 3600_000).toISOString() }] });
+  it('berita 10 jam lalu lolos', () => expect(checkSumber([ok(10)], now)).toEqual([]));
+  it('berita 60 jam lalu ditolak', () => expect(checkSumber([ok(60)], now)[0]).toMatch(/batas 48 jam/));
+  it('tanpa sumber ditolak', () => expect(checkSumber([{ id: 'MC-9' }], now)[0]).toMatch(/wajib mengisi "sumber"/));
+  it('tanggal tak terbaca dan masa depan ditolak', () => {
+    expect(checkSumber([{ id: 'MC-9', sumber: [{ judul: 'x', url: 'https://a.example', terbit: 'kemarin' }] }], now)[0]).toMatch(/tidak terbaca/);
+    expect(checkSumber([ok(-30)], now)[0]).toMatch(/masa depan/);
+  });
+  it('URL ganda antar butir ditolak', () => expect(checkSumber([ok(5), { ...ok(5), id: 'MC-10' }], now).join()).toMatch(/dipakai dua kali/));
 });

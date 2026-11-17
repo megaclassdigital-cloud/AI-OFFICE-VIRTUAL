@@ -28,7 +28,7 @@ Prinsip: **kode mengerjakan semua yang deterministik, AI hanya yang butuh penila
 
 Hanya tahap 4, 5, 7, 13, 18 memakai AI. Sisanya (14 dari 18) kode.
 
-## Peran agen (skill dari vault, lihat `divisions/megaweb/skills/INDEX.json`)
+## Peran agen (skill dari vault, lihat `divisions/marketing/skills/INDEX.json`)
 
 - **Strategist**: content-strategy, marketing-strategy-pmm, marketing-psychology, marketing-demand-acquisition, campaign-analytics, dst.
 - **Researcher**: seo-audit, aeo, competitor-alternatives, programmatic-seo, site-architecture.
@@ -50,3 +50,10 @@ Agen membaca hanya `SKILL.md` yang relevan per tugas (bukan semua), supaya hemat
 1. Kualitas: persen draf yang lolos review owner tanpa tulis ulang besar.
 2. Kemampuan marketing: setiap draf memuat intent, funnel, cluster, bukti, dan CTA yang sesuai tahap funnel (dicek kode dari kolom `brief`/`research`).
 3. Dampak: tayangan dan posisi di Search Console untuk cluster target, diukur 28 dan 90 hari.
+
+## Divisi Marketing (17 Nov 2026)
+Divisi ini dipasang sebagai company Paperclip "Marketing Mega Class Digital" dengan 9 agen (`divisions/marketing/`): Marketing Manager; Researcher Artikel; Copywriter Artikel; Leads Analyst; CS WhatsApp; tim cold reach (Prospek Email Luar Negeri, Prospek LinkedIn, Prospek Maps dan WhatsApp) dan Konsolidator Prospek.
+- Definisi dihasilkan oleh `node scripts/marketing/gen-division.mjs` (daftar skill tiap agen diambil dari `skills/INDEX.json`), dipasang dengan `node scripts/install-division.mjs --division marketing`.
+- 56 skill terpasang LENGKAP dengan skripnya (59 skrip Python). Agen menjalankan skrip hanya lewat `node scripts/marketing/skill-run.mjs <skill> <skrip.py> [args]` (cek SHA-256, lingkungan bersih tanpa rahasia, batas waktu, log di `workspace/skill-runs/log.jsonl`). Bukti: `node scripts/marketing/skills-selftest.mjs` dan `tests/marketing-skills.test.mjs`.
+- Pasang ulang skill: `node scripts/marketing/install-skills.mjs` (idempoten; sumber vault + skill plugin bernama marketing).
+- Belum ada orkestrator otomatis untuk divisi ini: agen bekerja saat diberi issue (lewat Manager/Office View).

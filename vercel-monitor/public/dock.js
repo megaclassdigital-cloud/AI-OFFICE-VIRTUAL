@@ -20,7 +20,7 @@ const jget = (u) => fetch(u, { cache: 'no-store' }).then((r) => r.json());
 const hhmm = (ms) => (ms ? new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':') : '');
 const hhmmss = (ms) => (ms ? new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).replaceAll('.', ':') : '');
 const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 90 ? `${s} dtk lalu` : s < 5400 ? `${Math.round(s / 60)} mnt lalu` : `${Math.round(s / 3600)} jam lalu`; };
-const AGENT_ICON = { 'Admin Publikasi': '📮', Manager: '🧭', Researcher: '🔎', Verifier: '🛡️', Copywriter: '✍️', Designer: '🎨', QA: '✅', Owner: '👤' };
+const AGENT_ICON = { 'Admin Publikasi': '📮', Manager: '🧭', Researcher: '🔎', Verifier: '🛡️', Copywriter: '✍️', Scriptwriter: '✍️', 'Video Editor': '🎬', Designer: '🎨', QA: '✅', OB: '🧹', Owner: '👤' };
 const RUN_COLOR = { running: 'run', succeeded: 'ok', failed: 'bad', timed_out: 'bad', error: 'bad', cancelled: 'mut' };
 
 // ───────── internet banner (read-only, always on) ─────────
@@ -38,7 +38,7 @@ const RUN_COLOR = { running: 'run', succeeded: 'ok', failed: 'bad', timed_out: '
 
 // ───────── dock shell ─────────
 const info = await jget('/api/talk/info').catch(() => ({ enabled: false }));
-const state = { open: ls.get('dock.open', true), tab: ls.get('dock.tab', 'chat'), agent: ls.get('dock.agent', null), appr: null };
+const state = { open: ls.get('dock.open', true), tab: ls.get('dock.tab', 'chat'), agent: ls.get('dock.agent', null), adiv: ls.get('dock.adiv', 'edu') === 'mega' ? 'mega' : 'edu', appr: null };
 
 const tabs = [['chat', '💬 Manager'], ['agent', '🧑 Agen'], ['appr', '📥 Approval']];
 const badge = h('span', { class: 'badge', hidden: true });
@@ -116,6 +116,16 @@ async function send() {
   clearInterval(pollTimer); pollTimer = setInterval(pollThread, 4000); setTimeout(pollThread, 1500);
   setTimeout(() => { sendBtn.disabled = false; }, 5000);
 }
+let megaPoll = null;
+function pollMega(issue) {
+  clearInterval(megaPoll); const seen = new Set(); let n = 0;
+  megaPoll = setInterval(async () => {
+    if (++n > 150) { clearInterval(megaPoll); status.textContent = 'Belum ada jawaban Manager (model mungkin sibuk/ganti model). Coba lagi nanti.'; return; }
+    const t = await fetch('/api/mega-talk/thread?issue=' + encodeURIComponent(issue)).then((r) => r.json()).catch(() => null); if (!t?.comments) return;
+    for (const c of t.comments) if (c.kind === 'agent' && !seen.has(c.at + c.body)) { seen.add(c.at + c.body); msg('agent', 'Manager Mega', c.body, Date.parse(c.at) || Date.now()); status.textContent = 'Manager menjawab.'; }
+    if (t.status === 'done' && seen.size) clearInterval(megaPoll);
+  }, 4000);
+}
 async function sendMega(text) {
   sendBtn.disabled = true; status.textContent = 'Mengirim…';
   const r = await fetch('/api/mega-talk/message', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }).catch(() => null);
@@ -123,7 +133,9 @@ async function sendMega(text) {
   sendBtn.disabled = false;
   if (!r || !r.ok) { status.textContent = `Gagal: ${j.error ?? 'tidak terhubung'}`; return; }
   msg('me', 'Anda', text, Date.now()); ta.value = ''; ta.style.height = 'auto';
-  msg('system', j.kind === 'status' ? 'Status (instan)' : 'Manager Mega (kode)', j.answer, Date.now()); status.textContent = 'Dijawab/dicatat kode; tanpa kuota LLM.';
+  msg('system', j.kind === 'status' ? 'Status (instan)' : j.kind === 'issue' ? 'Sistem' : 'Manager Mega (kode)', j.answer, Date.now());
+  if (j.kind === 'issue') { status.textContent = 'Terkirim ke Manager Mega; menunggu jawaban…'; pollMega(j.issueId); return; }
+  status.textContent = 'Dijawab/dicatat kode; tanpa kuota LLM.';
 }
 function setDivision(d) {
   division = d === 'mega' ? 'mega' : 'edu'; ls.set('dock.division', division); divSel.value = division;
@@ -173,13 +185,21 @@ pollOutbox(); setInterval(() => { if (!document.hidden) pollOutbox(); }, 8000);
 
 // ───────── Agent "memory" inspector ─────────
 const agentTab = $('tab-agent');
-const agentNames = ['Manager', 'Researcher', 'Verifier', 'Copywriter', 'Designer', 'QA', 'Admin Publikasi'];
+// Dua divisi: daftar agen tiap divisi berbeda; OB (kode, tanpa LLM) berpatroli di keduanya sehingga muncul di keduanya.
+const AGENTS_BY_DIV = { edu: ['Manager', 'Researcher', 'Verifier', 'Copywriter', 'Designer', 'QA', 'Admin Publikasi', 'OB'], mega: ['Manager', 'Researcher', 'Scriptwriter', 'Designer', 'Video Editor', 'QA', 'Admin Publikasi', 'OB'] };
+const DIV_LABEL = { edu: 'EdukasiAI', mega: 'Mega Class Digital' };
+const agentNames = () => AGENTS_BY_DIV[state.adiv];
+function setAgentDiv(d) {
+  state.adiv = d === 'mega' ? 'mega' : 'edu'; ls.set('dock.adiv', state.adiv);
+  if (!agentNames().includes(state.agent)) { state.agent = 'Manager'; ls.set('dock.agent', state.agent); }
+  agentTab.replaceChildren(); loadAgent();
+}
 function pickAgent(name) { state.agent = name; ls.set('dock.agent', name); window.__office?.select?.(name); loadAgent(); }
 // Admin Publikasi = pekerja kode tanpa LLM, bukan agen Paperclip: kartunya dari /api/inspect/autopost (baca-saja).
 const sisaTxt = (ms) => { if (ms <= 0) return 'siap'; const m = Math.ceil(ms / 60000); const j = Math.floor(m / 60); return j ? `${j} jam${m % 60 ? ` ${m % 60} menit` : ''}` : `${m} menit`; };
 const PUB_STATUS = { diposting: '✔ diposting', sedang_diposting: '⏳ sedang diposting', tidak_pasti: '⚠ tidak pasti', gagal: '✖ gagal sebelum terkirim', dry_run_ok: '🧪 dry-run lolos', dry_run_gagal: '🧪 dry-run gagal' };
 async function loadPublisher(chips) {
-  let d; try { d = await jget('/api/inspect/autopost'); } catch { d = null; }
+  let d; try { d = await jget(state.adiv === 'mega' ? '/api/inspect/mega-publisher' : '/api/inspect/autopost'); } catch { d = null; }
   if (state.tab !== 'agent' || state.agent !== 'Admin Publikasi') return;
   const s = d?.status;
   if (!s) { setKids(agentTab, chips, h('p', { class: 'hint' }, 'Admin Publikasi belum menulis status. Pastikan komponennya berjalan.')); return; }
@@ -192,16 +212,51 @@ async function loadPublisher(chips) {
     return h('div', { class: 'cm' }, h('b', {}, n === 'instagram' ? '📷 Instagram' : n === 'tiktok' ? '🎵 TikTok' : n), ` · ${p.live ? 'LIVE' : 'dry-run'}`, h('div', { class: 'sub' }, `boleh posting lagi: ${sisaTxt(remain)} · total diposting: ${p.postedTotal}`));
   }));
   const queue = h('div', { class: 'card' }, h('h4', {}, 'Antrean'), h('div', { class: 'sub' }, `${s.approvedWaiting} konten approved menunggu giliran. Riwayat lengkap di TV, tab Publikasi.`),
+    s.week ? h('div', { class: 'sub' }, `Minggu ini: ${s.week.count} dari maksimal ${s.week.max} posting`) : null,
+    s.next ? h('div', { class: 'sub' }, `Berikutnya: ${s.next.id} → ${s.next.platform}`) : h('div', { class: 'sub' }, 'Tidak ada konten yang siap diposting.'),
     (s.blocked ?? []).slice(0, 3).map((b) => h('div', { class: 'sub' }, `Ditahan ${b.content}/${b.platform}: ${b.reasons.join('; ')}`)));
+  const cal = (s.calendar ?? []).length ? h('div', { class: 'card' }, h('h4', {}, 'Kalender minggu ini'), s.calendar.map((c) => h('div', { class: 'cm' }, h('b', {}, `${c.dayName} ${c.time}`), ` · ${c.group === 'video' ? '🎬 video' : '🖼 desain'} · `, c.state === 'terisi' ? `✔ ${c.content} (${(c.platforms ?? []).join(', ')})` : c.state === 'terbuka' ? '🟢 slot terbuka, menunggu konten approved' : '⏳ menunggu harinya'))) : null;
   const rec = h('div', { class: 'card' }, h('h4', {}, 'Riwayat terakhir'), (d.recent ?? []).length ? h('ul', { class: 'runs' }, d.recent.slice(0, 6).map((e) => h('li', {}, `${hhmm(Date.parse(e.at))} · ${e.content} → ${e.platform}: ${PUB_STATUS[e.status] ?? e.status}`, e.error ? h('div', { class: 'sub bad' }, e.error) : null))) : h('div', { class: 'sub' }, 'Belum ada.'));
-  setKids(agentTab, chips, head, plat, queue, rec);
+  setKids(agentTab, chips, head, plat, cal, queue, rec);
+}
+// OB = pekerja kode tanpa LLM (bukan agen Paperclip): tugas dan hasilnya dari /api/inspect/ob (baca-saja), disinkronkan dengan status yang ia tulis sendiri.
+const DAY_MS = 86_400_000;
+const fmtBytes = (b) => (b >= 1073741824 ? `${(b / 1073741824).toFixed(1).replace('.', ',')} GB` : `${Math.round((b ?? 0) / 1048576)} MB`);
+async function loadOb(chips) {
+  let d; try { d = await jget('/api/inspect/ob'); } catch { d = null; }
+  if (state.tab !== 'agent' || state.agent !== 'OB') return;
+  const s = d?.status;
+  if (!s) { setKids(agentTab, chips, h('p', { class: 'hint' }, 'OB belum melapor. Pastikan komponennya berjalan (peluncur kantor menyalakannya otomatis).')); return; }
+  const fresh = Date.now() - s.at <= 15 * 60_000;
+  const cleaning = s.phase === 'cleaning' && fresh;
+  const last = s.lastRun;
+  const head = h('div', { class: 'card head' }, h('div', { class: 'avatar' }, '🧹'),
+    h('div', {}, h('div', { class: 'title' }, 'OB (Office Boy)', h('span', { class: `pill ${cleaning ? 'run' : fresh ? 'ok' : 'bad'}` }, cleaning ? 'membersihkan' : fresh ? 'berpatroli' : 'tidak melapor')),
+      h('div', { class: 'sub' }, 'Kode tanpa AI · menghapus berkas sementara yang tak terpakai agar disk C: tidak penuh')));
+  const nextAt = last?.at ? last.at + DAY_MS : null;
+  const now = h('div', { class: 'card' }, h('h4', {}, 'Sedang mengerjakan'),
+    h('div', {}, cleaning ? '🧽 ' : '🚶 ', s.thought ?? (cleaning ? 'Membersihkan berkas sementara' : 'Menunggu jadwal pembersihan harian')),
+    h('div', { class: 'sub' }, fresh ? `Melapor ${ago(s.at)}` : 'Belum melapor lebih dari 15 menit; peluncur kantor akan memulihkannya.'),
+    !cleaning && nextAt ? h('div', { class: 'sub' }, `Jadwal harian berikutnya: ${nextAt > Date.now() ? hhmm(nextAt) + (nextAt - Date.now() > 12 * 3600_000 ? ' (besok)' : '') : 'sebentar lagi'} · darurat otomatis bila disk C: di bawah 3 GB`) : null,
+    h('div', { class: 'sub' }, `Disk C: bebas ${fmtBytes(s.freeC)} · D: bebas ${fmtBytes(s.freeD)}`));
+  const lastCard = h('div', { class: 'card' }, h('h4', {}, 'Pembersihan terakhir', last ? h('span', { class: 'sub' }, ` ${hhmm(last.at)} · ${ago(last.at)}`) : null),
+    last ? h('div', {}, h('div', { class: 'sub' }, last.summary ?? ''),
+      h('ul', { class: 'runs' }, (last.rules ?? []).map((r) => h('li', {}, `${r.label}: ${r.removed} item · ${fmtBytes(r.bytes)}${r.skipped ? ` · dilewati (${r.skipped})` : ''}`))))
+      : h('div', { class: 'sub' }, 'Belum pernah membersihkan.'));
+  const hist = (d.history ?? []).slice().reverse();
+  const histCard = h('div', { class: 'card' }, h('h4', {}, 'Riwayat'),
+    hist.length ? h('ul', { class: 'runs' }, hist.map((e) => h('li', {}, `${new Date(e.at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })} ${hhmm(e.at)} · ${e.reason ?? ''} · bebas ${fmtBytes(e.freedBytes)} (${e.removedCount ?? 0} item)`))) : h('div', { class: 'sub' }, 'Belum ada.'));
+  setKids(agentTab, chips, head, now, lastCard, histCard);
 }
 async function loadAgent() {
-  const chips = h('div', { class: 'chips' }, agentNames.map((n) => h('button', { type: 'button', class: 'chip' + (n === state.agent ? ' on' : ''), onclick: () => pickAgent(n) }, `${AGENT_ICON[n]} ${n}`)));
+  const divPick = h('select', { class: 'adiv', 'aria-label': 'Divisi', onchange: (e) => setAgentDiv(e.target.value) }, Object.entries(DIV_LABEL).map(([k, v]) => h('option', { value: k, selected: k === state.adiv }, v)));
+  divPick.value = state.adiv;
+  const chips = h('div', { class: 'chips' }, divPick, agentNames().map((n) => h('button', { type: 'button', class: 'chip' + (n === state.agent ? ' on' : ''), onclick: () => pickAgent(n) }, `${AGENT_ICON[n] ?? '🙂'} ${n}`)));
   if (!state.agent) { setKids(agentTab, chips, h('p', { class: 'hint' }, 'Klik karakter di peta, atau pilih agen di atas, untuk melihat sedang apa dia dan jejak kerjanya.')); return; }
   if (!agentTab.querySelector('.card')) setKids(agentTab, chips, h('p', { class: 'hint' }, `Memuat ${state.agent}…`)); // kerangka seketika, data menyusul
   if (state.agent === 'Admin Publikasi') { await loadPublisher(chips); return; }
-  let d; try { d = await jget(`/api/inspect/agent?name=${encodeURIComponent(state.agent)}`); } catch { d = { error: 'tidak terhubung' }; }
+  if (state.agent === 'OB') { await loadOb(chips); return; }
+  let d; try { d = await jget(`/api/inspect/agent?name=${encodeURIComponent(state.agent)}${state.adiv === 'mega' ? '&division=mega' : ''}`); } catch { d = { error: 'tidak terhubung' }; }
   if (state.tab !== 'agent') return;
   if (d.error) { setKids(agentTab, chips, h('p', { class: 'hint' }, `Gagal memuat: ${d.error}`)); return; }
   const a = d.agent;
@@ -293,7 +348,7 @@ function fileRow(f) {
 // ───────── wiring ─────────
 addEventListener('office:select', (e) => {
   const d = e.detail ?? {};
-  if (d.type === 'agent' && !d.isOwner) { setOpen(true); state.agent = d.name; ls.set('dock.agent', d.name); setTab('agent'); }
+  if (d.type === 'agent' && !d.isOwner) { if (d.division === 'mega' || d.division === 'edu') state.adiv = d.division; setOpen(true); state.agent = d.name; ls.set('dock.agent', d.name); setTab('agent'); }
   else if (d.type === 'agent' && d.isOwner) { setOpen(true); state.appr = null; setTab('appr'); }
   else if (d.type === 'approvals') { setOpen(true); state.appr = null; setTab('appr'); }
 });

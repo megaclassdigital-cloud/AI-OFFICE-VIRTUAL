@@ -14,12 +14,15 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sha = (b) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 const W = 1080; const H = 1920;
 
-export function buildScenePage(sb, tpl = loadTemplates(), config = loadConfig()) {
+export function buildScenePage(sb, tpl = loadTemplates(), config = loadConfig(), { three = 'inline' } = {}) {
   const icons = {}; for (const s of sb.scenes) if (s.data?.icon) icons[s.data.icon] = iconSvg(s.data.icon);
   const cfg = { site: 'megaclassdigital.com', whatsapp: config.whatsapp?.display ?? '+62 898-7633-469' };
   const css = readFileSync(path.join(HERE, 'scene-page.css'), 'utf8'); const js = readFileSync(path.join(HERE, 'scene-page.js'), 'utf8');
+  const hasWorld = sb.scenes.some((s) => s.type === 'dunia');
+  const w3 = hasWorld ? readFileSync(path.join(HERE, 'world3d.js'), 'utf8') : '';
+  const threeTag = !hasWorld || three === 'none' ? '' : three === 'src' ? '<script src="three.min.js"></script>' : '<script>' + readFileSync(path.join(process.env.VIDEO_HOME || 'D:/Video-Agent', 'vendor', 'three-0.150.1.min.js'), 'utf8').replace(/<\/script>/gi, '<\\/script>') + '</script>';
   const data = `window.__SB=${JSON.stringify(sb)};window.__PAL=${JSON.stringify(tpl.scenePalettes)};window.__ICONS=${JSON.stringify(icons)};window.__CFG=${JSON.stringify(cfg)};`;
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>${fonts()}${css}</style></head><body><div id="root"></div><script>${data.replace(/<\/script>/gi, '<\\/script>')}</script><script>${js}</script></body></html>`;
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>${fonts()}${css}</style></head><body><div id="root"></div><script>${data.replace(/<\/script>/gi, '<\\/script>')}</script>${threeTag}${hasWorld ? `<script>${w3}</script>` : ''}<script>${js}</script></body></html>`;
 }
 
 export async function renderStoryboard({ storyboard, brief, outDir, withVideo = true, plan = null, log = () => {} }) {
@@ -33,7 +36,7 @@ export async function renderStoryboard({ storyboard, brief, outDir, withVideo = 
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-    await page.setContent(html, { waitUntil: 'load' }); await page.evaluate(() => document.fonts.ready);
+    await page.setContent(html, { waitUntil: 'load', timeout: 120000 }); await page.evaluate(() => document.fonts.ready);
     errors.push(...(await page.evaluate(() => window.__measure())));
     const sc = await page.evaluate(() => window.__SCENES);
     for (let i = 0; i < sc.length; i++) {
@@ -66,7 +69,7 @@ async function recordSceneVideo({ html, outDir, log }) {
   const browser = await chromium.launch();
   try {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: tmp, size: { width: W, height: H } } });
-    const page = await ctx.newPage(); await page.setContent(html, { waitUntil: 'load' }); await page.evaluate(() => document.fonts.ready);
+    const page = await ctx.newPage(); await page.setContent(html, { waitUntil: 'load', timeout: 120000 }); await page.evaluate(() => document.fonts.ready);
     const total = await page.evaluate(() => window.__TOTAL);
     await page.waitForTimeout(300); await page.evaluate(() => window.__play());
     await page.waitForFunction(() => window.__done === true, null, { timeout: (total + 40) * 1000, polling: 250 });

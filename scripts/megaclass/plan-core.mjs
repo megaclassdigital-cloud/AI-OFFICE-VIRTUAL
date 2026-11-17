@@ -17,6 +17,27 @@ export const DEFAULT_RULES = Object.freeze({
 const BOFU_CTAS = ['wa', 'web'];
 const VARIABLES = ['segment', 'angle', 'format'];
 
+/** Jendela kesegaran sumber berita (jam): sama ketatnya dengan riset EdukasiAI, kode yang menilai, bukan LLM. */
+export const SOURCE_WINDOW_HOURS = 48;
+
+/** Periksa sumber riset butir BARU: wajib ada, tanggal terbit terbaca, tidak di masa depan, maksimal 48 jam, URL http(s) dan tidak ganda. Murni. */
+export function checkSumber(items, nowMs = Date.now(), windowHours = SOURCE_WINDOW_HOURS) {
+  const errors = []; const seen = new Set();
+  for (const it of items ?? []) {
+    if (!Array.isArray(it?.sumber) || !it.sumber.length) { errors.push(`${it?.id ?? '?'}: wajib mengisi "sumber" (1-3 berita/sumber primer dari riset, terbit maksimal ${windowHours} jam lalu)`); continue; }
+    for (const s of it.sumber) {
+      const t = Date.parse(s?.terbit ?? '');
+      if (!/^https?:\/\//i.test(String(s?.url ?? ''))) errors.push(`${it.id}: sumber "${s?.judul ?? '?'}" tanpa URL http(s) yang sah`);
+      else if (seen.has(s.url)) errors.push(`${it.id}: URL sumber dipakai dua kali (${s.url}); satu berita = satu butir`);
+      seen.add(s?.url);
+      if (!Number.isFinite(t)) errors.push(`${it.id}: tanggal terbit sumber tidak terbaca ("${s?.terbit ?? ''}"); tanpa tanggal = buang`);
+      else if (t - nowMs > 3600_000) errors.push(`${it.id}: tanggal terbit sumber di masa depan (${s.terbit})`);
+      else if (nowMs - t > windowHours * 3600_000) errors.push(`${it.id}: sumber "${s.judul}" terbit ${Math.round((nowMs - t) / 3600_000)} jam lalu (batas ${windowHours} jam); ganti dengan berita yang lebih baru`);
+    }
+  }
+  return errors;
+}
+
 /** Validasi rencana. items: array butir (skema megaclass-plan). Mengembalikan { ok, errors[], warnings[], mix, weeks }. */
 export function validatePlan(items, rules = DEFAULT_RULES) {
   const errors = []; const warnings = [];
@@ -31,7 +52,9 @@ export function validatePlan(items, rules = DEFAULT_RULES) {
   }
   for (const it of valid) {
     if (it.funnel === 'bofu' && !BOFU_CTAS.includes(it.cta)) errors.push(`${it.id}: konten BOFU harus punya CTA wa atau web (sekarang "${it.cta}")`);
-    if (it.format === 'video-faceless' && it.platforms.includes('instagram')) errors.push(`${it.id}: video-faceless hanya untuk tiktok (Reels Instagram butuh MP4; renderer menghasilkan WebM); pakai carousel atau single-design untuk Instagram`);
+    if (it.style === 'edukasi' && !it.sistem) errors.push(`${it.id}: gaya edukasi wajib mengisi "sistem" (sistem yang dijelaskan pentingnya, mis. landing page atau CRM)`);
+    if (it.format === 'video-faceless' && !it.talent) warnings.push(`${it.id}: video-faceless tanpa "talent" memakai format lama (3D); isi talent cowok/cewek untuk format talent-studio`);
+    if (!it.masalahAudiens || !it.tren) warnings.push(`${it.id}: isi masalahAudiens dan tren dari riset (atau "belum diriset")`);
     if (it.funnel === 'tofu' && BOFU_CTAS.includes(it.cta)) warnings.push(`${it.id}: TOFU sebaiknya tidak menjual langsung (CTA ${it.cta}); pakai follow/simpan/none`);
     if (it.style === 'lead' && it.funnel !== 'bofu') warnings.push(`${it.id}: gaya "lead" biasanya BOFU`);
   }

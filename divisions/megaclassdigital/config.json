@@ -9,11 +9,11 @@
   },
   "platforms": [
     "instagram",
-    "tiktok"
+    "tiktok",
+    "threads"
   ],
   "platformsLater": [
     "x",
-    "threads",
     "linkedin"
   ],
   "services": [
@@ -101,9 +101,10 @@
     "maxHashtags": 5,
     "captionMax": {
       "instagram": 2200,
-      "tiktok": 2200
+      "tiktok": 2200,
+      "threads": 500
     },
-    "minGapHours": 44,
+    "minGapHours": 40,
     "maxPerDayPerPlatform": 1,
     "note": "Jeda 2 hari (44 jam agar jadwal tidak mundur karena menit). Posting hanya setelah owner approve dan hash paket cocok."
   }

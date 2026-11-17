@@ -49,15 +49,17 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
     await dismissNotNow();
 
     step = 'buka New post';
-    const icon = page.locator('svg[aria-label="New post"]');
+    // Dua versi antarmuka Instagram: (lama) ikon "+" berlabel "New post" yang membuka menu Post/Live video/Ad;
+    // (baru, terlihat 6 Nov 2026) menu itu tampil langsung di sidebar dan "Post" membuka dialog unggah tanpa perantara. Terima keduanya.
+    const icon = page.locator('svg[aria-label="New post"]').or(page.locator('a[role="link"]:has(svg[aria-label="Post"])'));
     // Laptop lambat: sidebar Instagram sering belum dirender 3,5 dtk setelah load (gagal acak yang sembuh sendiri di percobaan berikutnya). Tunggu sampai 25 dtk, lalu muat ulang sekali.
     let iconSeen = await icon.first().waitFor({ state: 'attached', timeout: 25000 }).then(() => true, () => false);
     if (!iconSeen) { await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {}); await page.waitForTimeout(4000); iconSeen = await icon.first().waitFor({ state: 'attached', timeout: 25000 }).then(() => true, () => false); }
-    if (!iconSeen) throw new StepError(step, 'ikon "New post" tidak ada di sidebar (akun belum Professional/antarmuka berubah)');
+    if (!iconSeen) throw new StepError(step, 'ikon "New post"/"Post" tidak ada di sidebar (akun belum Professional/antarmuka berubah)');
     await dismissNotNow();
     // Pop-up bisa muncul TEPAT saat klik berlangsung (EDU-243: 3 gagal berturut-turut, klik tertutup). Coba singkat, tutup pop-up, ulangi.
     for (let attempt = 1; ; attempt++) {
-      try { await click(icon, 'New post', { timeout: 6000 }); break; }
+      try { await click(icon.first(), 'New post', { timeout: 6000 }); break; }
       catch (e) { if (attempt >= 4) throw e; await dismissNotNow(); await page.waitForTimeout(800); }
     }
     await page.waitForTimeout(1500);
@@ -65,19 +67,34 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
     step = 'pilih Post';
     const postItem = page.getByRole('link', { name: /^Post$/ }).or(page.getByRole('menuitem', { name: /^Post$/ })).or(page.locator('a:has(svg[aria-label="Post"])'));
     await dismissNotNow();
-    if (await postItem.count()) await click(postItem.first(), 'Post (menu)');
+    // Antarmuka baru: dialog unggah sudah terbuka setelah klik "Post" di sidebar; klik lagi akan menabrak overlay dialog.
+    // Laptop lambat (10 Nov 2026): dialog terbuka tetapi isinya baru termuat >4 dtk; menunggu terlalu singkat membuat kode mengklik "Post" lagi di balik overlay (timeout 15 dtk). Tunggu sampai 30 dtk dan hanya klik ulang bila dialog benar-benar tidak ada.
+    const selectBtn = page.locator(DIALOG).getByRole('button', { name: /Select from computer/i });
+    let uploadOpen = await selectBtn.waitFor({ state: 'visible', timeout: 30000 }).then(() => true, () => false);
+    if (!uploadOpen && !(await page.locator(DIALOG).count()) && await postItem.count()) {
+      await click(postItem.first(), 'Post (menu)');
+      uploadOpen = await selectBtn.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false);
+    }
+    if (!uploadOpen) throw new StepError(step, 'dialog unggah tidak memuat tombol "Select from computer" (antarmuka berubah atau terlalu lambat)');
     await page.waitForTimeout(2000);
 
-    step = 'unggah slide';
+    // Video (Reels, Mega Class): satu berkas MP4 menggantikan slide; Instagram menambah dialog info "video posts are now shared as reels" dan tidak butuh crop Original.
+    const isVideo = !pkg.slides?.length && !!pkg.video?.path;
+    step = isVideo ? 'unggah video' : 'unggah slide';
     const chooserP = page.waitForEvent('filechooser', { timeout: 15000 });
     await click(page.locator(DIALOG).getByRole('button', { name: /Select from computer/i }), 'Select from computer');
     const chooser = await chooserP;
-    await chooser.setFiles(pkg.slides.map((s) => s.path));
-    await needButton(step, /^Next$/i, 'Next (setelah unggah)', 30000);
+    await chooser.setFiles(isVideo ? [pkg.video.path] : pkg.slides.map((s) => s.path));
+    if (isVideo) {
+      const okInfo = page.locator(DIALOG).getByRole('button', { name: /^OK$/i });
+      if (await okInfo.first().waitFor({ state: 'visible', timeout: 25000 }).then(() => true, () => false)) await click(okInfo, 'OK (info reels)');
+    }
+    await needButton(step, /^Next$/i, 'Next (setelah unggah)', isVideo ? 120000 : 30000);
     await shot('01-setelah-unggah');
 
     // Instagram web memotong ke 1:1 secara bawaan (menghilangkan bagian bawah slide 4:5, termasuk footer). Pilih "Original" supaya slide tampil UTUH.
     step = 'crop Original';
+    if (!isVideo) {
     const cropBtn = page.locator(`${DIALOG} svg[aria-label="Select crop"]`);
     if (!(await cropBtn.count())) throw new StepError(step, 'tombol "Select crop" tidak ada (antarmuka berubah)');
     await click(cropBtn, 'Select crop'); await page.waitForTimeout(800);
@@ -85,6 +102,7 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
     if (!(await original.count())) throw new StepError(step, 'pilihan "Original" tidak ada pada menu crop');
     await click(original, 'Original'); await page.waitForTimeout(1500);
     await shot('01b-crop-original');
+    }
 
     step = 'Next (potong)';
     await click(await needButton(step, /^Next$/i, 'Next'), 'Next'); await page.waitForTimeout(2000);

@@ -5,6 +5,8 @@ export const UNIFORMS = {
   edu: { base: [124, 58, 237], dark: [76, 29, 149], light: [221, 214, 254] },
   // Mega Class Digital: navy merek (#0b1f4d), lis sian (#38bdf8).
   mega: { base: [11, 31, 77], dark: [6, 18, 46], light: [56, 189, 248] },
+  // Talent (Rafi, Nadia): hoodie biru Mega Class (#1d4ed8) dengan lis sian, sama dengan talent di video.
+  talent: { base: [29, 78, 216], dark: [30, 58, 138], light: [34, 211, 238] },
 };
 const FW = 16, FH = 32, TOP = 17, BOTTOM = 25;
 const lum = (r, g, b) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;

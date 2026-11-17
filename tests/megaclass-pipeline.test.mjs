@@ -3,10 +3,12 @@ import { checkBrief, checkDesign, checkMegaQa, forbiddenIn, contrast, loadTempla
 import { newJob, step, pickNext, stageDescription, LIMITS, STAGES } from '../scripts/megaclass/pipeline-core.mjs';
 
 const plan = (o = {}) => ({ id: 'MC-001', week: '2026-W46', platforms: ['tiktok'], funnel: 'bofu', segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', style: 'lead', cta: 'wa', hypothesis: 'Kami yakin cerita biaya website sebenarnya menghasilkan lead lebih banyak karena harga tersembunyi ditakuti.', ...o });
+const ADEGAN = { set: 'kantor', konteks: 'Staf kantor melihat biaya website membengkak di layar.', aktor: [{ id: 'budi', peran: 'pria', posisi: 'tengah', aksi: [{ a: 'berpikir' }] }] };
+const TREN = () => ({ rujukan: 'Hook angka mengejutkan lalu penjelasan cepat, format yang sedang naik di Reels', sumber: 'https://www.bps.go.id/id', tanggal: new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10) }); // tren segar (maks 45 hari)
 const brief = (o = {}) => ({
-  id: 'MC-001', hook: 'Biaya website sebenarnya jarang dibahas di awal', story: ['Banyak pemilik usaha kaget dengan biaya tambahan website.', 'Biaya domain, hosting, dan revisi sering tidak dijelaskan.', 'Kami jelaskan semuanya di awal supaya tidak ada kejutan.'],
+  tren: TREN(), id: 'MC-001', hook: 'Biaya website sebenarnya jarang dibahas di awal', story: ['Banyak pemilik usaha kaget dengan biaya tambahan website.', 'Biaya domain, hosting, dan revisi sering tidak dijelaskan.', 'Kami jelaskan semuanya di awal supaya tidak ada kejutan.'],
   proof: { source: 'studi-kasus', ref: 'PT Baja Indah Mandiri' }, cta: 'wa',
-  video: { scenes: [{ narration: 'Biaya website bukan cuma desain', visual: 'teks besar biaya website', seconds: 8 }, { narration: 'Ada domain, hosting, dan revisi', visual: 'tiga ikon', seconds: 10 }, { narration: 'Tanya kami untuk rincian jelas', visual: 'teks ajakan', seconds: 10 }] },
+  video: { scenes: [{ narration: 'Biaya website bukan cuma desain', visual: 'teks besar biaya website', seconds: 8, adegan: ADEGAN }, { narration: 'Ada domain, hosting, dan revisi', visual: 'tiga ikon', seconds: 10, adegan: ADEGAN }, { narration: 'Follow, like, dan komen: biaya mana yang paling mengejutkan?', visual: 'teks ajakan', seconds: 10, adegan: ADEGAN }] },
   design: { headline: 'Biaya website sebenarnya', points: ['Domain', 'Hosting', 'Revisi'], caption: 'Rincian biaya website jelas di awal.' }, ...o,
 });
 const slide = (template, slots, extra = {}) => ({ template, slots, ...extra });
@@ -65,6 +67,11 @@ describe('checkMegaQa', () => {
 describe('pipeline-core', () => {
   const T = 1_000_000;
   const run = (job, facts) => step(job, { nowMs: T, ...facts });
+  it('tahap berjalan tanpa issue lebih dari 3 menit dibuat ulang (tidak macet selamanya)', () => {
+    const job = { ...newJob({ id: 'MC-001', nowMs: T - 10 * 60_000 }), phase: 'running', stageIndex: 0, stageIssueId: null, stageStartedMs: T - 10 * 60_000 };
+    expect(step(job, { nowMs: T, stage: null }).actions).toEqual([{ type: 'createStage', stage: 'scriptwriter', feedback: null }]);
+    expect(step({ ...job, stageStartedMs: T - 30_000 }, { nowMs: T, stage: null }).actions).toEqual([]);
+  });
   it('queued → buat tahap scriptwriter', () => { const { job, actions } = run(newJob({ id: 'MC-001', nowMs: T }), {}); expect(job.phase).toBe('running'); expect(actions).toEqual([{ type: 'createStage', stage: 'scriptwriter', feedback: null }]); });
   const running = (stage) => ({ ...newJob({ id: 'MC-001', nowMs: T }), phase: 'running', stageIndex: STAGES.indexOf(stage), stageIssueId: 'i1', stageStartedMs: T });
   it('scriptwriter ok → designer; designer ok → render; render ok → qa; qa ok → menunggu owner', () => {
@@ -89,7 +96,7 @@ describe('pipeline-core', () => {
     r = run(running('qa'), { stage: { status: 'blocked' }, output: { ok: false, fatal: true, errors: ['QA menolak'] } }); expect(r.job.phase).toBe('blocked');
   });
   it('agent gagal: ulang sampai batas lalu blokir; batas waktu = blokir', () => {
-    let r = run(running('designer'), { stage: { status: 'in_progress', failed: true, error: 'rate limit 429' } }); expect(r.actions[0]).toMatchObject({ type: 'retryStage', transient: true });
+    let r = run(running('designer'), { stage: { status: 'in_progress', failed: true, error: 'rate limit 429' } }); expect(r.job.pendingRetry).toBeTruthy(); /* batas pemakaian: tahan menunggu failover model, bukan ulang langsung */
     r = run({ ...running('designer'), attempts: LIMITS.maxStageAttempts - 1 }, { stage: { status: 'in_progress', failed: true, error: 'x' } }); expect(r.job.phase).toBe('blocked');
     r = step(running('designer'), { nowMs: T + LIMITS.stageTimeoutMs + 1, stage: { status: 'in_progress' } }); expect(r.job.phase).toBe('blocked');
   });
@@ -102,5 +109,47 @@ describe('pipeline-core', () => {
   it('stageDescription memuat identitas, aturan tahap, dan umpan balik', () => {
     const d = stageDescription({ stage: 'designer', item: plan(), files: { brief: 'b.json', output: 'd.json', templates: 't.json' }, feedback: 'perbaiki slide 2' });
     expect(d).toMatch(/MC-001/); expect(d).toMatch(/slide terakhir "cta"/); expect(d).toMatch(/perbaiki slide 2/);
+  });
+});
+
+describe('checkBrief: Scriptwriter menyutradarai video faceless', () => {
+  it('video faceless tanpa arahan adegan ditolak', () => {
+    const b = brief(); b.video.scenes.forEach((x) => delete x.adegan);
+    const r = checkBrief(b, plan()); expect(r.ok).toBe(false); expect(r.errors.join()).toMatch(/adegan wajib/);
+  });
+  it('format non-video (desain/carousel) tidak diwajibkan adegan', () => {
+    const b = brief(); b.video.scenes.forEach((x) => delete x.adegan);
+    const r = checkBrief(b, plan({ format: 'carousel' })); expect(r.errors.join()).not.toMatch(/adegan wajib/);
+  });
+  it('id aktor ganda ditolak', () => {
+    const b = brief(); b.video.scenes[0].adegan = { ...ADEGAN, aktor: [{ id: 'budi', peran: 'pria', posisi: 'kiri', aksi: [{ a: 'diam' }] }, { id: 'budi', peran: 'wanita', posisi: 'kanan', aksi: [{ a: 'diam' }] }] };
+    expect(checkBrief(b, plan()).errors.join()).toMatch(/id ganda/);
+  });
+});
+
+describe('checkBrief: konsep marketing agresif', () => {
+  it('edukasi wajib kalimat khas "Inilah pentingnya" dan fokusSistem', () => {
+    const r = checkBrief(brief(), plan({ style: 'edukasi' })); expect(r.ok).toBe(false); expect(r.errors.join()).toMatch(/fokusSistem/); expect(r.errors.join()).toMatch(/Inilah pentingnya/);
+  });
+  it('edukasi lengkap lolos', () => {
+    const b = brief({ fokusSistem: 'landing page', hook: 'Inilah pentingnya landing page: calon pembeli tidak tersasar lagi' });
+    const r = checkBrief(b, plan({ style: 'edukasi' })); expect(r.errors).toEqual([]); expect(r.ok).toBe(true);
+  });
+  it('CTA agresif: adegan terakhir wajib follow, like, komen, dan pertanyaan', () => {
+    const b = brief(); b.video.scenes.at(-1).narration = 'Terima kasih sudah menonton video ini sampai habis';
+    const r = checkBrief(b, plan()); expect(r.ok).toBe(false); expect(r.errors.join()).toMatch(/follow/); expect(r.errors.join()).toMatch(/like/); expect(r.errors.join()).toMatch(/komen/); expect(r.errors.join()).toMatch(/PERTANYAAN/);
+  });
+  it('komen berupa keyword tetap dilarang (O-011)', () => {
+    const b = brief(); b.video.scenes.at(-1).narration = 'Follow, like, dan komen KATA website untuk dapat link, setuju?';
+    expect(checkBrief(b, plan()).ok).toBe(false);
+  });
+});
+describe('gerbang tren video (R-TREN)', () => {
+  it('video tanpa tren ditolak; tren basi/palsu ditolak; tren segar lolos', () => {
+    const p = plan(); const b = brief(); delete b.tren;
+    expect(checkBrief(b, p).errors.join(' ')).toMatch(/brief.tren/);
+    expect(checkBrief(brief({ tren: { ...TREN(), tanggal: '2026-01-01' } }), p).errors.join(' ')).toMatch(/maks 45/);
+    expect(checkBrief(brief({ tren: { ...TREN(), sumber: 'https://example.com/x' } }), p).errors.join(' ')).toMatch(/tren.sumber/);
+    expect(checkBrief(brief(), p).errors).toEqual([]);
   });
 });

@@ -1,1 +1,42 @@
-{"id":"MC-001","hook":"Biaya website sebenarnya jarang dibahas di awal","story":["Banyak pemilik usaha kaget dengan biaya tambahan website.","Biaya domain, hosting, dan revisi sering tidak dijelaskan.","Kami jelaskan semuanya di awal supaya tidak ada kejutan."],"proof":{"source":"studi-kasus","ref":"PT Baja Indah Mandiri"},"cta":"wa","video":{"scenes":[{"narration":"Biaya website bukan cuma desain","visual":"teks besar biaya website","seconds":8},{"narration":"Ada domain, hosting, dan revisi","visual":"tiga ikon","seconds":10},{"narration":"Tanya kami untuk rincian jelas","visual":"teks ajakan","seconds":10}]},"design":{"headline":"Biaya website sebenarnya","points":["Domain","Hosting","Revisi"],"caption":"Rincian biaya website jelas di awal."}}
+{
+  "id": "MC-001",
+  "hook": "Biaya website sebenarnya jarang dibahas di awal",
+  "story": [
+    "Banyak pemilik usaha kaget dengan biaya tambahan website.",
+    "Biaya domain, hosting, dan revisi sering tidak dijelaskan.",
+    "Kami jelaskan semuanya di awal supaya tidak ada kejutan."
+  ],
+  "proof": {
+    "source": "studi-kasus",
+    "ref": "PT Baja Indah Mandiri"
+  },
+  "cta": "wa",
+  "video": {
+    "scenes": [
+      {
+        "narration": "Biaya website bukan cuma desain",
+        "visual": "teks besar biaya website",
+        "seconds": 8
+      },
+      {
+        "narration": "Ada domain, hosting, dan revisi",
+        "visual": "tiga ikon",
+        "seconds": 10
+      },
+      {
+        "narration": "Tanya kami untuk rincian jelas",
+        "visual": "teks ajakan",
+        "seconds": 10
+      }
+    ]
+  },
+  "design": {
+    "headline": "Biaya website sebenarnya",
+    "points": [
+      "Domain",
+      "Hosting",
+      "Revisi"
+    ],
+    "caption": "Follow untuk tips berikutnya, like kalau kamu setuju, dan komen: biaya mana yang paling mengejutkan?"
+  }
+}

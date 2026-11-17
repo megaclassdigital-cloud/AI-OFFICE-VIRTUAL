@@ -118,7 +118,7 @@ export function policyViolation(urlString, policy) {
 /**
  * @returns {{ok:boolean, httpStatus?:number, finalUrl?:string, redirects:number, error?:string, suspectedInjection:boolean}}
  */
-export async function checkUrl(url, { timeoutMs = 10_000, maxRedirects = 5, policy = STRICT_POLICY, fetchImpl = fetch, lookupImpl = dnsLookup } = {}) {
+export async function checkUrl(url, { timeoutMs = 10_000, maxRedirects = 5, policy = STRICT_POLICY, fetchImpl = fetch, lookupImpl = dnsLookup, keepBody = false } = {}) {
   const result = { ok: false, redirects: 0, suspectedInjection: false };
   let current = url;
   const deadline = Date.now() + timeoutMs;
@@ -143,7 +143,9 @@ export async function checkUrl(url, { timeoutMs = 10_000, maxRedirects = 5, poli
         result.finalUrl = current;
         if (res.status >= 200 && res.status < 300) {
           result.ok = true;
-          result.suspectedInjection = detectInjection(await readLimited(res));
+          const body = await readLimited(res);
+          result.suspectedInjection = detectInjection(body);
+          if (keepBody) result.html = body;
         } else {
           result.error = `HTTP ${res.status}`;
         }

@@ -66,8 +66,89 @@
         "cx": 1360,
         "cy": 830
       }
+    },
+    {
+      "id": "studio",
+      "name": "Studio Talent · Mega Class",
+      "x": 1900,
+      "y": 640,
+      "w": 780,
+      "h": 400,
+      "door": {
+        "x": 2290,
+        "y": 640
+      },
+      "aisleY": 670,
+      "floor": "#1b2748",
+      "live": true,
+      "focus": {
+        "zoom": 2,
+        "cx": 2290,
+        "cy": 850
+      }
+    },
+    {
+      "id": "marketing",
+      "name": "Marketing Mega Class · Artikel & Cold Reach",
+      "x": 40,
+      "y": 640,
+      "w": 800,
+      "h": 400,
+      "door": {
+        "x": 440,
+        "y": 640
+      },
+      "aisleY": 670,
+      "floor": "#3d4a43",
+      "live": true,
+      "focus": {
+        "zoom": 1.8,
+        "cx": 440,
+        "cy": 850
+      }
     }
   ],
+  "studio": {
+    "_catatan": "Studio syuting talent Mega Class (Rafi & Nadia). mark = titik talent berdiri saat syuting (menghadap kamera di bawahnya); prep = membaca naskah; wait = kursi tunggu per talent. Kamera dan lampu digambar office.js.",
+    "mark": {
+      "x": 2290,
+      "y": 870
+    },
+    "prep": {
+      "x": 2150,
+      "y": 830
+    },
+    "wait": {
+      "cowok": {
+        "x": 1995,
+        "y": 935
+      },
+      "cewek": {
+        "x": 2075,
+        "y": 935
+      }
+    },
+    "camera": {
+      "x": 2290,
+      "y": 985
+    },
+    "wall": {
+      "x": 1930,
+      "y": 690,
+      "w": 720,
+      "h": 120
+    },
+    "lights": [
+      {
+        "x": 2130,
+        "y": 905
+      },
+      {
+        "x": 2450,
+        "y": 905
+      }
+    ]
+  },
   "desks": [
     {
       "key": "researcher",
@@ -310,6 +391,227 @@
         "x": 1600,
         "y": 412
       }
+    },
+    {
+      "key": "mc-researcher",
+      "room": "mega",
+      "label": "RISET · RESEARCHER",
+      "tint": "#fb923c",
+      "desk": {
+        "x": 1630,
+        "y": 320,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 1705,
+        "y": 412
+      },
+      "stand": {
+        "x": 1810,
+        "y": 412
+      }
+    },
+    {
+      "key": "mc-admin-publikasi",
+      "room": "mega",
+      "label": "PUBLIKASI · ADMIN",
+      "tint": "#fb923c",
+      "desk": {
+        "x": 1840,
+        "y": 320,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 1915,
+        "y": 412
+      },
+      "stand": {
+        "x": 2020,
+        "y": 412
+      }
+    },
+    {
+      "key": "mk-marketing-manager",
+      "leader": true,
+      "room": "marketing",
+      "label": "STRATEGI · MANAGER",
+      "tint": "#facc15",
+      "desk": {
+        "x": 60,
+        "y": 700,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 135,
+        "y": 792
+      },
+      "stand": {
+        "x": 240,
+        "y": 792
+      }
+    },
+    {
+      "key": "mk-researcher-artikel",
+      "room": "marketing",
+      "label": "RISET · ARTIKEL",
+      "tint": "#38bdf8",
+      "desk": {
+        "x": 215,
+        "y": 700,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 290,
+        "y": 792
+      },
+      "stand": {
+        "x": 395,
+        "y": 792
+      }
+    },
+    {
+      "key": "mk-copywriter-artikel",
+      "room": "marketing",
+      "label": "TULIS · ARTIKEL",
+      "tint": "#a78bfa",
+      "desk": {
+        "x": 370,
+        "y": 700,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 445,
+        "y": 792
+      },
+      "stand": {
+        "x": 550,
+        "y": 792
+      }
+    },
+    {
+      "key": "mk-leads-analyst",
+      "room": "marketing",
+      "label": "LEADS · ANALIS",
+      "tint": "#34d399",
+      "desk": {
+        "x": 525,
+        "y": 700,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 600,
+        "y": 792
+      },
+      "stand": {
+        "x": 705,
+        "y": 792
+      }
+    },
+    {
+      "key": "mk-cs-whatsapp",
+      "room": "marketing",
+      "label": "CS · WHATSAPP",
+      "tint": "#22c55e",
+      "desk": {
+        "x": 680,
+        "y": 700,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 755,
+        "y": 792
+      },
+      "stand": {
+        "x": 650,
+        "y": 792
+      }
+    },
+    {
+      "key": "mk-prospek-email-luar-negeri",
+      "room": "marketing",
+      "label": "PROSPEK · EMAIL",
+      "tint": "#f97316",
+      "desk": {
+        "x": 60,
+        "y": 880,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 135,
+        "y": 972
+      },
+      "stand": {
+        "x": 240,
+        "y": 972
+      }
+    },
+    {
+      "key": "mk-prospek-linkedin",
+      "room": "marketing",
+      "label": "PROSPEK · LINKEDIN",
+      "tint": "#60a5fa",
+      "desk": {
+        "x": 215,
+        "y": 880,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 290,
+        "y": 972
+      },
+      "stand": {
+        "x": 395,
+        "y": 972
+      }
+    },
+    {
+      "key": "mk-prospek-maps-dan-whatsapp",
+      "room": "marketing",
+      "label": "PROSPEK · MAPS",
+      "tint": "#f472b6",
+      "desk": {
+        "x": 370,
+        "y": 880,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 445,
+        "y": 972
+      },
+      "stand": {
+        "x": 550,
+        "y": 972
+      }
+    },
+    {
+      "key": "mk-konsolidator-prospek",
+      "room": "marketing",
+      "label": "KONSOLIDASI",
+      "tint": "#fbbf24",
+      "desk": {
+        "x": 525,
+        "y": 880,
+        "w": 150,
+        "h": 60
+      },
+      "seat": {
+        "x": 600,
+        "y": 972
+      },
+      "stand": {
+        "x": 705,
+        "y": 972
+      }
     }
   ],
   "roleToDeskKey": {
@@ -404,6 +706,13 @@
       "w": 200,
       "h": 64,
       "text": "RAPAT"
+    },
+    {
+      "x": 2520,
+      "y": 900,
+      "w": 120,
+      "h": 70,
+      "text": "MONITOR"
     }
   ],
   "bugSlots": [
@@ -468,6 +777,14 @@
     {
       "x": 2616,
       "y": 524
+    },
+    {
+      "x": 1950,
+      "y": 712
+    },
+    {
+      "x": 2636,
+      "y": 712
     }
   ],
   "boards2": [

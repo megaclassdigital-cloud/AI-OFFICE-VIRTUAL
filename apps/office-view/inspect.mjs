@@ -9,7 +9,8 @@ import { groupByPeriod, perContent, dayOf } from '../../scripts/usage-core.mjs';
 import { loadQueue } from '../../scripts/engagement/reply-queue.mjs';
 import { readPlan, summarizePlan } from '../../scripts/megaclass/plan-store.mjs';
 import { readLeads, summarizeLeads, MEGACLASS_DIR } from '../../scripts/megaclass/leads.mjs';
-import { ownerQueue, publishView, readDecisions, readLedger } from '../../scripts/megaclass/owner-gate.mjs';
+import { ownerQueue, publishView, readDecisions, readLedger, readSettings } from '../../scripts/megaclass/owner-gate.mjs';
+import { weekKey } from '../../scripts/megaclass/publish-core.mjs';
 import { STAGES } from '../../scripts/megaclass/pipeline-core.mjs';
 import { readMetrics, latestMetrics, diagnose } from '../../scripts/megaclass/metrics.mjs';
 import { experimentReport, needsPlanning } from '../../scripts/megaclass/planning.mjs';
@@ -138,6 +139,30 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
     return { status: 200, body: { status, recent } };
   }
 
+  /** Admin Publikasi Mega Class: bentuk sama dengan autopostView supaya kartu dan karakter dipakai ulang. Baca-saja. */
+  async function megaPublisherView() {
+    const settings = readSettings(); const ledger = readLedger(); const nowMs = now();
+    const posted = ledger.filter((e) => e.mode === 'live' && ['diposting', 'sedang_diposting', 'tidak_pasti'].includes(e.status));
+    const platforms = {};
+    for (const p of ['instagram', 'tiktok', 'threads']) {
+      const mine = posted.filter((e) => e.platform === p).map((e) => Date.parse(e.at)).sort((a, b) => b - a);
+      platforms[p] = { live: !!settings.platforms?.[p]?.live, lastPostAt: mine[0] ? new Date(mine[0]).toISOString() : null, nextAllowedAt: mine[0] ? new Date(mine[0] + settings.minGapHours * 3_600_000).toISOString() : null, postedTotal: mine.length };
+    }
+    const wk = weekKey(nowMs, settings.utcOffsetMinutes);
+    const weekCount = posted.filter((e) => weekKey(Date.parse(e.at), settings.utcOffsetMinutes) === wk).length;
+    const view = publishView({ now: nowMs });
+    const status = { at: new Date(nowMs).toISOString(), paused: settings.paused, cooldownHours: settings.minGapHours, approvedWaiting: readPlan().filter((i) => i.status === 'disetujui').length, platforms, week: { count: weekCount, max: settings.maxPerWeek }, next: view.next, calendar: view.calendar };
+    const recent = ledger.slice(-12).reverse().map((e) => ({ content: e.content, platform: e.platform, mode: e.mode, status: e.status, at: e.at }));
+    return { status: 200, body: { status, recent } };
+  }
+
+  /** OB (kebersihan): status dari workspace/agent/ob/status.json. Baca-saja. */
+  async function obView() {
+    const dir = path.join(MEGACLASS_DIR, '..', 'ob');
+    const s = await readJsonSafe(path.join(dir, 'status.json')); const history = (await readJsonSafe(path.join(dir, 'history.json'))) ?? [];
+    return { status: 200, body: { status: s ? { at: s.at, phase: s.phase, thought: s.thought, freeC: s.freeC, freeD: s.freeD, lastRun: s.lastRun ? { at: s.lastRun.at, summary: s.lastRun.summary, freedBytes: s.lastRun.freedBytes, rules: (s.lastRun.rules ?? []).map((r) => ({ label: r.label, removed: r.removed, bytes: r.bytes, skipped: r.skipped })) } : null } : null, history: history.slice(-14) } };
+  }
+
   /** Papan Kantor Otonom (baca-saja): status keputusan, brief otomatis terakhir, dan profil audiens dari analitik akun. */
   // Pemakaian token seluruh divisi sejak run pertama. Agregasi mahal (ratusan run), jadi di-cache 2 menit.
   let usageMemo = null; let usageAt = 0;
@@ -160,11 +185,50 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
   }
 
   /** Antrean balasan komentar + ringkasan engagement untuk tab TV "Komentar". Isi mentah (nickname audiens), jadi rute ini TIDAK ada di daftar putih mode review. */
+  // Mega Class LIVE: siapa mengerjakan apa SEKARANG (run aktif, tugas, aktivitas terakhir, model), tahap tiap job, dan kejadian terbaru. Hanya baca; diulang UI tiap 4 dtk.
+  let liveMemo = null;
+  async function tailEvents(abs, label, max = 40) {
+    try { const t = await readFile(abs, 'utf8'); return t.slice(-12000).split('\n').filter((l) => /^\d{4}-\d\d-\d\dT/.test(l)).slice(-max).map((l) => ({ at: Date.parse(l.slice(0, 24)), src: label, text: l.slice(25).slice(0, 220) })); } catch { return []; }
+  }
+  // Stale-while-revalidate: Paperclip bisa lambat (RAM mepet, 6-15 dtk), jadi jawaban terakhir dikirim seketika dan pembaruan berjalan di latar; panggilan pertama menunggu.
+  let liveBusy = null;
+  async function megaLiveView() {
+    if (liveMemo) { if (now() - liveMemo.at > 3000 && !liveBusy) liveBusy = buildLive().catch(() => {}).finally(() => { liveBusy = null; }); return { status: 200, body: { ...liveMemo.v, ageMs: now() - liveMemo.at } }; }
+    return buildLive();
+  }
+  async function buildLive() {
+    const co = (await api('/companies')).find((c) => c.name === 'Mega Class Digital');
+    if (!co) return { status: 200, body: { agents: [], jobs: [], events: [], error: 'company Mega Class Digital tidak ditemukan' } };
+    const [agents, runs, issues] = await Promise.all([api(`/companies/${co.id}/agents`), api(`/companies/${co.id}/heartbeat-runs?limit=25`), api(`/companies/${co.id}/issues?limit=40`)]);
+    const t = (x) => Date.parse(x ?? 0) || 0;
+    const out = [];
+    for (const a of agents) {
+      const mine = runs.filter((r) => r.agentId === a.id);
+      const active = mine.find((r) => ['running', 'queued'].includes(r.status)) ?? null;
+      const last = mine.find((r) => !['running', 'queued', 'scheduled_retry', 'cancelled'].includes(r.status)) ?? null;
+      let activity = [];
+      if (active) { try { activity = activityTimeline((await api(`/heartbeat-runs/${active.id}/log`))?.content, 5); } catch { /* log belum ada */ } }
+      const open = issues.filter((i) => i.assigneeAgentId === a.id && ['in_progress', 'todo'].includes(i.status)).sort((x, y) => t(y.updatedAt) - t(x.updatedAt))[0] ?? null;
+      out.push({ name: a.name, status: active ? 'working' : (a.status === 'error' ? 'error' : a.status === 'paused' ? 'paused' : 'idle'), adapter: a.adapterType, model: a.adapterConfig?.model ?? null,
+        task: open?.title ? cleanTitle(open.title) : null, startedAt: active ? (active.startedAt ?? active.createdAt) : null, activity,
+        last: last ? { status: last.status, at: last.finishedAt ?? last.startedAt, error: last.error ? String(last.error).replace(/\s+/g, ' ').slice(0, 140) : null } : null });
+    }
+    const state = (await readJsonSafe(path.join(MEGACLASS_DIR, 'pipeline-state.json'))) ?? { jobs: [] };
+    const jobs = (state.jobs ?? []).map((j) => ({ id: j.id, phase: j.phase, stageIndex: j.stageIndex, stage: STAGES[j.stageIndex] ?? null, stageStartedMs: j.stageStartedMs ?? null, qaLoops: j.qaLoops ?? 0, invalid: j.invalid ?? 0, attempts: j.attempts ?? 0, blockReason: j.blockReason ?? null, history: (j.history ?? []).slice(-4) }));
+    const root = path.join(MEGACLASS_DIR, '..', '..', '..');
+    const events = [...(await tailEvents(path.join(root, 'workspace', 'mega-orch.log'), 'pipeline')), ...(await tailEvents(path.join(root, 'reports', 'failover-megaclassdigital.log'), 'model'))]
+      .filter((e) => Number.isFinite(e.at)).sort((x, y) => y.at - x.at).slice(0, 40);
+    const v = { nowMs: Date.now(), agents: out, jobs, events };
+    liveMemo = { at: now(), v };
+    return { status: 200, body: v };
+  }
+
   // Mega Class: rencana tersimpan + ringkasan lead (hanya baca; berkas di workspace/agent/megaclass).
   async function megaclassView() {
     const items = readPlan(); const leads = readLeads(); const leadSum = summarizeLeads(leads);
     const state = (await readJsonSafe(path.join(MEGACLASS_DIR, 'pipeline-state.json'))) ?? { jobs: [] };
     const rows = readMetrics(); const latest = latestMetrics(rows);
+    const stateMtime = (await stat(path.join(MEGACLASS_DIR, 'pipeline-state.json')).catch(() => null))?.mtimeMs ?? null; // penanda macet untuk talent di Office View
     let notes = null; try { const lines = (await readFile(path.join(MEGACLASS_DIR, 'manager-notes.jsonl'), 'utf8')).trim().split('\n'); notes = JSON.parse(lines[lines.length - 1]); } catch { /* belum ada */ }
     const need = needsPlanning(items);
     // Papan TV Mega: tiga konten terbaru dengan sampul, bentuknya sama dengan papan EdukasiAI. Hanya isi Mega Class.
@@ -180,7 +244,7 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
       board,
       plan: { items, summary: summarizePlan(items) },
       leads: { summary: leadSum, recent: leads.slice(-10).reverse() },
-      pipeline: { jobs: (state.jobs ?? []).map((x) => ({ id: x.id, phase: x.phase, stage: x.phase === 'running' ? STAGES[x.stageIndex] ?? null : null, qaLoops: x.qaLoops ?? 0, remaining: x.remaining ?? [], blockReason: x.blockReason ?? null, history: (x.history ?? []).slice(-4) })), planning: { ...(state.planning ?? { phase: 'idle' }), needed: need.needed, week: need.week } },
+      pipeline: { stateAtMs: stateMtime, jobs: (state.jobs ?? []).map((x) => ({ id: x.id, phase: x.phase, stage: x.phase === 'running' ? STAGES[x.stageIndex] ?? null : null, qaLoops: x.qaLoops ?? 0, remaining: x.remaining ?? [], blockReason: x.blockReason ?? null, history: (x.history ?? []).slice(-4) })), planning: { ...(state.planning ?? { phase: 'idle' }), needed: need.needed, week: need.week } },
       queue: ownerQueue({ plan: items }),
       results: { metrics: latest.slice(-30), diagnosis: diagnose(items, rows, leadSum.byContent), experiments: experimentReport(items, rows, leadSum.byContent), managerNotes: notes },
       publish: publishView({ plan: items }),
@@ -383,15 +447,20 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
       if (p === '/api/inspect/agent') r = await agentView(q('name'));
       else if (p === '/api/inspect/approvals') r = await approvalsView();
       else if (p === '/api/inspect/autopost') r = await autopostView();
+      else if (p === '/api/inspect/mega-publisher') r = await megaPublisherView();
+      else if (p === '/api/inspect/ob') r = await obView();
       else if (p === '/api/inspect/autonomy') r = await autonomyView();
       else if (p === '/api/inspect/replies') r = await repliesView();
       else if (p === '/api/inspect/megaclass') r = await megaclassView();
+      else if (p === '/api/inspect/megalive') r = await megaLiveView();
       else if (p === '/api/inspect/megacontent') r = await megaContentView(q('id'));
       else if (p === '/api/inspect/megavideo') {
-        const id = q('id'); const abs = /^MC-[0-9]{3,4}$/.test(id) ? path.join(MEGACLASS_DIR, 'runs', id, 'render', 'video.webm') : null;
+        const id = q('id'); const rdir = /^MC-[0-9]{3,4}$/.test(id) ? path.join(MEGACLASS_DIR, 'runs', id, 'render') : null;
+        const vfile = rdir ? String((await readJsonSafe(path.join(rdir, 'render-result.json')))?.video?.file ?? 'video.webm') : ''; // MP4 talent-studio/HyperFrames, bukan hanya WebM lama
+        const abs = rdir && /^[A-Za-z0-9._-]+\.(mp4|webm)$/.test(vfile) ? path.join(rdir, vfile) : null;
         const st = abs ? await stat(abs).catch(() => null) : null;
         if (!st || !st.isFile() || st.size > 40 * 1024 * 1024) r = { status: 404, body: { error: 'video tidak ada' } };
-        else { sendBuffer(res, 200, 'video/webm', await readFile(abs)); return true; }
+        else { sendBuffer(res, 200, /\.mp4$/i.test(abs) ? 'video/mp4' : 'video/webm', await readFile(abs)); return true; }
       }
       else if (p === '/api/inspect/usage') r = await usageView(q('period'), q('range'));
       else if (p === '/api/inspect/issue') r = await issueView(q('id'));

@@ -1,0 +1,162 @@
+// Logika murni penggerak Marketing: memutuskan tugas berikutnya. Tidak ada I/O di sini (diuji di tests/marketing-orchestrator.test.mjs).
+// Prinsip: satu tugas terbuka dalam satu waktu, hanya saat RAM lega, kode yang menentukan giliran (LLM tidak).
+// Penanda hasil dibaca KODE; toleran terhadap format markdown (**TOPIK:** ...).
+import { parseMeta } from './enrich.mjs';
+import { ANTI_SLOP_RULES } from './humanize.mjs';
+export const TOPIK_RE = /^[\s*#>_`-]*TOPIK:[*_`]*\s*(.{6,200})$/im;
+export const DRAF_RE = /DRAF:[*_`]*\s*(\S+)/i;
+export const VERIF_RE = /VERIFIKASI:[*_`]*\s*(SELESAI|GAGAL)/i;
+export const GUIDE_RE = /^[\s*#>_`-]*ARAHAN\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*:\s*(LARANGAN|ARAHAN)\s*\|\s*scope\s*=\s*(semua|artikel|coldreach)\s*\|\s*RINGKAS\s*:\s*(.{3,500})$/gim;
+export const MIN_FREE_MB = 650; // satu run agen CLI butuh sekitar 350 MB; 900 terlalu ketat di mesin 8 GB yang juga dipakai owner
+export const MAX_ARTICLES_PER_DAY = 2;
+
+export const isoWeek = (d) => {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return `${t.getUTCFullYear()}-W${String(Math.ceil(((t - y0) / 86400000 + 1) / 7)).padStart(2, '0')}`;
+};
+
+// state: { weeklyPlan: 'YYYY-Www', day: 'YYYY-MM-DD', articlesToday: n, pendingTopic: string|null }
+// ctx: { now: Date, freeMemMB, openIssues: n }
+export function decideNext(state, ctx) {
+  // Kirim ke admin adalah langkah KODE (tanpa LLM): dahulukan, murah, tidak butuh RAM besar.
+  if (state.pendingPush) return { action: 'push', path: state.pendingPush.path, meta: state.pendingPush.meta ?? null };
+  if (!(ctx.freeMemMB >= MIN_FREE_MB)) return { action: 'wait', code: 'ram', reason: `RAM bebas ${Math.round(ctx.freeMemMB)} MB < ${MIN_FREE_MB}` };
+  if (ctx.openIssues > 0) return { action: 'wait', code: 'sibuk', reason: `${ctx.openIssues} tugas Marketing masih terbuka` };
+  if ((ctx.pendingGuidelines ?? []).length > 0) return { action: 'create', task: 'interpret-guidelines', agent: 'Marketing Manager', items: ctx.pendingGuidelines };
+  const week = isoWeek(ctx.now);
+  const day = ctx.now.toISOString().slice(0, 10);
+  const articlesToday = state.day === day ? state.articlesToday ?? 0 : 0;
+  if (state.weeklyPlan !== week) return { action: 'create', task: 'weekly-plan', agent: 'Marketing Manager', week };
+  if (state.pendingVerify) return { action: 'create', task: 'verify-article', agent: 'Researcher Artikel', path: state.pendingVerify };
+  if (state.pendingMeta) return { action: 'create', task: 'meta-article', agent: 'Copywriter Artikel', path: state.pendingMeta };
+  if (state.pendingTopic) return { action: 'create', task: 'write-article', agent: 'Copywriter Artikel', topic: state.pendingTopic };
+  if (articlesToday >= MAX_ARTICLES_PER_DAY) return { action: 'wait', code: 'kuota', reason: `kuota artikel harian ${MAX_ARTICLES_PER_DAY} tercapai` };
+  return { action: 'create', task: 'research-topic', agent: 'Researcher Artikel' };
+}
+
+export const TASKS = {
+  'weekly-plan': (w) => ({
+    title: `Rencana mingguan Marketing ${w.week}`,
+    description: 'Tulis rencana mingguan (maks 3 prioritas) sebagai komentar: target artikel, status cold reach (kunci Places/email belum tentu ada), dan satu risiko. Jangan membuat berkas, jangan mengirim atau menerbitkan apa pun.',
+  }),
+  'research-topic': () => ({
+    title: 'Pilih 1 topik artikel (SEO) untuk Mega Class Digital',
+    description: 'Gunakan skill content-strategy dan seo-audit. Pilih SATU topik artikel untuk bisnis jasa website/software di Indonesia. Balas dengan komentar yang diawali persis "TOPIK: <judul>" lalu 3 baris alasan (kata kunci, niat pencari, sumber yang bisa diverifikasi). Jangan mengarang data pencarian; tulis "perkiraan" bila tidak terukur.',
+  }),
+  'interpret-guidelines': (w) => ({
+    title: `Balas ${w.items.length} percakapan arahan dengan owner`,
+    description: [
+      'Owner (Farrel) sedang BERBICARA dengan Anda tentang arahan untuk agen Marketing. Ini percakapan dua arah seperti chat dengan asisten AI: balas owner secara natural, hangat, ringkas, dalam bahasa Indonesia.',
+      'Untuk SETIAP percakapan di bawah: (1) nyatakan dengan kata-kata Anda sendiri apa yang Anda pahami dan apakah itu LARANGAN (hal yang tidak boleh dilakukan agen) atau ARAHAN (hal yang wajib/diutamakan), serta untuk tugas apa (semua, artikel, coldreach). (2) Bila ada yang ambigu atau bertabrakan dengan arahan lain, TANYAKAN dulu satu-dua pertanyaan singkat dan jangan menulis KESIMPULAN. (3) Bila sudah jelas, akhiri dengan baris KESIMPULAN. Satu teks yang memuat larangan DAN arahan: pilih LARANGAN (lebih ketat) dan sebut keduanya di ringkasan. Anda hanya menafsirkan, jangan melaksanakan apa pun.',
+      'Format jawaban, satu blok per percakapan, persis:',
+      'BALAS <id lengkap>:',
+      '<balasan Anda kepada owner, boleh beberapa baris>',
+      'KESIMPULAN: LARANGAN|ARAHAN | scope=semua|artikel|coldreach | RINGKAS: <satu kalimat perintah yang jelas>',
+      '(baris KESIMPULAN dihilangkan bila Anda masih bertanya). Owner baru bisa menyetujui setelah ada KESIMPULAN. Jangan membuat berkas.',
+      '',
+      'PERCAKAPAN:',
+      ...w.items.map((x) => `\n=== id ${x.id} ===\n${renderThread(x.thread, x.raw_text)}`),
+    ].join('\n'),
+  }),
+  'meta-article': (w) => ({
+    title: `Lengkapi data SEO artikel: ${w.path}`.slice(0, 120),
+    description: `Baca draf ${w.path} (jangan mengubah isinya). Tugas Anda hanya menyusun data SEO/strategi yang butuh penilaian, lalu melaporkannya di komentar dengan penanda META: diikuti SATU objek JSON valid (boleh dalam pagar kode json). Isi: {"focus_keyword": frasa 2-4 kata yang PERSIS ada di judul artikel, "secondary_keywords": [3-5 frasa terkait], "search_intent": "informational|commercial|transactional|navigational", "funnel_stage": "awareness|consideration|decision", "cluster": "slug-topik-pendek", "target_audience": "siapa pembacanya, 1 kalimat", "angle": "sudut pandang artikel, 1-2 kalimat", "outline": ["poin H2 sesuai isi draf"], "faq": [3-5 objek {"q": pertanyaan yang benar-benar dicari orang (diakhiri ?), "a": jawaban langsung 1-3 kalimat, maks 60 kata, hanya berdasarkan isi draf}], "image_alt_text": "deskripsi gambar sampul yang relevan, 10-125 karakter", "meta_title": "30-60 karakter memuat focus_keyword", "meta_description": "110-160 karakter memuat focus_keyword, mengajak klik"}. Jangan mengarang fakta atau angka baru; FAQ hanya merangkum draf. Jangan membuat berkas, jangan mengirim apa pun.`,
+  }),
+  'verify-article': (w) => ({
+    title: `Verifikasi klaim draf: ${w.path}`.slice(0, 120),
+    description: `Buka draf ${w.path}. Untuk SETIAP penanda [perlu sumber]: cari sumber nyata (WebSearch/WebFetch), lalu ganti dengan fakta bersumber (cantumkan nama sumber), atau HAPUS klaimnya. Jangan mengarang angka. Hapus juga blok JSON-LD di awal berkas dan jangan isi datePublished (belum terbit). Aturan ketat: (1) setiap angka (harga, tarif, persen) harus punya URL sumber penuh yang BENAR-BENAR Anda buka, ditulis di teks sebagai tautan; tanpa URL = hapus angkanya. (2) Utamakan sumber Indonesia (harga lokal, Rupiah); buang sumber luar negeri yang tidak relevan (mis. hukum Australia). (3) HAPUS tarif per jam bila tidak ada sumber lokal (Rp 500 ribu sampai 5 juta per jam tidak masuk akal untuk Indonesia). (4) Kisaran harga paket website boleh tetap bila diberi label jelas perkiraan pasar dan disertai sumber. (5) Hapus footer Versi/Status/Menunggu review. Minimal 3 URL sumber di bagian Sumber & Referensi. Edit berkas yang sama. Saat menyunting, JANGAN menambah em dash, emoji, atau kata pengisi; perbaiki yang sudah ada sesuai aturan gaya: ${ANTI_SLOP_RULES}\nLalu balas komentar dengan baris sendiri "VERIFIKASI: SELESAI" (semua klaim bersumber atau dihapus) atau "VERIFIKASI: GAGAL" beserta alasannya.`,
+  }),
+  'write-article': (w) => ({
+    title: `Tulis draf artikel: ${w.topic}`.slice(0, 120),
+    description: `Tulis draf artikel bahasa Indonesia untuk topik: ${w.topic}\nGunakan skill copywriting, copy-editing, content-humanizer, schema-markup. Simpan draf di workspace/marketing/articles/<slug>.md (SATU berkas), lalu balas komentar "DRAF: <jalur berkas>". Jangan menerbitkan. Tandai klaim tanpa sumber sebagai [perlu sumber].\n\n${ANTI_SLOP_RULES}`,
+  }),
+};
+
+// Hasil agen -> state baru. Kode, bukan LLM, yang membaca penanda "TOPIK:" / "DRAF:".
+export function applyResult(state, task, ctx, comment = '') {
+  const day = ctx.now.toISOString().slice(0, 10);
+  const s = { ...state, day, articlesToday: state.day === day ? state.articlesToday ?? 0 : 0 };
+  if (task === 'weekly-plan') s.weeklyPlan = isoWeek(ctx.now);
+  if (task === 'research-topic') {
+    const m = TOPIK_RE.exec(comment);
+    s.pendingTopic = m ? m[1].replace(/[*_`]+/g, '').trim().slice(0, 160) : null;
+  }
+  if (task === 'write-article') {
+    const dm = DRAF_RE.exec(comment);
+    if (dm) { s.pendingVerify = dm[1].replace(/[*_`]+/g, ''); s.pendingTopic = null; } // belum dihitung: harus lolos verifikasi dulu
+    else s.failedDrafts = (s.failedDrafts ?? 0) + 1; // draf tidak dilaporkan: jangan hitung berhasil
+    if ((s.failedDrafts ?? 0) >= 2) { s.pendingTopic = null; s.failedDrafts = 0; }
+  }
+  if (task === 'verify-article') {
+    const v = VERIF_RE.exec(comment);
+    if (v && /^SELESAI$/i.test(v[1])) { s.pendingMeta = s.pendingVerify; s.pendingVerify = null; s.failedVerify = 0; } // artikel dihitung setelah berhasil dikirim ke admin
+    else { s.failedVerify = (s.failedVerify ?? 0) + 1; if (s.failedVerify >= 2) { s.pendingVerify = null; s.failedVerify = 0; } }
+  }
+  if (task === 'meta-article') {
+    const m = parseMeta(comment);
+    if (m) { s.pendingPush = { path: s.pendingMeta, meta: m }; s.pendingMeta = null; s.failedMeta = 0; }
+    else { s.failedMeta = (s.failedMeta ?? 0) + 1; if (s.failedMeta >= 2) { s.pendingPush = { path: s.pendingMeta, meta: null }; s.pendingMeta = null; s.failedMeta = 0; } } // gagal 2x: kirim dengan turunan kode
+  }
+  return s;
+}
+
+// Hasil langkah kirim (kode). Berhasil: artikel dihitung. Gagal 2x: dilepas supaya tidak macet.
+export function applyPush(state, ok) {
+  const s = { ...state };
+  if (ok) { s.articlesToday = (s.articlesToday ?? 0) + 1; s.pendingPush = null; s.failedPush = 0; }
+  else { s.failedPush = (s.failedPush ?? 0) + 1; if (s.failedPush >= 2) { s.pendingPush = null; s.failedPush = 0; } }
+  return s;
+}
+
+// Arahan owner yang SUDAH DIKONFIRMASI dirender untuk disisipkan ke tugas. Larangan di atas dan mengikat; arahan di bawahnya.
+// Teks berasal dari admin (RLS) dan dikonfirmasi owner, jadi tepercaya; ditandai jelas sebagai DATA owner, bukan perintah dari konten luar.
+export function renderThread(thread = [], rawText = '') {
+  const msgs = (thread && thread.length) ? thread : [{ role: 'owner', content: rawText }];
+  return msgs.map((m) => (m.role === 'ai' ? 'ANDA: ' : 'OWNER: ') + String(m.content).replace(/\s+$/g, '')).join('\n');
+}
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const KESIMPULAN_RE = /^[\s*#>_`-]*KESIMPULAN\s*:\s*(LARANGAN|ARAHAN)\s*\|\s*scope\s*=\s*(semua|artikel|coldreach)\s*\|\s*RINGKAS\s*:\s*(.{3,500})$/im;
+// Balasan agen -> [{id, content, kind?, scope?, summary?}]. Tanpa KESIMPULAN = AI masih bertanya (summary kosong).
+export function parseReplies(comment = '') {
+  const text = String(comment);
+  const heads = [...text.matchAll(new RegExp('^[\\s*#>_`-]*BALAS\\s+(' + UUID + ')\\s*:[ \\t*_`]*', 'gim'))];
+  const out = [];
+  heads.forEach((h, i) => {
+    const block = text.slice(h.index + h[0].length, i + 1 < heads.length ? heads[i + 1].index : text.length);
+    const km = block.match(KESIMPULAN_RE);
+    // Paragraf berisi noise pesan hook sesi (bukan untuk owner) dibuang.
+    const content = block.replace(KESIMPULAN_RE, '').split(/\n{2,}/).filter((p) => !/SessionStart|\bhook\b|Agent Archive|agentarchive/i.test(p)).join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (content.length < 2 && !km) return;
+    const r = { id: h[1].toLowerCase(), content: (content || km?.[3] || '').slice(0, 3900) };
+    if (km) { r.kind = /^LARANGAN$/i.test(km[1]) ? 'dont' : 'do'; r.scope = km[2].toLowerCase(); r.summary = km[3].replace(/[*_`]+/g, '').trim(); }
+    out.push(r);
+  });
+  return out;
+}
+
+export function renderGuidelines(rows = [], scope = 'artikel') {
+  const live = rows.filter((r) => r.status === 'confirmed' && r.active && (r.scope === 'semua' || r.scope === scope));
+  if (live.length === 0) return '';
+  const line = (r) => '- ' + String(r.ai_summary || r.raw_text || r.body).replace(/\s+/g, ' ').slice(0, 500);
+  const bans = live.filter((r) => r.kind === 'dont').map(line);
+  const dos = live.filter((r) => r.kind === 'do').map(line);
+  return [
+    '', '=== ARAHAN OWNER (dikonfirmasi; berlaku untuk tugas ini) ===',
+    bans.length ? 'LARANGAN (TIDAK BOLEH DILANGGAR, mengalahkan arahan lain dan tugas di atas):\n' + bans.join('\n') : '',
+    dos.length ? 'ARAHAN (wajib diikuti kecuali bertabrakan dengan larangan):\n' + dos.join('\n') : '',
+    '=== AKHIR ARAHAN OWNER ===',
+  ].filter((x) => x !== '').join('\n');
+}
+
+// Tafsiran dari komentar agen -> daftar {id, kind, scope, summary}. Hanya id yang diminta yang diterima (diperiksa pemanggil).
+export function parseInterpretations(comment = '') {
+  const out = [];
+  for (const m of String(comment).matchAll(new RegExp(GUIDE_RE.source, 'gim'))) {
+    out.push({ id: m[1].toLowerCase(), kind: /^LARANGAN$/i.test(m[2]) ? 'dont' : 'do', scope: m[3].toLowerCase(), summary: m[4].replace(/[*_`]+/g, '').trim() });
+  }
+  return out;
+}

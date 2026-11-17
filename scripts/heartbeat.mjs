@@ -2,6 +2,7 @@
 // Penulis: komponen itu sendiri tiap putaran; pembaca: office-launcher (dan Office View). Tanpa LLM.
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
 export const heartbeatDir = (root) => path.join(root, 'workspace', 'heartbeats');
@@ -23,7 +24,13 @@ export const isFresh = (hb, maxAgeMs, nowMs = Date.now()) => Boolean(hb && Numbe
 export const isConnectionError = (text) => /fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|socket hang up|connect ETIMEDOUT|network/i.test(String(text ?? ''));
 
 /** Kunci proses tunggal: mencegah dua pengawas/orkestrator berjalan bersamaan (dua orkestrator = pekerjaan ganda). */
-export function acquireLock(root, name, alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } }) {
+/** PID hidup DAN (di Windows) memang proses node: PID bekas orkestrator sering dipakai proses lain (mis. RobloxCrashHandler) setelah hibernasi/reboot cepat, 15 Nov 2026. Gagal memeriksa = anggap hidup (konservatif). */
+export function pidIsNode(p) {
+  try { process.kill(p, 0); } catch { return false; }
+  if (process.platform !== 'win32') return true;
+  try { return /node/i.test(execFileSync('tasklist', ['/FI', `PID eq ${p}`, '/FO', 'CSV', '/NH'], { timeout: 5000, encoding: 'utf8', windowsHide: true })); } catch { return true; }
+}
+export function acquireLock(root, name, alive = pidIsNode) {
   const file = path.join(root, 'workspace', `${name}.lock`);
   try {
     if (existsSync(file)) {

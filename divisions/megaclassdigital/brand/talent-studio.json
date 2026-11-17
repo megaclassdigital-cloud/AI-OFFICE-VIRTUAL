@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "catatan": "Sistem visual format talent-studio (A-roll talent 2D di studio + B-roll kartu). Dirancang 13 Nov 2026 lewat skill design-consultation, diturunkan dari brand.json (navy, biru primer, cyan aksen, Manrope). Satu video = satu talent (cowok ATAU cewek), dipilih brief. Kode merender; LLM hanya memilih talent, ukuran shot, dan isi kartu.",
+  "memorableThing": "Studio konten malam yang tenang dan profesional; talent berhoodie biru Mega Class dengan lampu cyan di belakangnya. Orang harus ingat: ini agensi digital yang rapi, bukan konten ramai.",
+  "talents": {
+    "cowok": { "nama": "Rafi", "hoodie": "#1d4ed8", "hoodieGelap": "#1e3a8a", "trim": "#22d3ee", "rambut": "#17171c", "kulit": "#f2bf95", "kulitGelap": "#dca274", "bibir": "#b05a4a" },
+    "cewek": { "nama": "Nadia", "hoodie": "#1d4ed8", "hoodieGelap": "#1e3a8a", "trim": "#22d3ee", "rambut": "#43261f", "kulit": "#f6cba7", "kulitGelap": "#e2a67c", "bibir": "#c2455f" }
+  },
+  "studio": {
+    "dinding": ["#16244f", "#0a1128", "#020617"],
+    "panel": "#0f1b3d",
+    "neon": "#22d3ee",
+    "neonSoft": "#67e8f9",
+    "lampuHangat": "rgba(255,190,110,.30)",
+    "lampuDingin": "rgba(34,211,238,.28)",
+    "tanaman": ["#2f7d3a", "#276b32", "#3a8f46", "#1f5a2a"],
+    "pot": "#6b3f26",
+    "layar": { "bg": "#06122b", "batang": ["#3b82f6", "#60a5fa", "#22d3ee"], "live": "#ef4444" }
+  },
+  "shot": { "wide": 0.86, "mcu": 1.04, "cu": 1.28 },
+  "penempatan": {
+    "catatan": "Anti-kaku: titik fokus punch-in digeser kiri/kanan bergantian (aturan sepertiga), kamera bergoyang halus (handheld) ±0,35 derajat, kartu B-roll sedikit miring dan tinggi awalnya bergantian, caption pil di zona aman bawah-tengah.",
+    "originX": ["46%", "54%", "50%"],
+    "cardTilt": [-1.4, 1.1, -0.7, 1.6],
+    "cardTop": [440, 480, 420, 500],
+    "captionTop": 1470,
+    "safeTop": 150,
+    "safeBottom": 260
+  },
+  "caption": { "font": "Manrope", "weight": 800, "size": 62, "bg": "rgba(8,13,30,.92)", "text": "#ffffff", "emphasis": "#ffe94a", "maxWords": 3, "maxChars": 15 },
+  "broll": {
+    "kinds": ["kartu", "angka", "daftar", "pertanyaan"],
+    "card": { "bg": "#f8fafc", "text": "#0b1f4d", "muted": "#475569", "marker": "#ffe94a", "tag": "ILUSTRASI" },
+    "backdrop": ["#cbd5e1", "#0f172a"],
+    "minSeconds": 1.4
+  }
+}

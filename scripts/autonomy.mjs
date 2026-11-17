@@ -8,6 +8,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readJsonSafe, writeJsonAtomic } from './safe-json.mjs';
 import { inWarmup } from './away-core.mjs';
+import { loadCapacity } from './capacity.mjs';
+import { checkTurn, markWaiting, noteStart } from './turn.mjs';
 import { decideAutoBrief, buildAutoBrief, isAutoBrief, mergeSettings, autoOutcomes, DEFAULTS, AUTO_MARKER } from './autonomy-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -79,12 +81,15 @@ export function autonomyTick({ state, nowMs = Date.now(), paused = false, offlin
   const breaker = readJsonSafe(F.breaker, {}) ?? {};
   const inbox = existsSync(INBOX) ? readdirSync(INBOX).filter((n) => /\.(md|txt|json)$/i.test(n)).length : 0;
   const decision = decideAutoBrief({
-    settings, nowMs, paused, offline, lowMemory: os.freemem() < 700 * 1024 * 1024,
+    settings, nowMs, paused, offline, lowMemory: os.freemem() < Math.max(250, Number(settings.minFreeMemMB) || 450) * 1024 * 1024,
     idle: { job: !!state.job, followers: (state.followers ?? []).length, pending: (state.pending ?? []).length, inbox },
     awaitingOwner: awaitingOwnerCount(nowMs), postingWaiting: postingWaitingCount(), briefLog,
     recentAutoOutcomes: autoOutcomes(state.history, breaker.resetAfterMs ?? 0), // hasil sebelum pemutus terakhir tidak dihitung lagi
     breakerUntilMs: breaker.untilMs ?? null,
+    turn: checkTurn('edukasiai', { nowMs }),
+    capacity: loadCapacity('edukasiai', { nowMs, needed: ['Researcher', 'Verifier', 'Copywriter', 'Designer', 'QA'] }),
   });
+  if (decision.code === 'giliran') markWaiting('edukasiai', { nowMs });
   if (decision.trip) { writeJsonAtomic(F.breaker, { untilMs: decision.retryAtMs, resetAfterMs: nowMs, reason: decision.reason }); log('PEMUTUS kantor otonom: ' + decision.reason); }
 
   const baseStatus = { at: nowMs, enabled: settings.enabled, code: decision.code, reason: decision.reason, retryAtMs: decision.retryAtMs ?? null, awaitingOwner: awaitingOwnerCount(nowMs), postingWaiting: postingWaitingCount(), maxQueued: settings.maxQueued, briefsToday: briefLog.filter((e) => nowMs - e.atMs < 24 * HOUR).length, lastBriefAt: briefLog.length ? Math.max(...briefLog.map((e) => e.atMs)) : null, insightsAt: insights?.at ?? null, insightsNotes: insights?.analysis?.notes ?? [], released, settings: { maxPerDay: settings.maxPerDay, minGapMinutes: settings.minGapMinutes, maxAwaitingOwner: settings.maxAwaitingOwner, quietHours: settings.quietHours } };
@@ -109,7 +114,7 @@ export function autonomyTick({ state, nowMs = Date.now(), paused = false, offlin
   mkdirSync(INBOX, { recursive: true });
   writeFileSync(path.join(INBOX, file), brief, 'utf8');
   const entry = { atMs: nowMs, file, withInsights: !!insights?.analysis?.n };
-  writeJsonAtomic(F.log, [...briefLog, entry].slice(-100));
+  writeJsonAtomic(F.log, [...briefLog, entry].slice(-100)); noteStart('edukasiai', { nowMs });
   writeJsonAtomic(F.status, { ...baseStatus, acted: true, code: 'brief-dibuat', reason: `Brief otomatis dibuat (${file})`, lastBriefAt: nowMs, briefsToday: baseStatus.briefsToday + 1 });
   log(`Manager mengambil inisiatif: brief otomatis ${file} (${entry.withInsights ? 'dengan' : 'tanpa'} profil audiens)`);
   return { acted: true, code: 'brief-dibuat', reason: file };

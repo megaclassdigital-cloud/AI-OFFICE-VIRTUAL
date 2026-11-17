@@ -1,0 +1,110 @@
+// Penggerak Marketing (artikel). Satu tugas dalam satu waktu; giliran diputuskan kode (orchestrator-core.mjs).
+// Jalan: node scripts/marketing/orchestrator.mjs [--once]. Jeda: buat berkas workspace/marketing/PAUSED. Status: workspace/marketing/orchestrator-state.json
+// Tidak menerbitkan, tidak mengirim apa pun keluar. Cold reach menunggu kunci (Places/email) dan gerbang pengirim terpisah.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { META_RE } from './enrich.mjs';
+import { decideNext, TASKS, applyResult, applyPush, TOPIK_RE, DRAF_RE, VERIF_RE, renderGuidelines, parseReplies } from './orchestrator-core.mjs';
+import { readGuidelines, saveReply } from './guidelines.mjs';
+
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const API = process.env.PAPERCLIP_API || 'http://127.0.0.1:3177/api';
+const COMPANY = '0a1d8ccd-9596-40fa-acc4-3a4593ee1954';
+const DIR = path.join(ROOT, 'workspace/marketing');
+const STATE = path.join(DIR, 'orchestrator-state.json');
+const LOG = path.join(ROOT, 'reports/marketing-orchestrator.log');
+const TICK_MS = 3 * 60_000;
+fs.mkdirSync(path.join(DIR, 'articles'), { recursive: true });
+
+const log = (m) => { const l = `${new Date().toISOString()} ${m}\n`; try { fs.appendFileSync(LOG, l); } catch {} process.stdout.write(l); };
+const load = () => { try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { return {}; } };
+const save = (s) => fs.writeFileSync(STATE, JSON.stringify(s, null, 2));
+const j = async (p, init) => {
+  const r = await fetch(API + p, { ...init, signal: AbortSignal.timeout(90_000), headers: { 'content-type': 'application/json' }, body: init?.body ? Buffer.from(JSON.stringify(init.body)) : undefined });
+  if (!r.ok) throw new Error(`HTTP ${r.status} ${p}`);
+  return r.json();
+};
+
+async function tick() {
+  if (fs.existsSync(path.join(DIR, 'PAUSED'))) return log('dijeda (PAUSED)');
+  let st = load();
+  const now = new Date();
+  if (st.current) {
+    const iss = await j(`/issues/${st.current.issueId}`);
+    if (!['done', 'cancelled', 'blocked'].includes(iss.status)) {
+      // Pengaman macet: run agen yang melewati batas (timeout adapter 25 menit) tapi tak kunjung selesai dibatalkan KODE agar antrean tidak mati.
+      const ageMin = (now - new Date(st.current.at)) / 60000;
+      // Hasil sudah dilaporkan di komentar tetapi agen lupa menutup tugas: kode yang menutup, jangan menunggu timeout.
+      const early = { 'research-topic': TOPIK_RE, 'write-article': DRAF_RE, 'verify-article': VERIF_RE, 'meta-article': META_RE }[st.current.task];
+      let reported = false;
+      if (early && ageMin >= 1) {
+        const c0 = await j(`/issues/${st.current.issueId}/comments`).catch(() => []);
+        reported = c0.some((x) => early.test(String(x.body)));
+        if (reported) await j(`/issues/${st.current.issueId}`, { method: 'PATCH', body: { status: 'done' } }).catch(() => {});
+      }
+      if (!reported) {
+        if (ageMin < 45) return;
+        await j(`/issues/${st.current.issueId}`, { method: 'PATCH', body: { status: 'cancelled' } }).catch(() => {});
+        log(`${st.current.task} macet ${Math.round(ageMin)} menit: dibatalkan kode, antrean dilanjutkan`);
+        st.failures = (st.failures ?? 0) + 1; st.current = null; save(st);
+        return;
+      }
+    }
+    const cs = await j(`/issues/${st.current.issueId}/comments`).catch(() => []);
+    const bodies = cs.map((x) => String(x.body)).reverse(); // terbaru dulu
+    const marker = { 'research-topic': TOPIK_RE, 'write-article': DRAF_RE, 'verify-article': VERIF_RE, 'meta-article': META_RE }[st.current.task];
+    // Hasil sah bila penanda ada di komentar mana pun (agen kadang lupa menandai done; Paperclip lalu memblokir). Kode, bukan status, yang menentukan.
+    let hit = marker ? bodies.find((b) => marker.test(b)) : null;
+    let body = hit ?? bodies[0] ?? '';
+    let ok = marker ? !!hit : iss.status === 'done' && !/ACP startup|Adapter execution timeout/i.test(body);
+    if (st.current.task === 'interpret-guidelines') {
+      // Kode menyimpan tafsiran, tetapi hanya untuk id yang memang diminta; owner tetap harus mengonfirmasi sebelum berlaku.
+      const wanted = new Set(st.current.ids ?? []);
+      const seen = new Set(); // bodies terbaru dulu: hanya satu balasan per arahan (yang terbaru), supaya owner tidak menerima dobel
+      const found = bodies.flatMap((b) => parseReplies(b)).filter((x) => wanted.has(x.id) && !seen.has(x.id) && seen.add(x.id));
+      let saved = 0;
+      for (const x of found) if (await saveReply(x)) saved++;
+      ok = saved > 0; body = `${saved}/${wanted.size} balasan arahan terkirim ke owner`;
+    }
+    st = ok ? applyResult(st, st.current.task, { now }, body) : { ...st, failures: (st.failures ?? 0) + 1 };
+    log(`${st.current.task} ${iss.status}${ok ? '' : ' (gagal)'}: ${body.slice(0, 120).replace(/\s+/g, ' ')}`);
+    if (iss.status !== 'done') await j(`/issues/${st.current.issueId}`, { method: 'PATCH', body: { status: 'cancelled' } }).catch(() => {});
+    st.current = null; save(st);
+    if ((st.failures ?? 0) >= 3) { fs.writeFileSync(path.join(DIR, 'PAUSED'), 'otomatis: 3 kegagalan beruntun\n'); return log('DIJEDA otomatis: 3 kegagalan beruntun'); }
+    if (ok) st.failures = 0;
+  }
+  if (st.pendingPush) {
+    // Langkah KODE: tulis meta dari AI ke samping draf, lalu push-draft (pengayaan + gerbang cek-SEO + kirim sebagai review).
+    const file = st.pendingPush.path;
+    const abs = path.resolve(ROOT, file);
+    try { if (st.pendingPush.meta) fs.writeFileSync(abs + '.meta.json', JSON.stringify(st.pendingPush.meta, null, 2)); } catch (e) { log('tulis meta gagal: ' + e.message); }
+    const r = spawnSync(process.execPath, ['scripts/marketing/push-draft.mjs', file], { cwd: ROOT, encoding: 'utf8', timeout: 240_000 });
+    const out = `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n').slice(-3).join(' | ').slice(0, 300);
+    st = applyPush(st, r.status === 0); save(st);
+    return log(r.status === 0 ? `artikel dikirim ke admin sebagai review: ${file}` : `kirim artikel GAGAL (${r.status}): ${out}`);
+  }
+  const issues = await j(`/companies/${COMPANY}/issues`);
+  const open = (issues.issues ?? issues).filter((i) => !['done', 'cancelled', 'blocked'].includes(i.status)).length;
+  const rules = await readGuidelines();
+  const pendingGuidelines = rules.filter((r) => r.status === 'pending' && (!r.thread?.length ? !r.ai_summary : r.thread[r.thread.length - 1].role === 'owner')).map((r) => ({ id: r.id, raw_text: r.raw_text || r.body, thread: r.thread ?? [] }));
+  const d = decideNext(st, { now, freeMemMB: os.freemem() / 1048576, openIssues: open, pendingGuidelines });
+  if (d.action === 'wait') return;
+  const agents = await j(`/companies/${COMPANY}/agents`);
+  const ag = agents.find((a) => a.name === d.agent);
+  if (!ag) return log(`agen ${d.agent} tidak ditemukan`);
+  // Paperclip menjeda agen otomatis setelah run gagal; agen yang dijeda tidak bisa dipanggil, jadi bangunkan dulu (pola sama dengan Mega).
+  const cur = await j(`/agents/${ag.id}`);
+  if (['paused', 'error'].includes(cur.status)) { await j(`/agents/${ag.id}/resume`, { method: 'POST', body: {} }); log(`agen ${ag.name} dibangunkan (status ${cur.status})`); }
+  const t = TASKS[d.task](d);
+  if (d.task !== 'interpret-guidelines') t.description += renderGuidelines(rules, 'artikel'); // arahan owner yang sudah dikonfirmasi ikut ke tiap tugas
+  const iss = await j(`/companies/${COMPANY}/issues`, { method: 'POST', body: { ...t, assigneeAgentId: ag.id, status: 'todo', priority: 'low' } });
+  st.current = { task: d.task, issueId: iss.id, at: now.toISOString(), ...(d.task === 'interpret-guidelines' ? { ids: d.items.map((x) => x.id) } : {}) }; save(st);
+  log(`tugas dibuat: ${d.task} -> ${d.agent} (${iss.id.slice(0, 8)})`);
+}
+
+const once = process.argv.includes('--once');
+const run = async () => { try { await tick(); } catch (e) { log('galat: ' + e.message); } };
+await run();
+if (!once) setInterval(run, TICK_MS);

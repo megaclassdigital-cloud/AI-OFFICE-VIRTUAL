@@ -15,7 +15,7 @@ const MAX_TRACKED_ISSUES = 8;
 const RING = 500;
 const DOWN_AFTER_FAILURES = 3; // satu poll lambat/gagal tidak boleh menandai Paperclip putus (mencegah resync dan teleport)
 
-export function createBridge({ base = 'http://127.0.0.1:3177', fetchImpl = fetch, now = () => Date.now(), companyPattern = /edukasi/i, companyMatch = null, division = null, log = () => {} } = {}) {
+export function createBridge({ base = 'http://127.0.0.1:3177', fetchImpl = fetch, now = () => Date.now(), companyPattern = /edukasi/i, companyMatch = null, division = null, overlay = null, log = () => {} } = {}) {
   const api = base.replace(/\/$/, '') + '/api';
   const st = {
     epoch: 1, seq: 0, events: [], connected: false, error: null, lastOkAt: null, lastPollMs: null, company: null,
@@ -65,6 +65,8 @@ export function createBridge({ base = 'http://127.0.0.1:3177', fetchImpl = fetch
       } else if (latest && FAIL.has(latest.status) && !finishedThenTerminated(latest) && nowMs - (Date.parse(latest.finishedAt ?? latest.startedAt ?? 0) || 0) < FAIL_WINDOW_MS) {
         state = 'failed'; reason = latest.errorCode ?? latest.error ?? latest.status;
       }
+      // Pekerjaan KODE atas nama agen (mis. render video oleh orkestrator): agen tetap idle di Paperclip, tetapi harus terlihat di mejanya.
+      if (state === 'idle' && overlay) { let o = null; try { o = overlay(a); } catch { /* overlay opsional */ } if (o) { state = 'working'; issue = { id: o.id ?? `overlay:${a.id}`, identifier: o.identifier ?? '', title: o.title ?? 'Bekerja' }; } }
       void runById;
       out.set(a.id, { agentId: a.id, name: a.name, role: a.role, ...(division ? { division } : {}), state, reason: reason ? String(reason).slice(0, 80) : undefined, issue: issue ? { id: issue.id, identifier: issue.identifier, title: issue.title } : null });
     }

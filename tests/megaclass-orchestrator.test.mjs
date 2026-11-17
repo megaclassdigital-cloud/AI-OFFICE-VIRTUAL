@@ -100,7 +100,8 @@ describe('perencanaan oleh Manager', () => {
     const now = Date.now(); const week = planning.needsPlanning(items, new Date(now)).week;
     let s = await orch.once(); expect(s.planning.phase).toBe('running'); const mgr = fp.last('Rencana konten'); expect(mgr.description).toMatch(/=== DATA/); expect(mgr.description).toMatch(new RegExp(`minggu ${week}`));
     const ids = planning.nextIds(items, 4);
-    const mk = (id, funnel, cta, style) => ({ id, week, platforms: ['tiktok'], funnel, segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', style, cta, hypothesis: plan.hypothesis });
+    process.env.MEGA_SKIP_URL_CHECK = '1'; // URL contoh tidak dibuka lewat jaringan
+    const mk = (id, funnel, cta, style) => ({ id, week, platforms: ['tiktok'], funnel, segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', talent: 'cewek', style, cta, sistem: 'landing page', masalahAudiens: 'lead tidak ditindaklanjuti', tren: 'belum diriset', sumber: [{ judul: 'Berita uji', url: 'https://berita.example/' + id, terbit: new Date(Date.now() - 6 * 3600_000).toISOString() }], hypothesis: plan.hypothesis });
     // draf buruk: 4 butir tanpa BOFU
     writeFileSync(orch.DRAFT_FILE, JSON.stringify({ items: [mk(ids[0], 'tofu', 'follow', 'edukasi'), mk(ids[1], 'tofu', 'follow', 'edukasi'), mk(ids[2], 'mofu', 'simpan', 'bukti'), mk(ids[3], 'mofu', 'simpan', 'bukti')] }));
     mgr.status = 'in_review'; s = await orch.once();
@@ -111,4 +112,26 @@ describe('perencanaan oleh Manager', () => {
     const queued = store.readPlan().filter((i) => i.status === 'rencana'); expect(queued.length).toBeGreaterThanOrEqual(2); expect(s.planning.phase).toBe('idle');
     expect(existsSync(orch.NOTES_FILE)).toBe(true);
   }, 60_000);
+});
+
+describe('R-TREN: verifikasi sumber tren oleh kode', () => {
+  const brief = (u) => ({ tren: { rujukan: 'x'.repeat(30), sumber: u, tanggal: '2026-11-14' } });
+  it('404 ditolak, beranda-redirect ditolak, halaman nyata lolos', async () => {
+    const { verifyTrenSource } = await import('../scripts/megaclass/orchestrator.mjs');
+    expect(await verifyTrenSource(brief('https://a.com/x/y'), async () => ({ ok: true, httpStatus: 404, finalUrl: 'https://a.com/x/y' }))).toMatch(/tidak bisa dibuka/);
+    expect(await verifyTrenSource(brief('https://www.tiktok.com/discover/x'), async () => ({ ok: true, httpStatus: 200, finalUrl: 'https://www.tiktok.com/' }))).toMatch(/beranda/);
+    expect(await verifyTrenSource(brief('https://a.com/blog/trends'), async () => ({ ok: true, httpStatus: 200, finalUrl: 'https://a.com/blog/trends' }))).toBeNull();
+    expect(await verifyTrenSource(brief('https://a.com/blog'), async () => ({ ok: false, error: 'timeout' }))).toMatch(/timeout/);
+  });
+});
+
+describe('R-SOUND-TREN: sumber rekomendasi sound diverifikasi kode', () => {
+  it('sumber 404 ditolak, halaman nyata lolos', async () => {
+    const { verifySoundTren } = await import('../scripts/megaclass/orchestrator.mjs');
+    const sb = (u) => ({ soundTren: [{ title: 'Lo-fi Beat', sumber: u }] });
+    expect((await verifySoundTren(sb('https://a.com/x'), async () => ({ ok: true, httpStatus: 404, finalUrl: 'https://a.com/x' })))[0]).toMatch(/soundTren\[0\]\.sumber: tidak bisa dibuka/);
+    expect(await verifySoundTren({ soundTren: [{ title: 'Lo-fi Beat', sumber: 'https://a.com/trend' }] }, async () => ({ ok: true, httpStatus: 200, finalUrl: 'https://a.com/trend', html: '<p>Top sounds: Lo-Fi Beat, others</p>' }))).toBeNull();
+    expect((await verifySoundTren({ soundTren: [{ title: 'Lo-fi Beat', sumber: 'https://www.tiktok.com/music/x-1' }] }, async () => ({ ok: true, httpStatus: 200, finalUrl: 'https://www.tiktok.com/music/x-1', html: '<html>shell</html>' })))[0]).toMatch(/tidak memuat/);
+    expect(await verifySoundTren({}, async () => ({ ok: true }))).toBeNull();
+  });
 });

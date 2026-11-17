@@ -23,8 +23,8 @@ const until = (w, pred, max = 30, dt = 0.05) => { for (let t = 0; t < max; t += 
 const issue = { id: 'i1', identifier: 'EDU-3', title: 'Uji' };
 
 describe('denah (layout.json)', () => {
-  it('3 ruang: kantor terbuka EdukasiAI, Mega Class (kosong), Ruang Meeting', () => {
-    expect(layout.rooms.map((r) => r.id).sort()).toEqual(['edu', 'lounge', 'mega']);
+  it('4 ruang: kantor terbuka EdukasiAI, Mega Class, Ruang Meeting, Studio Talent', () => {
+    expect(layout.rooms.map((r) => r.id).sort()).toEqual(['edu', 'lounge', 'mega', 'studio']);
   });
   it('semua meja, kursi, pintu, dan slot berada di dalam kanvas dan di dalam ruang yang benar', () => {
     const inside = (p) => p.x >= 0 && p.x <= layout.canvas.width && p.y >= 0 && p.y <= layout.canvas.height;
@@ -39,9 +39,9 @@ describe('denah (layout.json)', () => {
     expect(roomAt(layout, layout.ownerSeat)?.id).toBe('edu');
     expect(roomAt(layout, layout.ownerDrop)?.id).toBe('edu');
   });
-  it('semua ruang hidup (Mega Class punya 5 meja agent sendiri), dan tiap ruang punya TV (Mega: tepat satu)', () => {
+  it('semua ruang hidup (Mega Class punya 6 meja agent sendiri), dan tiap ruang punya TV (Mega: tepat satu)', () => {
     expect(layout.rooms.filter((r) => !r.live).map((r) => r.id)).toEqual([]);
-    expect(layout.desks.filter((d) => d.room === 'mega').map((d) => d.key).sort()).toEqual(['mc-designer', 'mc-manager', 'mc-qa', 'mc-scriptwriter', 'mc-video-editor']);
+    expect(layout.desks.filter((d) => d.room === 'mega').map((d) => d.key).sort()).toEqual(['mc-admin-publikasi', 'mc-designer', 'mc-manager', 'mc-qa', 'mc-researcher', 'mc-scriptwriter', 'mc-video-editor']);
     const inRoom = (t, r) => t.x >= r.x && t.x + t.w <= r.x + r.w && t.y >= r.y && t.y + t.h <= r.y + r.h;
     for (const r of layout.rooms) expect([layout.board, ...layout.tvs, ...(layout.boards2 ?? [])].some((t) => inRoom(t, r)), r.id).toBe(true);
     const mega = layout.rooms.find((r) => r.id === 'mega');
@@ -384,7 +384,7 @@ describe('office-view server', () => {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) expect((await fetch(`${base}/api/status`, { method })).status).toBe(405);
   });
   it('layout, replay, status, dan halaman utama terlayani', async () => {
-    expect((await (await fetch(`${base}/api/layout`)).json()).rooms).toHaveLength(3);
+    expect((await (await fetch(`${base}/api/layout`)).json()).rooms).toHaveLength(4);
     expect((await (await fetch(`${base}/api/replay`)).json()).events.length).toBeGreaterThan(30);
     expect(await (await fetch(`${base}/api/status`)).json()).toHaveProperty('connected');
     const html = await (await fetch(`${base}/`)).text();
@@ -562,5 +562,22 @@ describe('multi-bridge (dua company)', () => {
     await mb.poll();
     const ev = mb.eventsSince(0).events.filter((e) => e.type === 'agent.state' && e.agentId === 'm1');
     expect(ev.at(-1)).toMatchObject({ state: 'working', division: 'mega' });
+  });
+});
+
+describe('megaOverlayFor (agen Mega ke meja saat tahapnya berjalan)', async () => {
+  const { megaOverlayFor } = await import('../apps/office-view/mega-overlay.mjs');
+  const now = 1_000_000_000_000;
+  it('tahap running: hanya agen tahap itu yang bekerja', () => {
+    const jobs = [{ id: 'MC-9', phase: 'running', stageIndex: 2, stageStartedMs: now - 60_000 }];
+    expect(megaOverlayFor('Video Editor', jobs, [], now)?.identifier).toBe('MC-9');
+    expect(megaOverlayFor('Scriptwriter', jobs, [], now)).toBeNull();
+  });
+  it('tahap basi (melewati batas waktu) tidak dianggap bekerja', () => {
+    expect(megaOverlayFor('Scriptwriter', [{ id: 'MC-2', phase: 'running', stageIndex: 0, stageStartedMs: now - 3 * 3600_000 }], [], now)).toBeNull();
+  });
+  it('render video: Video Editor bekerja; render slide: Designer', () => {
+    expect(megaOverlayFor('Video Editor', [{ id: 'MC-3', phase: 'rendering' }], [{ id: 'MC-3', format: 'video-faceless' }], now)?.title).toMatch(/video/);
+    expect(megaOverlayFor('Designer', [{ id: 'MC-4', phase: 'rendering' }], [{ id: 'MC-4', format: 'carousel' }], now)?.title).toMatch(/slide/);
   });
 });

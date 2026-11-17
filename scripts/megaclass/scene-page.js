@@ -26,12 +26,22 @@
     if (s.type === 'perbandingan') { const side = (x) => '<div class="card"><h3>' + esc(x.title) + '</h3><ul>' + (x.items || []).map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul></div>'; return '<div class="cmp">' + side(d.left) + '<div class="vs">VS</div>' + side(d.right) + '</div>'; }
     if (s.type === 'bar') return '<div class="bars">' + d.bars.map((b) => '<div class="bar" data-v="' + b.value + '"><div class="lb">' + esc(b.label) + '</div><div class="tr"><div class="fl"></div><div class="tx">' + esc(b.text || '') + '</div></div></div>').join('') + '</div>';
     if (s.type === 'ikon') return '<div class="bigicon" style="width:380px;height:380px">' + icon(d.icon) + '</div>' + (d.title ? '<h2 class="ttl small">' + esc(d.title) + '</h2>' : '') + '<div class="calls">' + (d.callouts || []).map((c) => '<div class="call">' + esc(c) + '</div>').join('') + '</div>';
+    if (s.type === 'iso') {
+      const W = 150; const G = 60; const n = d.bars.length; const tot = n * W + (n - 1) * G;
+      const cols = d.bars.map((b, i) => '<div class="col' + (i % 2 ? ' b' : '') + '" data-i="' + i + '" data-v="' + b.value + '" style="left:' + (i * (W + G) - tot / 2).toFixed(0) + 'px;top:' + (-W / 2) + 'px"><div class="ft"></div><div class="ff"></div><div class="fr"></div></div>').join('');
+      const legend = d.bars.map((b, i) => '<div class="lg"><i class="lgdot' + (i % 2 ? ' b' : '') + '"></i><b>' + esc(b.label) + '</b><span>' + esc(b.text || '') + '</span></div>').join('');
+      return '<div class="isowrap"><div class="iso"><div class="isofloor" style="left:' + (-tot / 2 - 40).toFixed(0) + 'px;top:' + (-W / 2 - 40) + 'px;width:' + (tot + 80) + 'px;height:' + (W + 80) + 'px"></div>' + cols + '</div></div><div class="legend">' + legend + '</div>';
+    }
+    if (s.type === 'kubus3d') {
+      const faces = ['f', 'b', 'r', 'l', 't', 'u'].map((k) => '<div class="cf ' + k + '">' + (icon(d.icon) || '<span class="mcmark">MC</span>') + '</div>').join('');
+      return '<div class="s3d"><div class="cube">' + faces + '</div>' + d.nodes.map((t) => '<div class="orb"><div class="orbc">' + esc(t) + '</div></div>').join('') + '</div>' + (d.title ? '<h2 class="ttl small">' + esc(d.title) + '</h2>' : '');
+    }
     if (s.type === 'cta') return '<h1 class="ttl cta">' + wordSpans(d.title) + '</h1>' + (d.subtitle ? '<p class="hsub">' + esc(d.subtitle) + '</p>' : '') + '<div class="ctabox"><div>' + esc(CFG.site) + '</div><div>WhatsApp ' + esc(CFG.whatsapp) + '</div></div>';
     return '';
   }
   const bare = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   scenes.forEach((s, i) => {
-    const el = document.createElement('section'); el.className = 'sc'; el.style.zIndex = String(i + 1);
+    s.idx = i; const el = document.createElement('section'); el.className = 'sc' + (s.type === 'dunia' ? ' dunia' : ''); el.style.zIndex = String(i + 1);
     for (const k of Object.keys(s.pal)) el.style.setProperty('--' + k, s.pal[k]);
     const hl = (s.highlight || []).flatMap((h) => words(h).map(bare)).filter(Boolean);
     const sub = words(s.caption).map((w) => '<span class="sw' + (hl.includes(bare(w)) ? ' h' : '') + '">' + esc(w) + '</span>').join(' ');
@@ -80,13 +90,26 @@
       q(el, '.ttl').forEach((e) => set(e, ease((l - 0.5) / 0.5), 24));
       q(el, '.call').forEach((e, i) => set(e, easeOut((l - 1 - i * 0.7) / 0.45), 30));
     }
+    if (s.type === 'iso') {
+      q(el, '.isowrap').forEach((e) => { e.style.opacity = easeOut(l / 0.4).toFixed(3); });
+      q(el, '.iso').forEach((e) => { e.style.transform = 'rotateX(58deg) rotateZ(' + (45 + Math.sin(l * 0.9) * 7).toFixed(2) + 'deg)'; });
+      q(el, '.col').forEach((c, i) => { const a = easeOut((l - 0.3 - i * 0.35) / 0.9); const h = Number(c.getAttribute('data-v')) / 100 * 340 * a + 2; c.querySelector('.ft').style.transform = 'translateZ(' + h.toFixed(1) + 'px)'; c.querySelector('.ff').style.height = h.toFixed(1) + 'px'; c.querySelector('.fr').style.width = h.toFixed(1) + 'px'; });
+      q(el, '.lg').forEach((e, i) => set(e, easeOut((l - 0.8 - i * 0.3) / 0.45), 24));
+    }
+    if (s.type === 'kubus3d') {
+      q(el, '.cube').forEach((e) => { const a = easeOut(l / 0.7); e.style.transform = 'rotateX(' + (-22 + Math.sin(l * 1.1) * 8).toFixed(2) + 'deg) rotateY(' + (l * 55).toFixed(2) + 'deg) scale(' + (0.6 + 0.4 * a).toFixed(3) + ')'; });
+      q(el, '.orb').forEach((e, i, all) => { const ang = i * 360 / all.length + l * 38; const a = easeOut((l - 0.5 - i * 0.25) / 0.5); e.style.opacity = a.toFixed(3); e.style.transform = 'rotateX(-12deg) rotateY(' + ang.toFixed(2) + 'deg) translateZ(310px) rotateY(' + (-ang).toFixed(2) + 'deg)'; });
+      q(el, '.ttl').forEach((e) => set(e, ease((l - 0.6) / 0.5), 24));
+    }
+    if (s.type === 'dunia' && window.__world) window.__world.show(s.idx, l, s);
     const sw = q(el, '.sw'); const shown = Math.ceil(sw.length * clamp((l - 0.25) / (s.seconds * 0.7)));
     sw.forEach((w, i) => w.classList.toggle('on', i < shown));
   }
   window.__update = (t) => {
+    let duniaOn = false;
     scenes.forEach((s, i) => {
       const vis = t >= s.start && t < s.end + 0.5 && !(i < scenes.length - 1 && t >= scenes[i + 1].start + 0.5);
-      s.el.style.display = vis ? 'block' : 'none'; if (!vis) return;
+      s.el.style.display = vis ? 'block' : 'none'; if (!vis) return; if (s.type === 'dunia') duniaOn = true;
       const l = Math.max(0, t - s.start); const e = i === 0 ? 1 : ease(l / 0.45); const tr = s.transition || 'fade';
       let op = 1; let tf = ''; let fl = 0;
       if (tr === 'fade') op = e;
@@ -96,6 +119,7 @@
       s.el.style.opacity = op.toFixed(3); s.el.style.transform = tf; s.el.querySelector('.flash').style.opacity = fl.toFixed(3);
       anim(s, l);
     });
+    if (!duniaOn && window.__world) window.__world.hide();
   };
   window.__measure = () => {
     const bad = [];

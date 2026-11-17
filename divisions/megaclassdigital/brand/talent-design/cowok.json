@@ -1,0 +1,7 @@
+{
+  "karakter": "cowok",
+  "viewBox": "0 0 560 520",
+  "pivot": { "bahuL": [112, 420], "bahuR": [448, 420], "sikuPanjang": 96, "tanganPanjang": 100 },
+  "wajah": { "pusat": [280, 190], "mata": { "L": [232, 192], "R": [328, 192] }, "mulut": [280, 262] },
+  "catatan": "Rafi: middle-part comma hair bervolume, wajah bersih tanpa beard, tangan gaya kartun membulat (rounded mitten/palm) di semua varian."
+}

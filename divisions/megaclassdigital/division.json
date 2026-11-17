@@ -21,11 +21,24 @@
       "instructionsFile": "agents/manager.md",
       "adapterType": "opencode_local",
       "adapterConfig": {
-        "model": "google/gemini-3.1-flash-lite"
+        "model": "opencode/nemotron-3.5-lightning-free"
       },
-      "envFromDotenv": [
-        "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
-      ]
+      "adapterManagedBy": "manager-failover"
+    },
+    {
+      "key": "researcher",
+      "name": "Researcher",
+      "role": "researcher",
+      "title": "Peneliti Berita Segar",
+      "icon": "telescope",
+      "capabilities": "Mencari 5-8 kandidat berita segar (terbit maksimal 48 jam) yang relevan dengan layanan dan audiens Mega Class; kode memverifikasi tanggal dan URL. Hasilnya bahan Manager dan Scriptwriter.",
+      "instructionsFile": "agents/researcher.md",
+      "reportsToKey": "manager",
+      "adapterType": "claude_local",
+      "adapterConfig": {
+        "model": "claude-haiku-4-5"
+      },
+      "adapterManagedBy": "manager-failover"
     },
     {
       "key": "scriptwriter",
@@ -38,11 +51,9 @@
       "reportsToKey": "manager",
       "adapterType": "opencode_local",
       "adapterConfig": {
-        "model": "google/gemini-3.5-flash"
+        "model": "opencode/deepseek-v4.1-flash-free"
       },
-      "envFromDotenv": [
-        "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
-      ]
+      "adapterManagedBy": "manager-failover"
     },
     {
       "key": "designer",
@@ -55,11 +66,9 @@
       "reportsToKey": "manager",
       "adapterType": "opencode_local",
       "adapterConfig": {
-        "model": "google/gemini-3.5-flash-lite"
+        "model": "opencode/nemotron-3.5-super-vl-free"
       },
-      "envFromDotenv": [
-        "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
-      ]
+      "adapterManagedBy": "manager-failover"
     },
     {
       "key": "video-editor",
@@ -72,11 +81,9 @@
       "reportsToKey": "manager",
       "adapterType": "opencode_local",
       "adapterConfig": {
-        "model": "google/gemini-3.7-flash"
+        "model": "opencode/glm-5.3-flash-free"
       },
-      "envFromDotenv": [
-        "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
-      ]
+      "adapterManagedBy": "manager-failover"
     },
     {
       "key": "qa",
@@ -90,7 +97,8 @@
       "adapterType": "opencode_local",
       "adapterConfig": {
         "model": "opencode/mimo-v2.6-flash-free"
-      }
+      },
+      "adapterManagedBy": "manager-failover"
     }
   ]
 }

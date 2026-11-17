@@ -1,0 +1,144 @@
+{
+  "key": "marketing",
+  "companyName": "Marketing Mega Class Digital",
+  "description": "Divisi marketing Mega Class Digital: artikel SEO/AEO, analisis leads dari Search Console, CS WhatsApp, dan cold reach (email luar negeri, LinkedIn manual, Maps ke WhatsApp). KPI: leads dan uang. Satu ruang dengan Mega Class Digital.",
+  "budgetMonthlyCents": 10000,
+  "defaultAdapterType": "claude_local",
+  "defaultAdapterConfig": {
+    "cwd": "D:\\AI-Memory\\AI-Agent-Office\\workspace\\agent",
+    "timeoutSec": 1500,
+    "engine": "cli",
+    "command": "D:/AI-Memory/AI-Agent-Office/tools/npm-global/claude.cmd",
+    "effort": "medium",
+    "maxTurnsPerRun": 45,
+    "nonInteractivePermissions": "deny"
+  },
+  "sharedProtocolFile": "sop/agent-protocol.md",
+  "agents": [
+    {
+      "key": "manager",
+      "name": "Marketing Manager",
+      "role": "pm",
+      "title": "Kepala Divisi Marketing Mega Class Digital",
+      "icon": "crown",
+      "capabilities": "Memimpin divisi Marketing: menetapkan prioritas mingguan dari KPI (leads dan uang), membagi tugas ke tim artikel, analis, CS, dan cold reach, menyetujui rencana (bukan terbit), melapor ke owner. Tanpa otoritas terbit atau approval.",
+      "instructionsFile": "agents/manager.md",
+      "adapterType": "claude_local",
+      "adapterConfig": {
+        "model": "claude-sonnet-5-5"
+      }
+    },
+    {
+      "key": "researcher",
+      "name": "Researcher Artikel",
+      "role": "researcher",
+      "title": "Peneliti Topik dan SEO Artikel",
+      "icon": "telescope",
+      "capabilities": "Mencari topik artikel berpeluang tinggi dari data (GSC, antrean topik, kompetitor), menyusun brief (kata kunci, maksud pencarian, outline, sumber). Kode memeriksa duplikat topik, slug, dan URL sumber.",
+      "instructionsFile": "agents/researcher.md",
+      "reportsToKey": "manager",
+      "adapterType": "claude_local",
+      "adapterConfig": {
+        "model": "claude-haiku-4-5"
+      }
+    },
+    {
+      "key": "copywriter",
+      "name": "Copywriter Artikel",
+      "role": "general",
+      "title": "Penulis Artikel Bisnis",
+      "icon": "wand",
+      "capabilities": "Menulis artikel dari brief dalam bahasa Indonesia yang natural, memakai skill copywriting dan SEO/AEO, menyimpan sebagai draf ber-ai_generated. Tidak menerbitkan.",
+      "instructionsFile": "agents/copywriter.md",
+      "reportsToKey": "manager",
+      "adapterType": "claude_local",
+      "adapterConfig": {
+        "model": "claude-haiku-4-5"
+      }
+    },
+    {
+      "key": "leads-analyst",
+      "name": "Leads Analyst",
+      "role": "researcher",
+      "title": "Analis Leads dan Search Console",
+      "icon": "radar",
+      "capabilities": "Memantau Google Search Console dan tabel leads; kode menarik data dan menghitung metrik; kamu menarasikan temuan dan rekomendasi untuk laporan harian, mingguan, dan bulanan ke Manager.",
+      "instructionsFile": "agents/leads-analyst.md",
+      "reportsToKey": "manager",
+      "adapterType": "claude_local",
+      "adapterConfig": {
+        "model": "claude-haiku-4-5"
+      }
+    },
+    {
+      "key": "cs-whatsapp",
+      "name": "CS WhatsApp",
+      "role": "general",
+      "title": "Customer Service WhatsApp (menunggu JARVIS)",
+      "icon": "message-square",
+      "capabilities": "Menyusun jawaban awal untuk calon klien yang menghubungi WhatsApp dan mencatat lead; pengiriman nyata lewat JARVIS setelah terhubung. Eskalasi ke owner untuk harga dan keputusan.",
+      "instructionsFile": "agents/cs-whatsapp.md",
+      "reportsToKey": "manager",
+      "adapterType": "claude_local",
+      "adapterConfig": {
+        "model": "claude-haiku-4-5"
+      }
+    },
+    {
+      "key": "prospek-email",
+      "name": "Prospek Email Luar Negeri",
+      "role": "researcher",
+      "title": "Pencari Prospek Email (target luar negeri)",
+      "icon": "mail",
+      "capabilities": "Mengolah daftar prospek dari kode (situs bisnis, audit situs otomatis) menjadi email dingin personal berbahasa Inggris. Pengiriman oleh kode dengan batas harian, jam tenang, dan daftar tolak.",
+      "instructionsFile": "agents/prospek-email.md",
+      "reportsToKey": "manager",
+      "adapterType": "claude_local",
+      "adapterConfig": {
+        "model": "claude-haiku-4-5"
+      }
+    },
+    {
+      "key": "prospek-linkedin",
+      "name": "Prospek LinkedIn",
+      "role": "researcher",
+      "title": "Penyusun Daftar dan Pesan LinkedIn (kirim manual)",
+      "icon": "target",
+      "capabilities": "Menyusun daftar target LinkedIn dan pesan koneksi personal dari data publik yang diberikan; TIDAK mengotomatiskan akun LinkedIn. Owner mengirim manual.",
+      "instructionsFile": "agents/prospek-linkedin.md",
+      "reportsToKey": "manager",
+      "adapterType": "claude_local",
+      "adapterConfig": {
+        "model": "claude-haiku-4-5"
+      }
+    },
+    {
+      "key": "prospek-maps",
+      "name": "Prospek Maps dan WhatsApp",
+      "role": "researcher",
+      "title": "Pencari Prospek Bisnis Lokal (Google Maps ke WhatsApp)",
+      "icon": "globe",
+      "capabilities": "Mengolah daftar bisnis lokal dari Google Places API resmi (tanpa situs atau situs lemah) menjadi pesan WhatsApp pertama yang personal; kirim pertama semi-manual lewat tautan wa.me.",
+      "instructionsFile": "agents/prospek-maps.md",
+      "reportsToKey": "manager",
+      "adapterType": "claude_local",
+      "adapterConfig": {
+        "model": "claude-haiku-4-5"
+      }
+    },
+    {
+      "key": "konsolidator",
+      "name": "Konsolidator Prospek",
+      "role": "general",
+      "title": "Konsolidasi Balasan dan Feedback Prospek",
+      "icon": "database",
+      "capabilities": "Mengonsolidasi balasan dari email, WhatsApp, dan LinkedIn, mengklasifikasi (minat, tanya, tolak, spam), membuat lead dan meneruskan ke CS/owner; opt-out diproses kode.",
+      "instructionsFile": "agents/konsolidator.md",
+      "reportsToKey": "manager",
+      "adapterType": "claude_local",
+      "adapterConfig": {
+        "model": "claude-haiku-4-5"
+      }
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import path from 'node:path';
 import { MEGACLASS_DIR } from './leads.mjs';
 import { DEFAULT_RULES, validatePlan } from './plan-core.mjs';
+import { validate } from '../../schemas/validate.mjs';
 
 export const PLAN_FILE = path.join(MEGACLASS_DIR, 'plan.json');
 
@@ -18,7 +19,13 @@ export function savePlan(items, { file = PLAN_FILE, rules = DEFAULT_RULES, now =
   mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tmp`;
   writeFileSync(tmp, JSON.stringify({ updatedAt: now.toISOString(), items }, null, 2) + '\n');
-  renameSync(tmp, file);
+  // Windows: rename bisa gagal EPERM/EBUSY bila proses lain (Office View, antivirus) sedang membaca berkas. Coba ulang, lalu tulis langsung.
+  // Galat di sini dulu membatalkan tick orkestrator SETELAH tahap dibuat sehingga tahap yang sama dibuat berulang.
+  let done = false;
+  for (let i = 0; i < 6 && !done; i++) {
+    try { renameSync(tmp, file); done = true; } catch (e) { if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100 * (i + 1)); }
+  }
+  if (!done) writeFileSync(file, JSON.stringify({ updatedAt: now.toISOString(), items }, null, 2) + '\n');
   return { saved: true, ...r };
 }
 
@@ -33,5 +40,11 @@ export function summarizePlan(items) {
 export function setPlanStatus(id, status, opts = {}) {
   const items = readPlan(opts.file ?? PLAN_FILE); const it = items.find((x) => x.id === id); if (!it) return false;
   it.status = status;
-  return savePlan(items, { file: opts.file ?? PLAN_FILE, rules: { ...DEFAULT_RULES, maxPerWeek: 99 } }).saved;
+  // Mengganti status SATU butir tidak boleh diblokir galat butir lain (status 'ditunda' di MC-002 pernah membuat semua status macet): validasi hanya butir ini.
+  if (!validate('megaclass-plan', it).ok) return false;
+  const file = opts.file ?? PLAN_FILE; mkdirSync(path.dirname(file), { recursive: true });
+  const body = JSON.stringify({ updatedAt: new Date().toISOString(), items }, null, 2) + '\n'; const tmp = `${file}.tmp`;
+  writeFileSync(tmp, body);
+  try { renameSync(tmp, file); } catch { writeFileSync(file, body); }
+  return true;
 }

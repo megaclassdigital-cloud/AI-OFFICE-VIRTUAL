@@ -54,9 +54,8 @@ function queueBlock(d, reload, pinEl, msg) {
 function publishBlock(d, reload, pinEl, msg) {
   const v = d.publish ?? { settings: { paused: true, platforms: {} }, blocked: [], ledger: [] }; const s = v.settings;
   const setting = async (body) => { msg.textContent = 'Menyimpan…'; const r = await post('/api/owner/megaclass/publish', { ...body, pin: pinEl.value }); msg.textContent = r.ok ? 'Pengaturan tersimpan.' : (r.error ?? 'Gagal.'); if (r.ok) { pinEl.value = ''; reload(); } };
-  const live = (p) => h('button', { type: 'button', onclick: () => setting({ action: 'live', platform: p, value: !s.platforms?.[p]?.live }) }, `${p}: ${s.platforms?.[p]?.live ? 'LIVE (matikan)' : 'mati (nyalakan)'}`);
   return card(h('h4', {}, 'Penerbitan'), h('p', { class: 'sub' }, `Status: ${s.paused ? 'DIJEDA' : 'berjalan'} · jeda ${s.minGapHours ?? 44} jam antar posting per platform · maksimal ${s.maxPerDayPerPlatform ?? 1} per hari. Posting butuh: approve owner + hash cocok + saklar live + tidak dijeda.`),
-    h('div', { class: 'owner-actions' }, h('button', { type: 'button', onclick: () => setting({ action: s.paused ? 'resume' : 'pause' }) }, s.paused ? '▶ Lanjutkan penerbitan' : '⏸ Jeda penerbitan'), live('instagram'), live('tiktok')),
+    h('div', { class: 'owner-actions' }, h('button', { type: 'button', onclick: () => setting({ action: s.paused ? 'resume' : 'pause' }) }, s.paused ? '▶ Lanjutkan penerbitan' : '⏸ Jeda penerbitan')),
     v.next ? h('p', { class: 'sub' }, `Berikutnya diposting: ${v.next.id} → ${v.next.platform}`) : null,
     v.blocked?.length ? h('ul', {}, v.blocked.slice(0, 6).map((b) => h('li', {}, `${b.id} · ${b.platform}: ${b.reasons.join('; ')}`))) : null,
     v.ledger?.length ? h('ul', {}, v.ledger.map((e) => h('li', { class: 'sub' }, `${(e.at ?? '').slice(0, 16).replace('T', ' ')} · ${e.content} · ${e.platform} · ${e.mode} · ${e.status}${e.error ? ' · ' + e.error : ''}`))) : null);
@@ -64,18 +63,13 @@ function publishBlock(d, reload, pinEl, msg) {
 
 function resultsBlock(d, reload, pinEl, msg) {
   const r = d.results ?? { metrics: [], diagnosis: { notes: [] }, experiments: [] };
-  const f = (k) => h('input', { type: 'number', min: '0', placeholder: k, 'aria-label': k, style: 'width:78px' });
-  const content = h('input', { type: 'text', placeholder: 'MC-001', 'aria-label': 'Kode konten', style: 'width:84px' });
-  const platform = h('select', { 'aria-label': 'Platform' }, ['instagram', 'tiktok'].map((p) => h('option', { value: p }, p)));
-  const nums = ['views', 'likes', 'comments', 'shares', 'saves'].map(f);
-  const save = h('button', { type: 'button', onclick: async () => { msg.textContent = 'Menyimpan…'; const body = { content: content.value.trim(), platform: platform.value, pin: pinEl.value }; ['views', 'likes', 'comments', 'shares', 'saves'].forEach((k, i) => { body[k] = nums[i].value; }); const res = await post('/api/owner/megaclass/metrics', body); msg.textContent = res.ok ? 'Metrik tercatat.' : (res.error ?? 'Gagal.'); if (res.ok) { pinEl.value = ''; reload(); } } }, 'Catat metrik');
   const dg = r.diagnosis ?? { notes: [] };
   return card(h('h4', {}, 'Hasil dan eksperimen'),
     h('p', { class: 'sub' }, `Diagnosis kode (${dg.contents ?? 0} konten ber-metrik): ` + (dg.notes?.length ? dg.notes.join(' ') : 'tidak ada anomali.')),
     r.managerNotes ? h('p', { class: 'sub' }, `Catatan Manager (${(r.managerNotes.at ?? '').slice(0, 10)}): ${r.managerNotes.notes}`) : null,
     (r.experiments ?? []).length ? h('ul', {}, r.experiments.map((e) => h('li', {}, chip(e.id), ` variabel ${e.variable} · ${e.measured}/${e.items} terukur · `, e.decided ? e.cells.map((c) => `${c.value}=${c.verdict}`).join(', ') : (e.reason ?? 'belum diputuskan')))) : h('p', { class: 'sub' }, 'Belum ada eksperimen.'),
     (r.metrics ?? []).length ? h('ul', {}, r.metrics.slice(-10).reverse().map((m) => h('li', { class: 'sub' }, `${m.content} · ${m.platform} · views ${m.metrics.views ?? '?'} · suka ${m.metrics.likes ?? '?'} · komentar ${m.metrics.comments ?? '?'} · simpan ${m.metrics.saves ?? '?'} · ${m.source}`))) : h('p', { class: 'sub' }, 'Belum ada metrik. Kolektor membaca TikTok Studio dan Instagram setelah ada konten yang diposting; angka Instagram yang tidak terbaca bisa Anda catat di bawah.'),
-    h('div', { class: 'owner-actions' }, content, platform, nums, save));
+    null);
 }
 
 function planBlock(d) {

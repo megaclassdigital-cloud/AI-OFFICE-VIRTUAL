@@ -1,0 +1,77 @@
+// Kirim draf artikel TERVERIFIKASI ke tabel articles situs sebagai status "review" (tidak terbit). Penerbitan tetap lewat admin situs.
+// Semua yang deterministik diisi kode (scripts/megaweb/core.mjs: slug, meta, status, penanda agen). Login memakai akun agen (RLS: hanya draft/review ber-ai_generated).
+// Pakai: node scripts/marketing/push-draft.mjs <berkas.md> [--dry-run] [--run-id <id>]
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { buildAgentPayload, wordCount } from '../megaweb/core.mjs';
+import { pathToFileURL } from 'node:url';
+import { proposeSchedule } from './schedule.mjs';
+import { enrichPayload, parseMeta } from './enrich.mjs';
+import { humanize, fixPunctuation } from './humanize.mjs';
+
+const ROOT = path.resolve(import.meta.dirname, '../..');
+
+// Murni: berkas markdown draf -> {title, excerpt, content}. Membuang blok JSON-LD, baris penulis/tanggal, dan penanda [perlu sumber] yang tersisa ditolak.
+export function parseDraft(md) {
+  let t = md.replace(/^\uFEFF/, '').replace(/^\s*```json[\s\S]*?```\s*/i, '');
+  const h1 = /^#\s+(.+)$/m.exec(t);
+  if (!h1) throw new Error('draf tanpa judul H1');
+  const title = h1[1].trim();
+  t = t.replace(/^#\s+.+$/m, '').replace(/^\*\*(Penulis|Tanggal|Target):\*\*.*$/gim, '').replace(/^\s*---\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+  const open = (t.match(/\[perlu sumber[^\]]*\]/gi) ?? []).length;
+  const urls = new Set(t.match(/https?:\/\/[^\s)>\]]+/g) ?? []).size;
+  const draftFooter = /Menunggu review|pelengkapan sumber|Versi:\*\*\s*1\.0 \(Draft\)/i.test(t);
+  const perHour = (t.match(/\/\s*jam\b/gi) ?? []).length;
+  const para = t.split(/\n\n/).map((p) => p.trim()).find((p) => p && !p.startsWith('#') && !p.startsWith('-') && p.length > 60) ?? '';
+  const excerpt = para.replace(/[*_`>]/g, '').replace(/\s+/g, ' ').slice(0, 200);
+  return { title, excerpt, content: t, openClaims: open, urls, draftFooter, perHour };
+}
+
+if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('push-draft.mjs')) {
+  const args = process.argv.slice(2);
+  const file = args.find((a) => !a.startsWith('--'));
+  const dry = args.includes('--dry-run');
+  const runId = args[args.indexOf('--run-id') + 1] && args.includes('--run-id') ? args[args.indexOf('--run-id') + 1] : `mkt-${Date.now()}`;
+  if (!file) { console.error('Pakai: node scripts/marketing/push-draft.mjs <berkas.md> [--dry-run]'); process.exit(64); }
+  const d = parseDraft(fs.readFileSync(path.resolve(ROOT, file), 'utf8'));
+  if (d.openClaims > 0) { console.error(`DITOLAK: masih ada ${d.openClaims} klaim [perlu sumber]. Verifikasi dulu.`); process.exit(2); }
+  const env = Object.fromEntries(fs.readFileSync(path.join(ROOT, '.env'), 'utf8').split(/\r?\n/).map((l) => l.match(/^([A-Z0-9_]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
+  const require = createRequire('D:/Website Megaclass/Mega-Class-Digital-Legacy/package.json');
+  const { createClient } = require('@supabase/supabase-js');
+  const s = createClient(env.MEGAWEB_SUPABASE_URL, env.MEGAWEB_SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const login = await s.auth.signInWithPassword({ email: env.MEGAWEB_AGENT_EMAIL, password: env.MEGAWEB_AGENT_PASSWORD });
+  if (login.error) { console.error('LOGIN GAGAL:', login.error.message); process.exit(1); }
+  if (d.urls < 3) { console.error(`DITOLAK: hanya ${d.urls} URL sumber (minimal 3 URL penuh).`); process.exit(2); }
+  if (d.draftFooter) { console.error('DITOLAK: masih ada sisa penanda draf (Menunggu review / pelengkapan sumber).'); process.exit(2); }
+  if (d.perHour > 0) { console.error(`DITOLAK: ${d.perHour} tarif per jam tanpa bukti lokal; hapus atau sumberkan.`); process.exit(2); }
+  const ex = await s.from('articles').select('slug,title,scheduled_at,focus_keyword');
+  if (ex.error) { console.error('baca slug gagal:', ex.error.message); process.exit(1); }
+  const dup = (ex.data ?? []).find((x) => String(x.title).trim().toLowerCase() === d.title.trim().toLowerCase());
+  if (dup) { console.error(`DITOLAK: artikel berjudul sama sudah ada (/${dup.slug}); tidak membuat duplikat.`); process.exit(3); }
+  const sched = proposeSchedule((ex.data ?? []).map((x) => x.scheduled_at));
+  // Anti AI-slop: perbaikan mekanis tanda baca/emoji/nomor subjudul/tebal berlebihan oleh KODE; sisa pola (kata pengisi) dilaporkan.
+  const hz = humanize(d.content);
+  d.content = hz.content; d.excerpt = fixPunctuation(d.excerpt ?? '');
+  d.title = fixPunctuation(d.title);
+  console.log(`anti-slop: skor ${hz.before.score} -> ${hz.after.score}; sisa pengisi: ${hz.after.fillers.map((x) => x.phrase).join(', ') || 'tidak ada'}`);
+  const { payload, check } = buildAgentPayload({ draft: { title: d.title, excerpt: d.excerpt, content: d.content }, runId, existingSlugs: (ex.data ?? []).map((x) => x.slug) });
+  // Pengayaan: kode mengisi sumber/tautan internal/penulis/kategori; meta AI (kalau ada) divalidasi dulu.
+  let rawMeta = null;
+  try { rawMeta = JSON.parse(fs.readFileSync(path.resolve(ROOT, file) + '.meta.json', 'utf8')); } catch {}
+  const enriched = enrichPayload(payload, { meta: rawMeta, existing: ex.data ?? [] });
+  Object.assign(payload, enriched, sched); // jadwal usulan dihitung kode; admin boleh mengubahnya saat menyetujui
+  // Gerbang cek-SEO: aturan yang sama dengan panel admin (lib/seoCheck.js situs). Tidak boleh ada cek berstatus "bad".
+  const { seoChecks } = await import(pathToFileURL('D:/Website Megaclass/Mega-Class-Digital-Legacy/lib/seoCheck.js').href);
+  const checks = seoChecks(payload);
+  for (const c of checks) console.log(`  [${c.status.toUpperCase().padEnd(4)}] ${c.label}${c.detail ? ' — ' + c.detail : ''}`);
+  const bad = checks.filter((c) => c.status === 'bad');
+  if (bad.length && !args.includes('--force')) { console.error('DITOLAK cek SEO: ' + bad.map((c) => c.label).join('; ')); process.exit(2); }
+  console.log(`meta AI: ${rawMeta ? 'dipakai (tervalidasi)' : 'tidak ada, memakai turunan kode'}`);
+  if (!check.ok) { console.error('payload ditolak kode:', check.errors.join('; ')); process.exit(2); }
+  console.log(`judul: ${payload.title}\nslug: ${payload.slug}\nkata: ${wordCount(d.content)}\nstatus: ${payload.status} (terbit: ${payload.is_published})\njadwal usulan: ${sched.scheduled_at}\ntenggat persetujuan: ${sched.approval_deadline}`);
+  if (dry) { console.log('DRY-RUN: tidak ada yang ditulis.'); process.exit(0); }
+  const ins = await s.from('articles').insert(payload).select('id,slug,status').single();
+  if (ins.error) { console.error('INSERT GAGAL:', ins.error.message); process.exit(1); }
+  console.log('terkirim sebagai review:', JSON.stringify(ins.data));
+}

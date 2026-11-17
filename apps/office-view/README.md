@@ -47,3 +47,16 @@ Kontrol presenter: toggle Live/Simulasi, Play/Pause (spasi), kecepatan 1x/2x/4x 
 
 Hanya `GET`, bind `127.0.0.1`, tanpa LLM, tanpa permintaan ke luar 127.0.0.1, `Office Mega Class` tidak disentuh. Lisensi aset: `docs/ui/asset-licenses.md`.
 Bukti: `docs/evidence/U4.L/`. Test: `tests/office-view.test.mjs`.
+
+## Studio Talent (Mega Class)
+
+Ruang `studio` di sebelah kanan Ruang Meeting: kamera, softbox, lampu ON AIR, dan monitor REC. Rafi (cowok) dan Nadia (cewek) adalah karakter berhoodie biru.
+Keadaan dibaca dari `/api/inspect/megaclass` (tanpa endpoint baru, tanpa LLM) lewat `talentEvents()` di `world.js`:
+
+| Data pipeline | Perilaku |
+| --- | --- |
+| Job video bertalent fase `rendering` | **Syuting**: talent berjalan ke tanda, ON AIR menyala, kamera merekam, monitor REC + timer |
+| Tahap Scriptwriter / Video Editor konten bertalent | Bersiap: ke titik naskah |
+| Selain itu | Duduk di bangku tunggu studio |
+
+Job `rendering` yang `pipeline-state.json`-nya tak berubah >40 menit dianggap macet, bukan syuting abadi.

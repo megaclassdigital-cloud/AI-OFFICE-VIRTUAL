@@ -1,6 +1,6 @@
 // planning.mjs — perencanaan konten Mega Class (KODE MURNI): kapan Manager diminta menyusun rencana, konteks yang ia baca,
 // dan penggabungan draf rencana ke rencana resmi (divalidasi plan-core). Manager menyusun; kode yang menerima atau menolak.
-import { DEFAULT_RULES, evaluateExperiment, validatePlan } from './plan-core.mjs';
+import { DEFAULT_RULES, evaluateExperiment, validatePlan, checkSumber } from './plan-core.mjs';
 import { combinedMetrics, diagnose, latestMetrics } from './metrics.mjs';
 import { summarizeLeads } from './leads.mjs';
 
@@ -32,12 +32,15 @@ export function needsPlanning(items, now = new Date(), min = PLANNING.minQueued)
 }
 
 /** Gabungkan draf ke rencana. Draf tidak boleh memakai id yang sudah ada atau status; seluruh rencana divalidasi ulang. */
-export function mergeDraft(existing, draft, rules = DEFAULT_RULES) {
+export function mergeDraft(existing, draft, rules = DEFAULT_RULES, nowMs = Date.now()) {
   if (!Array.isArray(draft) || !draft.length) return { ok: false, errors: ['draf kosong: tulis {"items":[...]} berisi butir rencana'], warnings: [], items: existing };
   const have = new Set(existing.map((i) => i.id)); const errors = [];
   for (const d of draft) { if (have.has(d?.id)) errors.push(`${d.id}: kode sudah dipakai (pakai kode baru berikutnya)`); if (d && d.status && d.status !== 'rencana') errors.push(`${d.id}: status diatur kode, hapus dari draf`); }
+  for (const d of draft) if (d?.format === 'video-faceless' && !d.talent) errors.push(`${d.id}: video-faceless wajib mengisi "talent" (cowok atau cewek; satu video = satu talent; pilihan sepenuhnya Manager)`);
+  errors.push(...checkSumber(draft, nowMs));
   if (errors.length) return { ok: false, errors, warnings: [], items: existing };
-  const merged = [...existing, ...draft.map((d) => ({ ...d, status: 'rencana' }))];
+  // Satu konten = tiga platform sekaligus (keputusan owner 13 Nov 2026): kode menetapkan, Manager tidak memilih platform.
+  const merged = [...existing, ...draft.map((d) => ({ ...d, platforms: ['instagram', 'tiktok', 'threads'], status: 'rencana' }))];
   const r = validatePlan(merged, rules);
   return { ok: r.ok, errors: r.errors, warnings: r.warnings, items: r.ok ? merged : existing };
 }
@@ -76,14 +79,15 @@ export function renderManagerContext({ items, metricRows, leads, now = new Date(
     for (const e of exp) L.push(`- ${e.id} (variabel ${e.variable}, ${e.measured}/${e.items} terukur): ${e.decided ? e.cells.map((c) => `${c.value}=${c.verdict} (n${c.n}, views${c.views}, lead${c.leads})`).join('; ') + ` [dasar: ${e.basis}]` : e.reason ?? 'belum diputuskan'}`);
   }
   L.push(`Aturan kode: maksimal ${DEFAULT_RULES.maxPerWeek} butir per minggu, minimal ${DEFAULT_RULES.minBofuPerWeek} BOFU per minggu, komposisi awal ${Object.entries(DEFAULT_RULES.mix).map(([k, v]) => `${k} ${pct(v)}`).join('/')}, satu variabel per eksperimen.`);
-  if (config?.platforms) L.push(`Platform: ${config.platforms.join(', ')}. video-faceless hanya untuk tiktok (IG Reels butuh MP4; renderer menghasilkan WebM).`);
+  if (config?.platforms) L.push(`Platform: ${config.platforms.join(', ')}. SETIAP konten tayang di ketiganya sekaligus (instagram, tiktok, threads); isi platforms dengan ketiganya, kode juga memaksanya. Video faceless berupa MP4 sehingga ikut ke semua platform.`);
   return L.join('\n');
 }
 const COUNT = ['views', 'likes', 'comments', 'shares', 'saves'];
 
 export function planningDescription({ context, week, ids, files, feedback = null, config = {} }) {
   return [`Susun rencana konten Mega Class untuk minggu ${week}: tepat ${DEFAULT_RULES.maxPerWeek} butir (posting tiap 2 hari), minimal 1 BOFU. Gunakan kode ${ids.join(', ')} (berurutan).`,
-    `Tulis ${files.draft} (UTF-8) berbentuk {"items":[{id, week, platforms, funnel, segment, angle, format, style, cta, hypothesis, experiment?}]} sesuai ${files.schema}. Jangan menulis "status". Satu variabel per eksperimen; hipotesis "kami yakin X menghasilkan Y karena Z".`,
+    `Tulis ${files.draft} (UTF-8) berbentuk {"items":[{id, week, platforms, funnel, segment, angle, format, style, talent (cowok|cewek, wajib untuk video-faceless), cta, sistem, masalahAudiens, tren, sumber:[{judul,url,terbit}], hypothesis, experiment?}]} sesuai ${files.schema}. Jangan menulis "status". Satu variabel per eksperimen; hipotesis "kami yakin X menghasilkan Y karena Z".`,
+    `RISET DULU dengan pencarian web (baca skill marketing-agresif): tren dan masalah audiens saat ini yang berhubungan dengan layanan Mega Class (landing page, CRM, katalog, toko online, LMS, otomasi follow-up). CARA RISET SAMA SEPERTI EdukasiAI: cari lalu BUKA halaman beritanya, ambil tanggal terbit dari halaman itu sendiri, BUANG yang terbit lebih dari 48 jam lalu atau tanpa tanggal, utamakan sumber primer, URL salinan persis (jangan menebak), satu berita untuk satu butir, maksimal 8 pencarian. Bedanya hanya TOPIK: pilih berita yang relevan dengan layanan dan audiens Mega Class (bisnis digital, UMKM/B2B, WhatsApp/marketplace/platform, regulasi atau perubahan alat yang memengaruhi lead dan operasional). Tiap butir wajib mengisi "sumber" ([{judul,url,terbit}] 1-3 butir; KODE menolak bila terbit > 48 jam atau URL tidak terbuka), "sistem", "masalahAudiens", dan "tren". Jangan mengarang; bila tidak ada berita segar yang relevan, tulis di "notes" dan serahkan butir yang lebih sedikit. Gaya edukasi menjelaskan PENTINGNYA sistem itu ("Inilah pentingnya ..."). CTA agresif: follow, like, komen.`,
     `Berpikir kritis: jika diagnosis menunjukkan penurunan, tulis dugaan penyebab BESERTA bukti dari data di bawah dalam "notes" (string) pada objek akar; jika data kurang, tulis "belum cukup data". Satu perubahan variabel per brief berikutnya.`,
     `\n=== DATA (dari kode) ===\n${context}\n=== AKHIR DATA ===`,
     feedback ? `\n${feedback}` : '', `\nSelesai: panggil done sekali dengan ringkasan, lalu berhenti.`].filter(Boolean).join('\n');

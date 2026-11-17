@@ -1,0 +1,138 @@
+{
+  "id": "MC-001",
+  "hook": "Konten kamu sepi bukan karena algoritma.",
+  "story": [
+    "Reach turun sering dituduh karena algoritma.",
+    "Padahal penonton memutuskan dalam 3 detik pertama.",
+    "Pembukaan yang jelas membuat orang bertahan."
+  ],
+  "proof": {
+    "source": "tidak-ada",
+    "needsFromOwner": "Contoh video klien dengan pembukaan sebelum dan sesudah."
+  },
+  "cta": "follow",
+  "video": {
+    "mode": "talent-studio",
+    "talent": "cowok",
+    "scenes": [
+      {
+        "narration": "Konten kamu sepi bukan karena algoritma.",
+        "visual": "Rafi bicara langsung ke kamera di studio malam",
+        "seconds": 4,
+        "studio": {
+          "shot": "cu",
+          "broll": {
+            "kind": "kartu",
+            "title": "Reach turun? Jangan salahkan algoritma dulu.",
+            "sub": "Cek bagian paling awal videomu.",
+            "mark": "algoritma",
+            "after": 4
+          },
+          "mood": "kaget",
+          "gesture": "diam"
+        }
+      },
+      {
+        "narration": "Masalahnya ada di 3 detik pertama.",
+        "visual": "Rafi menunjuk ke layar dengan serius",
+        "seconds": 4,
+        "studio": {
+          "shot": "mcu",
+          "broll": {
+            "kind": "ikon",
+            "icon": "target",
+            "title": "Tiga detik pertama menentukan",
+            "after": 3
+          },
+          "mood": "serius",
+          "gesture": "tegas"
+        }
+      },
+      {
+        "narration": "Kalau pembukaannya lemah, orang langsung geser.",
+        "visual": "Rafi mengangkat bahu",
+        "seconds": 4,
+        "studio": {
+          "shot": "wide",
+          "broll": {
+            "kind": "daftar",
+            "title": "Penonton geser kalau",
+            "items": [
+              "Pembukaan datar",
+              "Masalah tidak jelas",
+              "Terlalu lama ke inti"
+            ],
+            "mark": "geser",
+            "after": 3
+          },
+          "mood": "mikir",
+          "gesture": "dada"
+        }
+      },
+      {
+        "narration": "Pembukaan yang kuat bikin orang berhenti dan nonton.",
+        "visual": "Rafi mengangguk yakin",
+        "seconds": 4,
+        "studio": {
+          "shot": "mcu",
+          "mood": "antusias",
+          "gesture": "angguk"
+        }
+      },
+      {
+        "narration": "Website juga begitu, kesan pertama menentukan.",
+        "visual": "Rafi membuka tangan menjelaskan",
+        "seconds": 4,
+        "studio": {
+          "shot": "wide",
+          "broll": {
+            "kind": "kartu",
+            "title": "Kesan pertama menentukan",
+            "sub": "Berlaku untuk video dan website.",
+            "mark": "pertama",
+            "after": 3
+          },
+          "mood": "senyum",
+          "gesture": "buka"
+        }
+      },
+      {
+        "narration": "Mulai dari satu masalah yang paling nyata.",
+        "visual": "Rafi bicara tenang",
+        "seconds": 4,
+        "studio": {
+          "shot": "cu",
+          "mood": "netral",
+          "gesture": "diam"
+        }
+      },
+      {
+        "narration": "Follow, like, dan komen: pembukaan videomu kuat atau lemah?",
+        "visual": "Rafi menutup dengan senyum",
+        "seconds": 5,
+        "studio": {
+          "shot": "mcu",
+          "broll": {
+            "kind": "pertanyaan",
+            "title": "Pembukaan videomu sekarang?",
+            "choices": [
+              "Sudah kuat",
+              "Masih lemah"
+            ],
+            "after": 4
+          },
+          "mood": "senyum",
+          "gesture": "buka"
+        }
+      }
+    ]
+  },
+  "design": {
+    "headline": "Pembukaan video menentukan",
+    "points": [
+      "Masalah jelas",
+      "Cepat ke inti"
+    ],
+    "caption": "Follow untuk tips berikutnya, like kalau setuju, dan komen: pembukaan videomu kuat atau lemah?"
+  }
+}

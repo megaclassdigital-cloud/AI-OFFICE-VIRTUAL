@@ -40,9 +40,9 @@ export function planPath(layout, from, to) {
 
 export function deskKeyOf(layout, agent) {
   const keys = new Set(layout.desks.map((d) => d.key));
-  const name = (agent.division === 'mega' ? 'mc-' : '') + String(agent.name ?? '').toLowerCase().replace(/s+/g, '-');
+  const name = (agent.division === 'mega' ? 'mc-' : agent.division === 'marketing' ? 'mk-' : '') + String(agent.name ?? '').trim().toLowerCase().replace(/\s+/g, '-');
   if (keys.has(name)) return name;
-  if (agent.division === 'mega') return null; // agent Mega Class tanpa meja sendiri tidak boleh memakai meja EdukasiAI
+  if (agent.division === 'mega' || agent.division === 'marketing') return null; // agent Mega Class tanpa meja sendiri tidak boleh memakai meja EdukasiAI
   const viaRole = layout.roleToDeskKey[String(agent.role ?? '').toLowerCase()];
   return viaRole && keys.has(viaRole) ? viaRole : null;
 }
@@ -54,6 +54,7 @@ function deskOf(world, c) {
 export function homeOf(world, c) {
   const L = world.layout;
   if (c.isOwner) return L.ownerSeat;
+  if (c.talent) return talentHome(world, c);
   const slot = (arr) => arr[c.slot % arr.length];
   if (c.state === 'failed' || c.state === 'alert') return slot(L.bugSlots);
   const desk = deskOf(world, c);
@@ -62,10 +63,21 @@ export function homeOf(world, c) {
   return slot(L.loungeSlots);
 }
 
+export const TALENT_IDS = { cowok: 'talent-cowok', cewek: 'talent-cewek' };
+const TALENT_NAMES = { cowok: 'Rafi', cewek: 'Nadia' };
+/** Titik rumah talent: syuting = di tanda studio, bersiap = di titik naskah, selebihnya kursi tunggu masing-masing. Tanpa layout.studio jatuh ke Lounge. */
+function talentHome(world, c) {
+  const S = world.layout.studio;
+  if (!S) return world.layout.loungeSlots[c.slot % world.layout.loungeSlots.length];
+  if (c.phase === 'shoot') return S.mark;
+  if (c.phase === 'prep') return S.prep;
+  return S.wait?.[c.talent] ?? S.wait?.cowok ?? S.prep;
+}
+
 /** Slot Lounge/Pojok Bug berikutnya yang belum dipakai karakter lain (tidak ada dua karakter menumpuk). */
 function freeSlot(world, c) {
   const n = world.layout.loungeSlots.length;
-  const taken = new Set([...world.chars.values()].filter((o) => o !== c && !o.isOwner).map((o) => o.slot % n));
+  const taken = new Set([...world.chars.values()].filter((o) => o !== c && !o.isOwner && !o.talent).map((o) => o.slot % n));
   for (let k = 1; k <= n; k++) { const idx = (c.slot + k) % n; if (!taken.has(idx)) return idx; }
   return c.slot;
 }
@@ -75,7 +87,7 @@ function ensureChar(world, ev) {
   if (!c) {
     const idx = world.chars.size;
     c = {
-      id: ev.agentId, name: ev.name ?? ev.agentId, role: ev.role ?? '', division: ev.division ?? null, duty: ev.division === 'mega', isOwner: false, sprite: idx % 6, slot: idx,
+      id: ev.agentId, name: ev.name ?? ev.agentId, role: ev.role ?? '', division: ev.division ?? null, duty: false, isOwner: false, sprite: ev.talent ? (ev.talent === 'cewek' ? 2 : 4) : idx % 6, slot: idx, talent: ev.talent ?? null, phase: 'idle',
       deskKey: null, state: 'idle', issue: null, x: 0, y: 0, path: [], queue: [], carry: false, facing: 'down', bubble: null, wait: 0, wander: 6 + (idx % 5), clock: 0, moving: false,
     };
     c.deskKey = deskKeyOf(world.layout, c);
@@ -85,7 +97,7 @@ function ensureChar(world, ev) {
   }
   if (ev.name) c.name = ev.name;
   if (ev.role) c.role = ev.role;
-  if (ev.division) { c.division = ev.division; c.duty = ev.division === 'mega'; }
+  if (ev.division) c.division = ev.division; // agen Mega = agen Paperclip biasa: ke meja hanya saat bekerja, seperti EdukasiAI
   c.deskKey = deskKeyOf(world.layout, c);
   return c;
 }
@@ -121,6 +133,7 @@ const fmtElapsed = (sec) => (sec < 60 ? `${Math.max(1, Math.floor(sec))}d` : `${
 export function thoughtOf(c, t) {
   if (c.isOwner) return '';
   if (c.duty && c.thought && !c.moving) return c.thought;
+  if (c.talent) return c.moving ? (c.phase === 'shoot' ? 'Menuju tanda di studio…' : 'Berjalan…') : c.thought || 'Menunggu take berikutnya';
   const ref = c.issue?.identifier ? ` (${c.issue.identifier})` : '';
   const el = c.since !== undefined ? ` · ${fmtElapsed(t - c.since)}` : '';
   if (c.carry) return `Membawa dokumen${ref} ke rekan`;
@@ -165,11 +178,35 @@ export function applyEvent(world, ev, { instant = false } = {}) {
       else if (ev.state === 'idle' && prev !== 'idle' && !instant) say(world, c, '☕', '', 3);
       break;
     }
+    case 'cleaner.state': { // OB (kode, tanpa LLM): petugas kebersihan yang berpatroli; tidak memakai jalur meja/lounge
+      const c = ensureChar(world, ev);
+      c.cleaner = true; c.duty = false; c.thought = ev.thought ?? ''; c.working = ev.state === 'working'; c.state = ev.state === 'working' ? 'working' : 'idle'; c.issue = ev.issue ?? null;
+      if (c.working && !instant) say(world, c, '🧹', ev.thought ?? 'Membersihkan', 5);
+      break;
+    }
     case 'publisher.state': {
       // Admin Publikasi bukan agen Paperclip: keadaannya dari status.json pekerja (publisherEvent), tetapi geraknya lewat jalur agent.state yang sama.
       const c = ensureChar(world, ev);
       c.duty = true; c.thought = ev.thought ?? '';
       applyEvent(world, { ...ev, type: 'agent.state' }, { instant });
+      break;
+    }
+    case 'talent.state': {
+      // Talent video (Rafi/Nadia): bukan agen Paperclip. Keadaannya dari pipeline Mega (render = syuting), geraknya lewat jalur jalan yang sama.
+      if (!TALENT_IDS[ev.talent]) break;
+      const c = ensureChar(world, { ...ev, division: 'mega' });
+      const prev = c.phase;
+      c.talent = ev.talent; c.duty = false; c.thought = ev.thought ?? '';
+      c.phase = ['shoot', 'prep'].includes(ev.phase) ? ev.phase : 'idle';
+      c.state = c.phase === 'idle' ? 'idle' : 'working'; c.issue = ev.issue ?? null;
+      if (prev !== c.phase || c.since === undefined) c.since = world.t;
+      if (instant) { const h = homeOf(world, c); c.x = h.x; c.y = h.y; c.path = []; c.queue = []; break; }
+      if (prev !== c.phase) {
+        c.path = []; goHome(world, c);
+        if (c.phase === 'shoot') say(world, c, '🎬', 'Action! Syuting dimulai', 5);
+        else if (c.phase === 'prep') say(world, c, '📜', 'Membaca naskah', 4);
+        else say(world, c, '☕', 'Cut! Selesai syuting', 4);
+      }
       break;
     }
     case 'handoff': {
@@ -237,6 +274,11 @@ function runStep(world, c, step) {
   return true;
 }
 
+/** Titik patroli OB: tiga titik di lorong tiap ruang kerja dan lounge. */
+export function patrolPoints(layout) {
+  return (layout.rooms ?? []).filter((r) => ['edu', 'mega', 'marketing', 'lounge'].includes(r.id)).flatMap((r) => [0.2, 0.5, 0.8].map((f) => ({ x: Math.round(r.x + r.w * f), y: r.aisleY })));
+}
+
 export function stepWorld(world, dt) {
   world.t += dt;
   for (const c of world.chars.values()) {
@@ -261,9 +303,17 @@ export function stepWorld(world, dt) {
       if (!instantDone) continue;
       continue;
     }
+    if (c.cleaner) { // OB: tanpa meja, berkeliling ruang EdukasiAI, Mega Class, dan lounge memantau yang tak terpakai
+      const pts = patrolPoints(world.layout); if (!pts.length) continue;
+      c.patrolIdx = ((c.patrolIdx ?? -1) + 1) % pts.length;
+      const to = pts[c.patrolIdx]; c.path = planPath(world.layout, c, to);
+      c.wait = 2.2; if (c.working && !c.bubble) say(world, c, '🧹', c.thought || 'Membersihkan', 3);
+      continue;
+    }
     // Tidak ada tugas: pastikan berada di tempatnya; pose menurut state
     const h = homeOf(world, c);
     if (dist(c, h) > 3) { c.path = planPath(world.layout, c, h); continue; }
+    if (c.talent) { c.facing = 'down'; continue; } // talent selalu menghadap kamera/penonton, tidak berkeliaran ke Lounge
     if (c.state === 'working' || c.state === 'paused' || c.isOwner || (c.duty && c.state === 'idle')) c.facing = 'up';
     else if (c.state === 'idle') {
       c.wander -= dt;
@@ -299,8 +349,8 @@ const STALE_MS = 3 * 60_000;
 const fmtRemain = (ms) => { const m = Math.ceil(ms / 60000); const j = Math.floor(m / 60); return j ? `${j} jam${m % 60 ? ` ${m % 60} menit` : ''}` : `${m} menit`; };
 
 /** Keadaan Admin Publikasi dari /api/inspect/autopost ({status, recent}). Murni: tanpa DOM, tanpa LLM. */
-export function publisherEvent(view, nowMs) {
-  const base = { type: 'publisher.state', agentId: PUBLISHER_ID, name: 'Admin Publikasi', role: 'publikasi', issue: null };
+export function publisherEvent(view, nowMs, who = {}) {
+  const base = { type: 'publisher.state', agentId: PUBLISHER_ID, name: 'Admin Publikasi', role: 'publikasi', issue: null, ...who };
   const s = view?.status;
   const age = s?.at ? nowMs - Date.parse(s.at) : Infinity;
   if (!s || !(age <= STALE_MS)) return { ...base, state: 'failed', reason: 'tidak aktif', thought: 'Tidak menulis status — menunggu dipulihkan pengawas' };
@@ -320,6 +370,41 @@ export function publisherEvent(view, nowMs) {
   return { ...base, state: 'idle', thought };
 }
 
+export const MEGA_PUBLISHER_ID = 'mc-admin-publikasi';
+/** Admin Publikasi Mega Class: bentuk status sama dengan EdukasiAI, agen sendiri di ruang Mega. */
+export const megaPublisherEvent = (view, nowMs) => publisherEvent(view, nowMs, { agentId: MEGA_PUBLISHER_ID, division: 'mega' });
+
+export const OB_ID = 'ob';
+const GB_ = 1024 ** 3;
+/** OB (Office Boy) dari /api/inspect/ob ({status}). Murni. */
+export function obEvent(view, nowMs) {
+  const base = { type: 'cleaner.state', agentId: OB_ID, name: 'OB', role: 'kebersihan', issue: null };
+  const s = view?.status;
+  if (!s || !(nowMs - s.at <= 15 * 60_000)) return { ...base, state: 'idle', thought: 'OB belum melapor; menunggu dipulihkan pengawas' };
+  if (s.phase === 'cleaning') return { ...base, state: 'working', issue: { identifier: 'OB', title: 'membersihkan berkas sementara' }, thought: s.thought ?? 'Membersihkan berkas sementara' };
+  const low = typeof s.freeC === 'number' && s.freeC < 2 * GB_;
+  return { ...base, state: 'idle', thought: low ? `⚠️ Disk C: tinggal ${(s.freeC / GB_).toFixed(1).replace('.', ',')} GB. ${s.thought ?? ''}`.trim() : (s.thought ?? 'Berkeliling memantau berkas yang tak terpakai') };
+}
+
+/**
+ * Dua event talent dari /api/inspect/megaclass ({plan.items, pipeline.jobs, pipeline.stateAtMs}). Murni: tanpa DOM, tanpa LLM.
+ * Syuting = job video bertalent sedang dirender kode (fase 'rendering'); bersiap = tahap Scriptwriter/Video Editor konten itu berjalan; selebihnya istirahat.
+ * Job 'rendering' yang berkasnya tak bergerak >40 menit dianggap macet (orkestrator mati), bukan syuting abadi.
+ */
+export function talentEvents(mega, nowMs) {
+  const items = mega?.plan?.items ?? []; const jobs = mega?.pipeline?.jobs ?? [];
+  const stale = Number.isFinite(mega?.pipeline?.stateAtMs) && nowMs - mega.pipeline.stateAtMs > 40 * 60_000;
+  return Object.entries(TALENT_NAMES).map(([talent, name]) => {
+    const base = { type: 'talent.state', agentId: TALENT_IDS[talent], name, role: 'talent', talent, division: 'mega', issue: null };
+    const mine = jobs.map((j) => ({ j, it: items.find((i) => i.id === j.id) })).filter((x) => x.it?.format === 'video-faceless' && x.it.talent === talent);
+    const shoot = stale ? null : mine.find((x) => x.j.phase === 'rendering');
+    if (shoot) return { ...base, phase: 'shoot', issue: { identifier: shoot.j.id, title: 'syuting' }, thought: `Syuting ${shoot.j.id}: take di studio, kamera merekam (video dirender kode)` };
+    const prep = mine.find((x) => x.j.phase === 'running' && ['scriptwriter', 'video-editor'].includes(x.j.stage));
+    if (prep) return { ...base, phase: 'prep', issue: { identifier: prep.j.id, title: 'persiapan' }, thought: `Bersiap untuk ${prep.j.id}: naskah/storyboard sedang disusun ${prep.j.stage === 'scriptwriter' ? 'Scriptwriter' : 'Video Editor'}` };
+    return { ...base, phase: 'idle', thought: 'Menunggu naskah berikutnya dari Manager' };
+  });
+}
+
 /** Kalimat log berbahasa Indonesia untuk satu event (null = tidak dicatat). */
 export function describeEvent(world, ev, stamp) {
   const nm = (id) => world.chars.get(id)?.name ?? id;
@@ -336,6 +421,12 @@ export function describeEvent(world, ev, stamp) {
       if (ev.state === 'working') return `${hh} Admin Publikasi ${ev.thought.charAt(0).toLowerCase()}${ev.thought.slice(1)}`;
       if (ev.state === 'alert' || ev.state === 'failed' || ev.state === 'paused') return `${hh} Admin Publikasi: ${ev.thought}`;
       return null;
+    case 'talent.state':
+      if (ev.phase === 'shoot') return `${hh} ${ev.name} syuting ${ev.issue?.identifier ?? 'video'} di Studio Talent`;
+      if (ev.phase === 'prep') return `${hh} ${ev.name} bersiap untuk ${ev.issue?.identifier ?? 'video'} (membaca naskah)`;
+      return `${hh} ${ev.name} selesai syuting, istirahat di studio`;
+    case 'cleaner.state':
+      return ev.state === 'working' ? `${hh} OB ${ev.thought.charAt(0).toLowerCase()}${ev.thought.slice(1)}` : null;
     case 'handoff':
       return ev.emoji === '❌' ? `${hh} ${nm(ev.from)} mengembalikan ${ev.issue?.identifier ?? ''} ke ${nm(ev.to)} (revisi)` : `${hh} ${nm(ev.from)} menyerahkan ${ev.issue?.identifier ?? 'dokumen'} ke ${nm(ev.to)}`;
     case 'comment': return ev.excerpt ? `${hh} ${ev.fromOwner ? 'Owner → ' : ''}${nm(ev.agentId)} · ${ev.issue?.identifier ?? 'issue'}: ${ev.excerpt}` : `${hh} komentar baru di ${ev.issue?.identifier ?? 'issue'} (${nm(ev.agentId)})`;

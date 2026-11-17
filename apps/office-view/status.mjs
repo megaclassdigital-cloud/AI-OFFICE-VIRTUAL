@@ -17,6 +17,15 @@ export function lastActivityFromLog(content) {
     if (!line.trim()) continue;
     let o; try { o = JSON.parse(line); } catch { continue; }
     let i = null; try { i = JSON.parse(o.chunk); } catch { continue; }
+    if (i?.type === 'assistant' && Array.isArray(i.message?.content)) {
+      for (const c of i.message.content) {
+        if (c.type === 'tool_use') { const inp = c.input ?? {}; out.push({ ts, kind: 'tool', tool: c.name ?? 'alat', label: String(inp.file_path ?? inp.path ?? inp.pattern ?? inp.command ?? inp.url ?? inp.description ?? '').replace(/\s+/g, ' ').slice(0, 140), status: null }); }
+        else if (c.type === 'text' && c.text?.trim()) out.push({ ts, kind: 'text', tool: 'jawaban', label: c.text.replace(/\s+/g, ' ').trim().slice(0, 160), status: null });
+      }
+      continue;
+    }
+    if (i?.type === 'system' && i.subtype === 'init') { out.push({ ts, kind: 'text', tool: 'sistem', label: 'Claude siap, mulai bekerja', status: null }); continue; }
+    if (i?.type === 'system' && i.subtype === 'hook_started') { out.push({ ts, kind: 'text', tool: 'sistem', label: 'Claude memulai sesi (startup hook)…', status: null }); continue; }
     const part = i?.part;
     if (part?.type === 'tool' || i?.type === 'tool_use') {
       const inp = part?.state?.input ?? {};

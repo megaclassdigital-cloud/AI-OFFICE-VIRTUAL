@@ -19,10 +19,13 @@ export const DEFAULTS = Object.freeze({
   freshHours: 48,                 // umur maksimal berita sejak sumber terbaru
   insightsRefreshHours: 12,       // analitik akun dibaca ulang bila lebih tua dari ini
   breakerFailures: 2,             // gagal berturut-turut (job otomatis terblokir) sebelum berhenti sendiri
-  breakerHours: 6,                // lama berhenti setelah pemutus aktif
+  breakerHours: 6,
+  minFreeMemMB: 450,              // RAM bebas minimum untuk menambah pekerjaan baru (lantai keras 250; dilonggarkan dari 700 pada 15 Nov 2026 bersama giliran bergantian)
+  capacity: { hematMaxPerDay: 1, hematMaxActive: 1, daruratHoldsNewContent: true }, // saat model utama kena limit: scripts/capacity-core.mjs                // lama berhenti setelah pemutus aktif
   autoReleasePlan: true,          // rencana brief otomatis dilepas sendiri (mode tinjau rencana tidak menahannya)
 });
 
+import { capacityGate } from './capacity-core.mjs';
 export const mergeSettings = (user = {}) => ({ ...DEFAULTS, ...user });
 
 const parseWindow = (w) => { const m = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.exec(String(w).trim()); return m ? { a: Number(m[1]) * 60 + Number(m[2]), b: Number(m[3]) * 60 + Number(m[4]) } : null; };
@@ -58,13 +61,17 @@ export function decideAutoBrief(ctx) {
   if (tail.length >= s.breakerFailures && tail.every((x) => x === 'blocked')) return { act: false, code: 'pemutus', reason: `Brief otomatis gagal ${s.breakerFailures}x berturut-turut`, trip: true, retryAtMs: now + s.breakerHours * HOUR };
   if (inQuietHours(s, now)) return { act: false, code: 'jam-tenang', reason: 'Jam tenang (tidak membuat brief)' };
   if ((ctx.awaitingOwner ?? 0) >= s.maxAwaitingOwner) return { act: false, code: 'antrean-owner', reason: `${ctx.awaitingOwner} konten menunggu approval owner (batas ${s.maxAwaitingOwner})` };
+  const cg = capacityGate(ctx.capacity, s.capacity, { maxPerDay: s.maxPerDay });
+  if (!cg.allow) return { act: false, code: cg.code, reason: cg.reason, retryAtMs: cg.retryAtMs ?? null };
+  const maxPerDay = cg.maxPerDay ?? s.maxPerDay;
   const queued = (ctx.awaitingOwner ?? 0) + (ctx.postingWaiting ?? 0);
   if (queued >= s.maxQueued) return { act: false, code: 'antrean-penuh', reason: queueReport(ctx, s) };
   const log = ctx.briefLog ?? [];
   const today = log.filter((e) => localDay(e.atMs, s.utcOffsetMinutes) === localDay(now, s.utcOffsetMinutes)).length;
-  if (today >= s.maxPerDay) return { act: false, code: 'batas-harian', reason: `Batas ${s.maxPerDay} brief otomatis hari ini tercapai` };
+  if (today >= maxPerDay) return { act: false, code: 'batas-harian', reason: `Batas ${maxPerDay} brief otomatis hari ini tercapai${cg.note ? ' (' + cg.note + ')' : ''}` };
   const last = log.length ? Math.max(...log.map((e) => e.atMs)) : 0;
   if (last && now - last < s.minGapMinutes * MIN) return { act: false, code: 'jeda', reason: `Jeda ${s.minGapMinutes} menit antar brief`, retryAtMs: last + s.minGapMinutes * MIN };
+  if (ctx.turn && !ctx.turn.allow) return { act: false, code: 'giliran', reason: ctx.turn.reason };
   return { act: true, code: 'aktif', reason: 'Kantor menganggur dan antrean owner tipis: Manager mengambil inisiatif' };
 }
 
@@ -184,6 +191,9 @@ export function buildAutoBrief({ nowMs, utcOffsetMinutes = 420, insights = null,
 }
 
 /** Hasil job otomatis dari riwayat orkestrator: 'ok' bila selesai, 'blocked' bila terblokir. Hanya job yang briefnya bertanda otomatis. */
+export const LIMIT_BLOCK_RE = /terminal limit|usage limit|hit your .{0,20}limit|limit reached|rate.?limit|quota|kuota|too many requests|429|batas pemakaian/i;
 export function autoOutcomes(history, sinceMs = 0) {
-  return (history ?? []).filter((j) => isAutoBrief(j.brief) && (j.endedMs ?? 0) > sinceMs).sort((a, b) => (a.endedMs ?? 0) - (b.endedMs ?? 0)).map((j) => (j.phase === 'done' ? 'ok' : 'blocked'));
+  // Gagal karena LIMIT/kuota model bukan kegagalan konten: tidak dihitung ke pemutus (15 Nov 2026; dua limit Manager mematikan produksi 6 jam padahal kontennya tidak bermasalah).
+  const byLimit = (j) => j.phase !== 'done' && LIMIT_BLOCK_RE.test(String(j.blockReason ?? ''));
+  return (history ?? []).filter((j) => isAutoBrief(j.brief) && (j.endedMs ?? 0) > sinceMs && !byLimit(j)).sort((a, b) => (a.endedMs ?? 0) - (b.endedMs ?? 0)).map((j) => (j.phase === 'done' ? 'ok' : 'blocked'));
 }

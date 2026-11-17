@@ -1,0 +1,1545 @@
+{
+  "installedAt": "2026-11-16",
+  "roles": {
+    "manager": [
+      "marketing-strategy-pmm",
+      "marketing-context",
+      "marketing-ideas",
+      "marketing-ops",
+      "marketing-demand-acquisition",
+      "launch-strategy",
+      "marketing-psychology",
+      "marketing-skills",
+      "marketing--campaign-plan",
+      "marketing--performance-report",
+      "small-business--marketing-monday",
+      "campaign-analytics"
+    ],
+    "researcher": [
+      "seo-audit",
+      "marketing--seo-audit",
+      "content-strategy",
+      "competitor-alternatives",
+      "marketing--competitive-brief",
+      "aeo",
+      "programmatic-seo",
+      "site-architecture",
+      "marketing-context",
+      "marketing-ideas"
+    ],
+    "copywriter": [
+      "copywriting",
+      "copy-editing",
+      "content-humanizer",
+      "content-production",
+      "content-creator",
+      "marketing--draft-content",
+      "marketing--content-creation",
+      "marketing--brand-review",
+      "aeo",
+      "schema-markup",
+      "marketing-psychology",
+      "brand-guidelines",
+      "social-content",
+      "social-media-manager"
+    ],
+    "leads-analyst": [
+      "campaign-analytics",
+      "analytics-tracking",
+      "marketing--performance-report",
+      "marketing-ops",
+      "ab-test-setup",
+      "page-cro",
+      "form-cro",
+      "signup-flow-cro",
+      "social-media-analyzer",
+      "seo-audit"
+    ],
+    "cs-whatsapp": [
+      "marketing-psychology",
+      "copywriting",
+      "copy-editing",
+      "marketing--email-sequence",
+      "email-sequence",
+      "churn-prevention",
+      "referral-program",
+      "twilio--marketing-promotions-advisor"
+    ],
+    "prospek-email": [
+      "cold-email",
+      "email-sequence",
+      "marketing--email-sequence",
+      "copywriting",
+      "copy-editing",
+      "content-humanizer",
+      "marketing-psychology",
+      "competitor-alternatives",
+      "seo-audit",
+      "page-cro"
+    ],
+    "prospek-linkedin": [
+      "cold-email",
+      "copywriting",
+      "copy-editing",
+      "content-humanizer",
+      "marketing-psychology",
+      "competitor-alternatives",
+      "social-content",
+      "x-twitter-growth"
+    ],
+    "prospek-maps": [
+      "cold-email",
+      "copywriting",
+      "copy-editing",
+      "marketing-context",
+      "seo-audit",
+      "page-cro",
+      "site-architecture",
+      "marketing-ideas",
+      "twilio--marketing-promotions-advisor"
+    ],
+    "konsolidator": [
+      "cold-email",
+      "marketing-psychology",
+      "copy-editing",
+      "campaign-analytics",
+      "marketing-ops",
+      "marketing--performance-report"
+    ]
+  },
+  "skills": [
+    {
+      "name": "ab-test-setup",
+      "origin": "vault",
+      "sourceName": "ab-test-setup",
+      "description": "When the user wants to plan, design, or implement an A/B test or experiment. Also use when the user mentions \"A/B test,\" \"split test,\" \"experiment,\" \"test this change,\" \"variant copy,\" \"multivariate test,\" \"hypothesis,\" \"conversion experiment,\" \"statistical significance,\" or \"test this.\" For tracking implementation, see analytics-tracking.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/sample_size_calculator.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/sample-size-guide.md": "424a9c0bcce1d3c8f3f5e67f94de5fced8320e18f846100b5ef60dd56e631ae7",
+        "references/test-templates.md": "12f1ff81468af6b7b492c2189bf930b9c5f1c9da93f8a1a623bcb3c9c45c7153",
+        "scripts/sample_size_calculator.py": "2d24dd645d52818d33b6d51b77d332b78252894bc7762798845982afe9074987",
+        "SKILL.md": "6a28b10fe37bf3f9a9cf92641aaeee90d0585e443f51ee6f474b5a33ee8b69c2"
+      },
+      "roles": [
+        "leads-analyst"
+      ]
+    },
+    {
+      "name": "ad-creative",
+      "origin": "vault",
+      "sourceName": "ad-creative",
+      "description": "When the user needs to generate, iterate, or scale ad creative for paid advertising. Use when they say 'write ad copy,' 'generate headlines,' 'create ad variations,' 'bulk creative,' 'iterate on ads,' 'ad copy validation,' 'RSA headlines,' 'Meta ad copy,' 'LinkedIn ad,' or 'creative testing.' This is pure creative production — distinct from paid-ads (campaign strategy). Use ad-creative when you ne",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/ad_copy_validator.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/creative-frameworks.md": "0391aced6b644d8478c2319bbd363988fd961375df106affd74d7e8a6af4604f",
+        "references/platform-specs.md": "0cc160ce1794114de21afe080e3403fed90286b7dfbbcefb6a124cb652ae8807",
+        "scripts/ad_copy_validator.py": "e1454cbd9e053a2944a130600dee60f4973f9b931253a55b05dc39497ef093c7",
+        "SKILL.md": "9fac670f9f2f56353afe175cfccbc40c511bf13fd833a98ffad8ed5f61c8fa17"
+      },
+      "roles": []
+    },
+    {
+      "name": "aeo",
+      "origin": "vault",
+      "sourceName": "aeo",
+      "description": "Answer Engine Optimization (AEO) skill — optimize content to be cited by AI language models (ChatGPT, Perplexity, Claude, Gemini, Mistral) as authoritative sources. Distinct from SEO — AEO optimizes for citation in LLM-generated responses, not search rankings. Use when planning content for AI-first search audiences, auditing existing content for E-E-A-T signals, tracking which pages get cited by w",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/aeo_audit.py",
+          "caps": [
+            "net"
+          ]
+        },
+        {
+          "file": "scripts/aeo_optimizer.py",
+          "caps": [
+            "tulis-berkas"
+          ]
+        },
+        {
+          "file": "scripts/citation_tracker.py",
+          "caps": [
+            "tulis-berkas"
+          ]
+        }
+      ],
+      "files": {
+        ".claude-plugin/plugin.json": "7db25fc3a67893cd246c3c97068fc1944fdc2d3bb25db48eb0af640e2fe73fed",
+        "references/aeo_eeat_canon.md": "fdaef842a209b60771e5f9cb0e6c714253f5d406402e92836599413f8a240158",
+        "references/aeo_vs_seo.md": "0b2911cc210a4bf56a569c892dfc9545e99d53f1154bae6748ff5e494414b331",
+        "references/bot_access_and_monitoring.md": "365fe07859ea244ceb0015378be4cb13e7cfe73e473f989d072c5fb61a9058cf",
+        "references/extractable_content_patterns.md": "c9990cca0e4149343aef725ff8d33acfb762729a3915226534fc17efc5d64aa0",
+        "references/llm_citation_patterns.md": "ab68b2dfc20c9cf85332c5d2b1b7c21848506cea846cdb689efc549e11a2366f",
+        "scripts/aeo_audit.py": "1e4bfa37bb51b571c7d7235cd8a7cb4e4f01d3f4a308c6f85b5352c9b2ff1844",
+        "scripts/aeo_optimizer.py": "e142dfb3531b13658487688d9961cfaf17894aa3c8cff9a2d2a0a0ff194b6505",
+        "scripts/citation_tracker.py": "8ab7d9e76fefae0f9f882896c4ef54bfa93c387a8dc89203ec9fde63612371b5",
+        "SKILL.md": "5d14bc868fe6579ac1e3dfd548e77ca1fe8608f6727f2a769f75e608f687f5e5"
+      },
+      "roles": [
+        "researcher",
+        "copywriter"
+      ]
+    },
+    {
+      "name": "analytics-tracking",
+      "origin": "vault",
+      "sourceName": "analytics-tracking",
+      "description": "Set up, audit, and debug analytics tracking implementation — GA4, Google Tag Manager, event taxonomy, conversion tracking, and data quality. Use when building a tracking plan from scratch, auditing existing analytics for gaps or errors, debugging missing events, or setting up GTM. Trigger keywords: GA4 setup, Google Tag Manager, GTM, event tracking, analytics implementation, conversion tracking, t",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/tracking_plan_generator.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/debugging-playbook.md": "5072b66131129f6bb9dd8fd7a7b58719747985a63d23e0ff3d57b68cedae8450",
+        "references/event-taxonomy-guide.md": "dc2ffc2773d2f9150174c0136a916516bb1d3f0ded0526b39ab2a8ec9d443242",
+        "references/gtm-patterns.md": "82d8a5b0529eb9289e561127220168f3ee0b3afebca61702e92bb02935bb8740",
+        "scripts/tracking_plan_generator.py": "e5c9b15273a1f8a9c4230de1356b1c5bcea3b741a6484d9d978c75c9da412e25",
+        "SKILL.md": "6da52430dbd7716c456e7048d659ba1e889820e3f496cc2f2c06db6fef6cb5b1"
+      },
+      "roles": [
+        "leads-analyst"
+      ]
+    },
+    {
+      "name": "app-store-optimization",
+      "origin": "vault",
+      "sourceName": "app-store-optimization",
+      "description": "App Store Optimization (ASO) toolkit for researching keywords, analyzing competitor rankings, generating metadata suggestions, and improving app visibility on Apple App Store and Google Play Store. Use when the user asks about ASO, app store rankings, app metadata, app titles and descriptions, app store listings, app visibility, or mobile app marketing on iOS or Android. Supports keyword research ",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/ab_test_planner.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/aso_scorer.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/competitor_analyzer.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/keyword_analyzer.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/launch_checklist.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/localization_helper.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/metadata_optimizer.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/review_analyzer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "assets/aso-audit-template.md": "a660f94b2e464825a82e0edb5e9151bb795669114fd204b1c3db4a54967ed061",
+        "expected_output.json": "c61b26c67630c870382624aaa924c277b5abbc0a9d06d4e3101d6ec86e7b2cd3",
+        "HOW_TO_USE.md": "afbba462c4887cace1d71c3cbf33c292e97d7d1895748961206b988c67e01ceb",
+        "README.md": "8171aaee31f242f9569baba827e13a4a26e33313541dda3caad791ac3a815c0e",
+        "references/aso-best-practices.md": "8c3d19a38866de3bec76ab3842d3ee57e10170528868b0f2d1b82c8e3a3f347c",
+        "references/keyword-research-guide.md": "4d54ee97b67f4ceedb4eeb98088d4f564eb076a0a6696a47d76e7811318f3bad",
+        "references/platform-requirements.md": "04fa8de94c91ea8056100db3adae11c091857cc7ff1d5db1867642d520cb9849",
+        "sample_input.json": "829f4973f9112cead882bb37c97ac6906500fd63b180413eb640abd80c96e922",
+        "scripts/ab_test_planner.py": "0a86802d03088ded5bdebed0ff193bdfc180535d4602030ea3f38fa507051277",
+        "scripts/aso_scorer.py": "5611fc4c7c619c2d924a25c631849386d2e58e87ed6b4c03c987503635b1454f",
+        "scripts/competitor_analyzer.py": "7a7b14cbb99581af594b99dffdf18965ee6954cea1d104b97a671137fd6efd12",
+        "scripts/keyword_analyzer.py": "9cbd96ff9c84e570a8752de7d86edaa9b4d692c96f68265dd57cb6753593643b",
+        "scripts/launch_checklist.py": "1c504841f8e35c868164d42b82c5e7bebfd67e77dab7a56b34268c1a84578249",
+        "scripts/localization_helper.py": "ffa2a8cc53054db37205db0cfec79f0c0584d5e3fb6578f9612cf72a37640a25",
+        "scripts/metadata_optimizer.py": "556dcb65ff8005b95c8742f2144bff0ffb4558524566b3ec18a3c72fa7c3aa03",
+        "scripts/review_analyzer.py": "63b7cc478d00ac431f509a3b9e19d3df12d9e386efb29844be7a346119c424eb",
+        "SKILL.md": "625518bc7643b783a0e9de88b072f15c8e8b4013edc89d271e4a35ccbeeff0e8"
+      },
+      "roles": []
+    },
+    {
+      "name": "brand-guidelines",
+      "origin": "vault",
+      "sourceName": "brand-guidelines",
+      "description": "When the user wants to apply, document, or enforce brand guidelines for any product or company. Also use when the user mentions 'brand guidelines,' 'brand colors,' 'typography,' 'logo usage,' 'brand voice,' 'visual identity,' 'tone of voice,' 'brand standards,' 'style guide,' 'brand consistency,' or 'company design standards.' Covers color systems, typography, logo rules, imagery guidelines, and t",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "references/brand-identity-and-framework.md": "074b2b2491e4a87b72274dc5fbffd8a81271b3b39df08d8805bebffb4c1cf8ff",
+        "SKILL.md": "82a1f8d5c5ceef5b48e9a5e643ca130c6c491f0452632b515dad91f494b3e793"
+      },
+      "roles": [
+        "copywriter"
+      ]
+    },
+    {
+      "name": "campaign-analytics",
+      "origin": "vault",
+      "sourceName": "campaign-analytics",
+      "description": "Analyzes campaign performance with multi-touch attribution, funnel conversion analysis, and ROI calculation for marketing optimization. Use when analyzing marketing campaigns, ad performance, attribution models, conversion rates, or calculating marketing ROI, ROAS, CPA, and campaign metrics across channels.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/attribution_analyzer.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/campaign_roi_calculator.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/funnel_analyzer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "assets/ab_test_template.md": "62cd20503bce8de5860a5444be610da1052e61b4a1ca6ee260c87dc07d61d82d",
+        "assets/campaign_report_template.md": "3dfafe9183d38490ee4c53c0c7732c884c757274149fecf3f6e0640093bda416",
+        "assets/channel_comparison_template.md": "d27b3e53efe41ec0b5b91f0f48f2539d389a8bfb937c0c1d3753cc68975362ab",
+        "assets/expected_output.json": "0a08cf9178996ca2551205479178dbe9a9d02d4b76657812706b4971c203cd63",
+        "assets/sample_campaign_data.json": "ca0161d33121dd2e5ab03583eb13df0fed8495c473b0a05cc2e58cbd98622f7d",
+        "references/attribution-models-guide.md": "ab597d830ce1eb96932c6077332aefaeb59fb1859ac89d05fcfd3386232a349d",
+        "references/campaign-metrics-benchmarks.md": "5759ef306f31eec228db7ba30bbabefe6a934248fc4badf1856dd49d043d52ac",
+        "references/funnel-optimization-framework.md": "5758c5cbee2151fb28ad03b882b3ee81c4401cde9470c839213d05dadd220d99",
+        "scripts/attribution_analyzer.py": "11689dd0a06cd85ea37351b87b839840fa0e2f12f81434a2ad6dcbc78649ab9a",
+        "scripts/campaign_roi_calculator.py": "407a546bbbd11301f62ec783e9a38e4dc1e901b4c5530826f3e8b1d9aa4ef5ac",
+        "scripts/funnel_analyzer.py": "20edaaf027a4d8c779fddb7b9639ccb74aef4768332e35ee4d87df74eaaa87f9",
+        "SKILL.md": "55771c2e0c36c41e272deae68e6099384f6a2219316274d2c2c7e3a033239caf"
+      },
+      "roles": [
+        "manager",
+        "leads-analyst",
+        "konsolidator"
+      ]
+    },
+    {
+      "name": "churn-prevention",
+      "origin": "vault",
+      "sourceName": "churn-prevention",
+      "description": "Reduce voluntary and involuntary churn through cancel flow design, save offers, exit surveys, and dunning sequences. Use when designing or optimizing a cancel flow, building save offers, setting up dunning emails, or reducing failed-payment churn. Trigger keywords: cancel flow, churn reduction, save offers, dunning, exit survey, payment recovery, win-back, involuntary churn, failed payments, cance",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/churn_impact_calculator.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/cancel-flow-playbook.md": "b589ee1c4e8b26c4cb2467237e9a832f9cdacbb660c67ddd381d329e03eac285",
+        "references/dunning-guide.md": "b5f9311eaa7d51aaec6cc97c7caa40f867008aad2f172faa92045d9a26adb235",
+        "scripts/churn_impact_calculator.py": "5759cb2fdc2c63bbe70feb06a31e7bcd34737dd1a231c3a749a936904ac7435b",
+        "SKILL.md": "2b1bb6cc4cec8e230abe1a9762d362c04794556625de614bfc1cdb4b1258245d"
+      },
+      "roles": [
+        "cs-whatsapp"
+      ]
+    },
+    {
+      "name": "cold-email",
+      "origin": "vault",
+      "sourceName": "cold-email",
+      "description": "When the user wants to write, improve, or build a sequence of B2B cold outreach emails to prospects who haven't asked to hear from them. Use when the user mentions 'cold email,' 'cold outreach,' 'prospecting emails,' 'SDR emails,' 'sales emails,' 'first touch email,' 'follow-up sequence,' or 'email prospecting.' Also use when they share an email draft that sounds too sales-y and needs to be humani",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/email_sequence_analyzer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/deliverability-guide.md": "c6d74c55dfc2c2419c65ceb8e700478e02c9977f12478f5e35b6aefe8a8234d4",
+        "references/follow-up-playbook.md": "61458294b2cbfce635273677dd253ae937ddc5fd5e596bd0573e71880461751f",
+        "references/frameworks.md": "5694d563dadbfc8727c6b6d804da87837f757f050c4e96685fb7a2fd56879e05",
+        "scripts/email_sequence_analyzer.py": "24ec0d0c6c19c210626c410c4043eaadc1c76e47755ec3cc1a604523533c419a",
+        "SKILL.md": "3a5a0fe40963a4ed63b824e80d23e33ccff15a81d72b9d516637a592099ba5b9"
+      },
+      "roles": [
+        "prospek-email",
+        "prospek-linkedin",
+        "prospek-maps",
+        "konsolidator"
+      ]
+    },
+    {
+      "name": "competitor-alternatives",
+      "origin": "vault",
+      "sourceName": "competitor-alternatives",
+      "description": "When the user wants to create competitor comparison or alternative pages for SEO and sales enablement. Also use when the user mentions 'alternative page,' 'vs page,' 'competitor comparison,' 'comparison page,' '[Product] vs [Product],' '[Product] alternative,' 'competitive landing pages,' 'switch from competitor,' or 'comparison content.' Covers four formats: singular alternative, plural alternati",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/comparison_matrix_builder.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/content-architecture.md": "0040a67131fbd4f0c38d2427cb2b12c4b4f716270ab32b99ba2b54ca8c440e50",
+        "references/templates.md": "3f5e8022f3fe57bfbea5524a0a6f0525bacd73844f0615015f52461fa8e069e1",
+        "scripts/comparison_matrix_builder.py": "4a42bef1b94d1eebdd4c3906aec42fec1436b67e4e3a9f3ee6f2b6b74fd42f77",
+        "SKILL.md": "fcb3e94c1b459f56985911dd5842ee59ba6c083f5af075bd6e97b2b1d49142fb"
+      },
+      "roles": [
+        "researcher",
+        "prospek-email",
+        "prospek-linkedin"
+      ]
+    },
+    {
+      "name": "content-creator",
+      "origin": "vault",
+      "sourceName": "content-creator",
+      "description": "Deprecated redirect skill that routes legacy 'content creator' requests to the correct specialist. Use when a user invokes 'content creator', asks to write a blog post, article, guide, or brand voice analysis (routes to content-production), or asks to plan content, build a topic cluster, or create a content calendar (routes to content-strategy). Does not handle requests directly — identifies user ",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "assets/content_calendar_template.md": "08d6ec532a5c11aad0aacb441168e4a060bcab2820a1eae21578c8f91eb7a3d6",
+        "examples/brand_voice_analysis_example.md": "6c89845d2b08a0789eedf7e968cf5f0816a4dd9cb8ac5778270605026387f237",
+        "examples/seo_optimization_example.md": "6492d175c8d0beb1260cc6083a268d092a74dee7bb73d62a9790df151bbd34e8",
+        "references/analytics_guide.md": "5e888daeab675f5a88bcb08374877b730e81f029030cc4f74b1be7e64e69eb4f",
+        "references/brand_guidelines.md": "133db014daa13d0032faa38e044344e4b3b2d6012a5ad55513fa1c548882378a",
+        "references/content_frameworks.md": "432e11b061b40f36d1ae371525036713e25fe0c82e086eea176bfc299c73062e",
+        "references/social_media_optimization.md": "f2bdb3e3cc882a6a2a5527d96954a3de864108ba2f087f92ec3f0b463f87c1e3",
+        "SKILL.md": "c001fd2291ee5c6053e84405db716a3970c21436f76eb8ad8027ee1341bb34d6"
+      },
+      "roles": [
+        "copywriter"
+      ]
+    },
+    {
+      "name": "content-humanizer",
+      "origin": "vault",
+      "sourceName": "content-humanizer",
+      "description": "Makes AI-generated content sound genuinely human — not just cleaned up, but alive. Use when content feels robotic, uses too many AI clichés, lacks personality, or reads like it was written by committee. Triggers: 'this sounds like AI', 'make it more human', 'add personality', 'it feels generic', 'sounds robotic', 'fix AI writing', 'inject our voice'. NOT for initial content creation (use content-p",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/humanizer_scorer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/ai-tells-checklist.md": "168347a5cc6bb812e34baad176ca596e4357ba51f6ba27c27f6d907fac873767",
+        "references/voice-techniques.md": "a6e94b6b74bcd29d74fba05818333ad03efa078fae2862e2c367072d6d3b49c0",
+        "scripts/humanizer_scorer.py": "2f8a116253c3a22b735c29ade664405d5980dc538d84acf0f7a3e008f6d381fb",
+        "SKILL.md": "b5fc2069f0e68ab28ecc81b545f2486c9517592838a44b6709f4e4fd069db712"
+      },
+      "roles": [
+        "copywriter",
+        "prospek-email",
+        "prospek-linkedin"
+      ]
+    },
+    {
+      "name": "content-production",
+      "origin": "vault",
+      "sourceName": "content-production",
+      "description": "Full content production pipeline — takes a topic from blank page to published-ready piece. Use when you need to execute content: write a blog post, article, or guide end-to-end. Triggers: 'write a post about', 'draft an article', 'create content for', 'help me write', 'I need a blog post'. NOT for content strategy or calendar planning (use content-strategy). NOT for repurposing existing content (u",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/brand_voice_analyzer.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/content_quality_gates.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/content_scorer.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/seo_optimizer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/ai-citation-readiness.md": "c3fcbee59d9630d52333c14d071ba6d6b81912064c050aa2e063ab82d23cc681",
+        "references/content-brief-guide.md": "b2e177acea1ab91fd95fc7e4de788edfe049a61a6c80501e22f53911f6c736a2",
+        "references/content-templates.md": "b6fce0d2dfc8f32adf1b536650b8ac7986a30eedad2797a9e813f0766aa70713",
+        "references/optimization-checklist.md": "b67b53d188b6da3071d6b502f30edb17c6d0ddf6c392e8f7168b908ad2cc65a7",
+        "scripts/brand_voice_analyzer.py": "3410d878645fe2cfba5569a471ab48a7fab5a9a35807cf9055faa30e611d7e9e",
+        "scripts/content_quality_gates.py": "923cc092fd188176d0480c5d7b5d24689b88e61db9cd4676db5871c5626b5e23",
+        "scripts/content_scorer.py": "f3c905a939d4a6eec5fb2bae5c47de595539a6ad1b2ae1a521d96acc4eec0f87",
+        "scripts/seo_optimizer.py": "863d33e5d66618787056a1a919d1cfdbeaefa9ec804c7e6dabad2c700ea00ba2",
+        "SKILL.md": "7af48b71f1a82b8cf3318f77735b9e7aedd99d74e546d319a1a4a450c439c2a2",
+        "templates/content-brief-template.md": "0254859e890ea6b0f85137073f977787f98067bdb9093d9d5d4753fbc4f45fa6"
+      },
+      "roles": [
+        "copywriter"
+      ]
+    },
+    {
+      "name": "content-strategy",
+      "origin": "vault",
+      "sourceName": "content-strategy",
+      "description": "When the user wants to plan a content strategy, decide what content to create, or figure out what topics to cover. Also use when the user mentions \\\"content strategy,\\\" \\\"what should I write about,\\\" \\\"content ideas,\\\" \\\"blog strategy,\\\" \\\"topic clusters,\\\" or \\\"content planning.\\\" For writing individual pieces, see copywriting. For SEO-specific audits, see seo-audit.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/topic_cluster_mapper.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/content-strategy-reference.md": "90c7ec5cdc183211035dd23cf76eda61384cacb0847060196e6cffe60fa7afbb",
+        "scripts/topic_cluster_mapper.py": "ce50c85fae85d4f0aff4b2811878c9e360e95b7ae0d09a9d877b2abe07e4e365",
+        "SKILL.md": "5db5b21d3f5be33e0980d2e037a1078f4d9ce9e0376c8e444d4a6414df792b89"
+      },
+      "roles": [
+        "researcher"
+      ]
+    },
+    {
+      "name": "copy-editing",
+      "origin": "vault",
+      "sourceName": "copy-editing",
+      "description": "When the user wants to edit, review, or improve existing marketing copy. Also use when the user mentions 'edit this copy,' 'review my copy,' 'copy feedback,' 'proofread,' 'polish this,' 'make this better,' or 'copy sweep.' This skill provides a systematic approach to editing marketing copy through multiple focused passes.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/ai_content_detector.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/readability_scorer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/ai-detection-patterns.md": "ca3aa403df128a44cbd81b166aac3f3839fc309ceefd36d729cb1da79b0dd287",
+        "references/plain-english-alternatives.md": "c52c65d824b5e1b9b420467b3c85f1ee3d663b1cbbf98dee6df5bffa0e686277",
+        "scripts/ai_content_detector.py": "1b5aab7a9647389b3fd38bc42075461bac843e1d8d863dac1004a0e66f039c51",
+        "scripts/readability_scorer.py": "8ef4d536aa2e8157d5f6267031b9597764abffb785abe680fe9fa091e904e459",
+        "SKILL.md": "880e2eb160ed8fbdb58ecdcfa422942d7314f3a9a5ab7479c4489467d94f10b2"
+      },
+      "roles": [
+        "copywriter",
+        "cs-whatsapp",
+        "prospek-email",
+        "prospek-linkedin",
+        "prospek-maps",
+        "konsolidator"
+      ]
+    },
+    {
+      "name": "copywriting",
+      "origin": "vault",
+      "sourceName": "copywriting",
+      "description": "When the user wants to write, rewrite, or improve marketing copy for any page — including homepage, landing pages, pricing pages, feature pages, about pages, or product pages. Also use when the user says \\\"write copy for,\\\" \\\"improve this copy,\\\" \\\"rewrite this page,\\\" \\\"marketing copy,\\\" \\\"headline help,\\\" or \\\"CTA copy.\\\" For email copy, see email-sequence. For popup copy, see popup-cro.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/headline_scorer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/copy-frameworks.md": "a67817cd9243bd6dffb972191a212e3c0e6e98d23ec87a99fe0007bcf5541e38",
+        "references/natural-transitions.md": "9df8620e1beb8dd68b9193476039ca1180531dc58383264f80900f82ed3e06d5",
+        "scripts/headline_scorer.py": "425260495cd9d5493ebc49028e5a21bdf87588d387c04ea329c78777ae08ca1a",
+        "SKILL.md": "648b3a11d0221f7e4fb0c8cb1cf7d54535111a9a08b74a0118e1744fc6d17290"
+      },
+      "roles": [
+        "copywriter",
+        "cs-whatsapp",
+        "prospek-email",
+        "prospek-linkedin",
+        "prospek-maps"
+      ]
+    },
+    {
+      "name": "email-sequence",
+      "origin": "vault",
+      "sourceName": "email-sequence",
+      "description": "When the user wants to create or optimize an email sequence, drip campaign, automated email flow, or lifecycle email program. Also use when the user mentions \"email sequence,\" \"drip campaign,\" \"nurture sequence,\" \"onboarding emails,\" \"welcome sequence,\" \"re-engagement emails,\" \"email automation,\" or \"lifecycle emails.\" For in-app onboarding, see onboarding-cro.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/sequence_analyzer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/email-sequence-playbook.md": "03a0f465970fe0f9f986d88c28e92ffc4403eecf368eef4ab95d423a7fdb9ad7",
+        "scripts/sequence_analyzer.py": "95bb012a1b120e9d84f0a44fa77d40a5fd67b80c3adb942becb78ba23d9f68fc",
+        "SKILL.md": "b7de9aaede71eda0c4921337a1d18d6ad93316ad8e8ca60d9306b9552464ec05"
+      },
+      "roles": [
+        "cs-whatsapp",
+        "prospek-email"
+      ]
+    },
+    {
+      "name": "form-cro",
+      "origin": "vault",
+      "sourceName": "form-cro",
+      "description": "When the user wants to optimize any form that is NOT signup/registration — including lead capture forms, contact forms, demo request forms, application forms, survey forms, or checkout forms. Also use when the user mentions \"form optimization,\" \"lead form conversions,\" \"form friction,\" \"form fields,\" \"form completion rate,\" or \"contact form.\" For signup/registration forms, see signup-flow-cro. For",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/form_field_analyzer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/form-cro-playbook.md": "860ce0846ebb2506a83520c1b509aacd13343659eca5cba21e552204ec213456",
+        "scripts/form_field_analyzer.py": "a5fc87cc3ae4b193175ac1426c4c60b030dc0699aa1b0c197067972068b4d0cf",
+        "SKILL.md": "8ec450fde9d9f2478c338098c6a1ee91801c311de936a45839ce06c7b61728c8"
+      },
+      "roles": [
+        "leads-analyst"
+      ]
+    },
+    {
+      "name": "free-tool-strategy",
+      "origin": "vault",
+      "sourceName": "free-tool-strategy",
+      "description": "When the user wants to build a free tool for marketing — lead generation, SEO value, or brand awareness. Use when they mention 'engineering as marketing,' 'free tool,' 'calculator,' 'generator,' 'checker,' 'grader,' 'marketing tool,' 'lead gen tool,' 'build something for traffic,' 'interactive tool,' or 'free resource.' Covers idea evaluation, tool design, and launch strategy. For pure SEO content",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/tool_roi_estimator.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/launch-playbook.md": "ffb8abb318016b99ae2e9b0dabe54e08b5af3e04ae0fc18cd8e0ffb87184b677",
+        "references/tool-types-guide.md": "57e932e2b7f9d2a4b98854f92d122e708e2bbfa2045a1bd5e53c6ca2630ae103",
+        "scripts/tool_roi_estimator.py": "4370a4070eed8648be1511a9ebe5e346a9edcdda6fe2215c210b8a8e9a245f29",
+        "SKILL.md": "c3edd138b08d30ec91abdf00a7a049f2fcb36a2399bb1b55ba4c4147640ded97"
+      },
+      "roles": []
+    },
+    {
+      "name": "launch-strategy",
+      "origin": "vault",
+      "sourceName": "launch-strategy",
+      "description": "When the user wants to plan a product launch, feature announcement, or release strategy. Also use when the user mentions 'launch,' 'Product Hunt,' 'feature release,' 'announcement,' 'go-to-market,' 'beta launch,' 'early access,' 'waitlist,' 'product update,' 'GTM plan,' 'launch checklist,' or 'launch momentum.' This skill covers phased launches, channel strategy, and ongoing launch momentum.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/launch_readiness_scorer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/launch-frameworks-and-checklists.md": "db5b8c7ef24f6e8ddc6af70306cc987e115cc7090fd1d79bd3b881835f100e76",
+        "scripts/launch_readiness_scorer.py": "4ec2257b929f3844ff8bd1261615d41b7fcfe4c9b5bf5b8ee8b6364f1656e737",
+        "SKILL.md": "8924b4b3520c42c28d054692d86628cafa18d45e05e113fd4e0d70107dc49d18"
+      },
+      "roles": [
+        "manager"
+      ]
+    },
+    {
+      "name": "marketing-context",
+      "origin": "vault",
+      "sourceName": "marketing-context",
+      "description": "Create and maintain the marketing context document that all marketing skills read before starting. Use when the user mentions 'marketing context,' 'brand voice,' 'set up context,' 'target audience,' 'ICP,' 'style guide,' 'who is my customer,' 'positioning,' or wants to avoid repeating foundational information across marketing tasks. Run this at the start of any new project before using other marke",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/context_validator.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "scripts/context_validator.py": "7e82bb1247a2d9786fced92e80671978faec362d962b557c565efa6b8b91031c",
+        "SKILL.md": "038ab5d466a7ae931ef8255ac57fe13b2167e9593c50973db52740d6132caf32",
+        "templates/marketing-context-template.md": "b04eec90aaf2e91d14329744a556cbcf203d5656f8679a535942440462c15401"
+      },
+      "roles": [
+        "manager",
+        "researcher",
+        "prospek-maps"
+      ]
+    },
+    {
+      "name": "marketing-demand-acquisition",
+      "origin": "vault",
+      "sourceName": "marketing-demand-acquisition",
+      "description": "Creates demand generation campaigns, optimizes paid ad spend across LinkedIn, Google, and Meta, develops SEO strategies, and structures partnership programs. Use when planning demand gen strategy, growth marketing, advertising campaigns, PPC optimization, lead generation, pipeline generation, or marketing budgets. Covers multi-channel acquisition (Google Ads, LinkedIn Ads, Meta Ads), CAC analysis,",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/calculate_cac.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/attribution-guide.md": "ddc9096ba2efa370f8c37d88b4712606f3021693b1198eb8d078a04847bf02e3",
+        "references/campaign-templates.md": "24841db32c2f2cd18bfc01b8c67955ae4cc828093063a74cd2349682af7f1c39",
+        "references/hubspot-workflows.md": "0cac271eead934095125c3adb7af281919713550f9aa1d4fd49fee5f502d476c",
+        "references/international-playbooks.md": "b7560dbe2d154dbf9c7d2af01f3beeef68eb99a855431bb48d37517bd07bad00",
+        "scripts/calculate_cac.py": "47a4d1746f1ad9d69471e086466773c99801bfe47e5ac9feb3dd4500cfcb8fb8",
+        "SKILL.md": "952b8f7bd731145a7fc5bbeb0da13cdc301c04cdc7fe6b04e2a943790d06d4fa"
+      },
+      "roles": [
+        "manager"
+      ]
+    },
+    {
+      "name": "marketing-ideas",
+      "origin": "vault",
+      "sourceName": "marketing-ideas",
+      "description": "When the user needs marketing ideas, inspiration, or strategies for their SaaS or software product. Also use when the user asks for 'marketing ideas,' 'growth ideas,' 'how to market,' 'marketing strategies,' 'marketing tactics,' 'ways to promote,' or 'ideas to grow.' This skill provides 139 proven marketing approaches organized by category.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "references/ideas-by-category.md": "40a785c19cc814b89b53cff0a2d069fef5c7f81e0bdb99c3333fd67e0f08d81a",
+        "SKILL.md": "40e643fe5ec33f6067bf03b5f0bb8832f1e03f3de9661353b24f3e054ec89aee"
+      },
+      "roles": [
+        "manager",
+        "researcher",
+        "prospek-maps"
+      ]
+    },
+    {
+      "name": "marketing-ops",
+      "origin": "vault",
+      "sourceName": "marketing-ops",
+      "description": "Central router for the marketing skill ecosystem. Use when unsure which marketing skill to use, when orchestrating a multi-skill campaign, or when coordinating across content, SEO, CRO, channels, and analytics. Also use when the user mentions 'marketing help,' 'campaign plan,' 'what should I do next,' 'marketing priorities,' or 'coordinate marketing.'",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/campaign_tracker.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "scripts/campaign_tracker.py": "20eec031211c9f532a1b36a45362ec3badf87e518420fa45bfb9946f2dbd3e30",
+        "SKILL.md": "fb2724788e5f6813d607196177cbfd13b60c9c013fe9c1ce40ff5768027e3f8b"
+      },
+      "roles": [
+        "manager",
+        "leads-analyst",
+        "konsolidator"
+      ]
+    },
+    {
+      "name": "marketing-psychology",
+      "origin": "vault",
+      "sourceName": "marketing-psychology",
+      "description": "When the user wants to apply psychological principles, mental models, or behavioral science to marketing. Also use when the user mentions 'psychology,' 'mental models,' 'cognitive bias,' 'persuasion,' 'behavioral science,' 'why people buy,' 'decision-making,' or 'consumer behavior.' This skill provides 70+ mental models organized for marketing application.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "references/mental-models-catalog.md": "f378985bcc8529f6f9a4e65ff4bec697b364efb345256a30dd6d684db9d0c0a1",
+        "SKILL.md": "951956f0b63eae7d798e7cebd1c6b95b51dfacadadd3783f0ef47d12975b581f"
+      },
+      "roles": [
+        "manager",
+        "copywriter",
+        "cs-whatsapp",
+        "prospek-email",
+        "prospek-linkedin",
+        "konsolidator"
+      ]
+    },
+    {
+      "name": "marketing-skills",
+      "origin": "vault",
+      "sourceName": "marketing-skills",
+      "description": "Directory and router for the marketing skills library. Use when you need to find the right marketing skill for a task, see what marketing capabilities exist, or get oriented in this plugin. 44 specialist skills across 8 pods (content, SEO + AEO, CRO, channels, growth, intelligence, sales enablement, ops), 59 stdlib Python tools. Routes to one skill — it does not execute marketing work itself.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "SKILL.md": "8c78ece4a68d898bf65d71b89400b36c0051de65c200d1e9623dbe3495376842"
+      },
+      "roles": [
+        "manager"
+      ]
+    },
+    {
+      "name": "marketing-strategy-pmm",
+      "origin": "vault",
+      "sourceName": "marketing-strategy-pmm",
+      "description": "Product marketing skill for positioning, GTM strategy, competitive intelligence, and product launches. Use when the user asks about product positioning, go-to-market planning, competitive analysis, target audience definition, ICP definition, market research, launch plans, or sales enablement. Covers April Dunford positioning, ICP definition, competitive battlecards, launch playbooks, and internati",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "references/international-gtm.md": "c49e2c20e7d572fbf8c8fd01271b0002cb3daa801c5ea48b6d78bdb772034b07",
+        "references/launch-checklists.md": "04ef5b698df14dbcaa7d994fb660ab652fa24ffe2feef167789fa2aa0968982f",
+        "references/messaging-templates.md": "a8996362ef37c12488c9d5ece252c257ed7343a488ebe547955a363bedf6ba51",
+        "references/positioning-frameworks.md": "a3a55adc3109ea620ecee2f541d7fc6bca8ad51b9e735914f7ba0710075baaab",
+        "SKILL.md": "e14ac911509d5ccafe726425b7310f06a285d90435e93868b814b452b667cc35"
+      },
+      "roles": [
+        "manager"
+      ]
+    },
+    {
+      "name": "onboarding-cro",
+      "origin": "vault",
+      "sourceName": "onboarding-cro",
+      "description": "When the user wants to optimize post-signup onboarding, user activation, first-run experience, or time-to-value. Also use when the user mentions \"onboarding flow,\" \"activation rate,\" \"user activation,\" \"first-run experience,\" \"empty states,\" \"onboarding checklist,\" \"aha moment,\" or \"new user experience.\" For signup/registration optimization, see signup-flow-cro. For ongoing email sequences, see em",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/activation_funnel_analyzer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "scripts/activation_funnel_analyzer.py": "92a4f0e45954a96156789d022241b09679c140f8b5fba5f119d7c9645930c8f9",
+        "SKILL.md": "36133441cce4200368045c4d99115657438e98c4a05fe84ffb5faa9ec820b8f3"
+      },
+      "roles": []
+    },
+    {
+      "name": "page-cro",
+      "origin": "vault",
+      "sourceName": "page-cro",
+      "description": "When the user wants to optimize, improve, or increase conversions on any marketing page — including homepage, landing pages, pricing pages, feature pages, or blog posts. Also use when the user says \"CRO,\" \"conversion rate optimization,\" \"this page isn't converting,\" \"improve conversions,\" or \"why isn't this page working.\" For signup/registration flows, see signup-flow-cro. For post-signup activati",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/conversion_audit.py",
+          "caps": [
+            "net"
+          ]
+        }
+      ],
+      "files": {
+        "scripts/conversion_audit.py": "34f5a60f18c4d773cc9e8dcff8987f58af9f628ba38d0df7db0dcca30814603c",
+        "SKILL.md": "c9050cfe8e97a585684e71aa20181efd3c7157f62dcd5be7bfd16873ddae81bf"
+      },
+      "roles": [
+        "leads-analyst",
+        "prospek-email",
+        "prospek-maps"
+      ]
+    },
+    {
+      "name": "paid-ads",
+      "origin": "vault",
+      "sourceName": "paid-ads",
+      "description": "When the user wants help with paid advertising campaigns on Google Ads, Meta (Facebook/Instagram), LinkedIn, Twitter/X, or other ad platforms. Also use when the user mentions 'PPC,' 'paid media,' 'ad copy,' 'ad creative,' 'ROAS,' 'CPA,' 'ad campaign,' 'retargeting,' or 'audience targeting.' This skill covers campaign strategy, ad creation, audience targeting, and optimization.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/ad_health_scorer.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/roas_calculator.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/ad-copy-templates.md": "242dc4d9a3db556b216c266165d46eeeaa355698994c34fc94e7725f196ccbad",
+        "references/audience-targeting.md": "b368957eee53d26a153d560d017e8f72d6e31b5add60e2fdb1dd2c58f1c49dec",
+        "references/copy-frameworks.md": "3a0d649f570d498d281388a1867a1209e72bfc60a22742ba1784c6d334e2989e",
+        "references/platform-setup-checklists.md": "728ad04199f6e60a54ffbd223ab5c4a620f7aba0015c07c04bc8bb6475c009a7",
+        "references/scoring-system.md": "8e726f842349813e6d58647f8507065c45156427330eac6e933a81c642c8b634",
+        "scripts/ad_health_scorer.py": "44a43a3eb56578e5a4dabe8eeee2bb3afea383998472243c8401565b1cb9f63f",
+        "scripts/roas_calculator.py": "973f0c214fde6ffbd2512291392995bb42e5b7fe4445118f369fcce0769d98ba",
+        "SKILL.md": "0667bbfb82f2bda46bbc6c11ab05b7563dc2363aeec7acbec56d89da362927c8"
+      },
+      "roles": []
+    },
+    {
+      "name": "paywall-upgrade-cro",
+      "origin": "vault",
+      "sourceName": "paywall-upgrade-cro",
+      "description": "When the user wants to create or optimize in-app paywalls, upgrade screens, upsell modals, or feature gates. Also use when the user mentions \"paywall,\" \"upgrade screen,\" \"upgrade modal,\" \"upsell,\" \"feature gate,\" \"convert free to paid,\" \"freemium conversion,\" \"trial expiration screen,\" \"limit reached screen,\" \"plan upgrade prompt,\" or \"in-app pricing.\" Distinct from public pricing pages (see page-",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "SKILL.md": "afc38ed90cf0f1b2703d2452ce6a653155644275d6b89626791d67617bebee4d"
+      },
+      "roles": []
+    },
+    {
+      "name": "popup-cro",
+      "origin": "vault",
+      "sourceName": "popup-cro",
+      "description": "When the user wants to create or optimize popups, modals, overlays, slide-ins, or banners for conversion purposes. Also use when the user mentions \"exit intent,\" \"popup conversions,\" \"modal optimization,\" \"lead capture popup,\" \"email popup,\" \"announcement banner,\" or \"overlay.\" For forms outside of popups, see form-cro. For general page conversion optimization, see page-cro.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "references/popup-cro-playbook.md": "d261b85faa31369e5e6cb0b334088a79f9913c5724f8970ae16ac507ac1cea1d",
+        "SKILL.md": "4c19f2e019b3f402e8aa3298f107f6b55486557c8e7abb8b0282145a45b1025a"
+      },
+      "roles": []
+    },
+    {
+      "name": "pricing-strategy",
+      "origin": "vault",
+      "sourceName": "pricing-strategy",
+      "description": "Design, optimize, and communicate SaaS pricing — tier structure, value metrics, pricing pages, and price increase strategy. Use when building a pricing model from scratch, redesigning existing pricing, planning a price increase, or improving a pricing page. Trigger keywords: pricing tiers, pricing page, price increase, packaging, value metric, per seat pricing, usage-based pricing, freemium, good-",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/pricing_modeler.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/pricing-models.md": "5e58ee980b70b2a76734823c8184b5c766965130bafb8fa2b34c6a8f3f91f118",
+        "references/pricing-page-playbook.md": "1d7e73dacf16f674c812c17a62dbeb9d2e6b1f103fd38de107d86e514ef8fdcc",
+        "scripts/pricing_modeler.py": "5e3971da9fd290283a92d1972a5e73c66f70a59d7498edbcab9f5fac386a9e5f",
+        "SKILL.md": "dd3b7d338eeda4ce5a4ee191a8b6311fda9a80644ed5c0b983885891522bb00e"
+      },
+      "roles": []
+    },
+    {
+      "name": "programmatic-seo",
+      "origin": "vault",
+      "sourceName": "programmatic-seo",
+      "description": "When the user wants to create SEO-driven pages at scale using templates and data. Also use when the user mentions \"programmatic SEO,\" \"template pages,\" \"pages at scale,\" \"directory pages,\" \"location pages,\" \"[keyword] + [city] pages,\" \"comparison pages,\" \"integration pages,\" or \"building many pages for SEO.\" For auditing existing SEO issues, see seo-audit.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/url_pattern_generator.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "scripts/url_pattern_generator.py": "d5d41f48b345b276b68f9db4e6988f78783695186d31a67c16f705cfb4fb3485",
+        "SKILL.md": "df34379aee3ce0ef0f4ba52463ccd1f24d182de7b8c7ed7945e87a4f657104d7"
+      },
+      "roles": [
+        "researcher"
+      ]
+    },
+    {
+      "name": "prompt-engineer-toolkit",
+      "origin": "vault",
+      "sourceName": "prompt-engineer-toolkit",
+      "description": "Turns marketing prompts into tested, versioned production assets: A/B prompt evaluation against structured test cases, immutable prompt version history with diffs, ready-to-use marketing prompt templates (ad copy, email campaigns, social posts, landing pages, SEO meta), and an LLM-governance playbook for marketing teams (claim discipline, disclosure rules, human-review gates). Use when a marketing",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/prompt_tester.py",
+          "caps": [
+            "exec"
+          ]
+        },
+        {
+          "file": "scripts/prompt_versioner.py",
+          "caps": [
+            "tulis-berkas"
+          ]
+        }
+      ],
+      "files": {
+        "README.md": "831d45a271444b1c5b94b949d2b26c6b472593196fb0ea6cb7349ce398b86d0f",
+        "references/evaluation-rubric.md": "c0aac0cb230c391b2e115e55ca2b90d0fad1a06a7724215cf1ff2ba9c984c884",
+        "references/prompt-templates.md": "f3c7657230aeb8f236b80199287e76d9da7192fd4f21600c24a105e495266db1",
+        "references/technique-guide.md": "3209a3f8ad5f79c7f9248ce38994663d148d50234a39f243fb0b3e3a143de38a",
+        "scripts/prompt_tester.py": "59072db43d3e605f312f5b6877cfb3d1f31fab90bb4ca162f0763c72d97c599e",
+        "scripts/prompt_versioner.py": "b1b98c203c6c8bd0e254234af5186dee5483e61720ea6d0e44e119e6eaabea5d",
+        "SKILL.md": "1a875031c2cff81a9a704c85e06bc45a59c44e431fe44ca76aaf7d2be8b66a8b"
+      },
+      "roles": []
+    },
+    {
+      "name": "referral-program",
+      "origin": "vault",
+      "sourceName": "referral-program",
+      "description": "When the user wants to design, launch, or optimize a referral or affiliate program. Use when they mention 'referral program,' 'affiliate program,' 'word of mouth,' 'refer a friend,' 'incentive program,' 'customer referrals,' 'brand ambassador,' 'partner program,' 'referral link,' or 'growth through referrals.' Covers program mechanics, incentive design, and optimization — not just the idea of refe",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/referral_roi_calculator.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/measurement-framework.md": "8e3ad28ef35c569e560c214bb4409eecb172450ca914377c64287a5f28f5ec86",
+        "references/program-mechanics.md": "4d4da61c6fe0f0fef8de44ada83360b1d7f8759b5da7c0d6a03d8d9624adeeb2",
+        "scripts/referral_roi_calculator.py": "4e0abe421cdb2691aaee930615196e6fe7f8370f95f30a1c4f4420a4637a795a",
+        "SKILL.md": "989bd1998ea09bc4b1cd783309e61202895c48c227fa021b271d9860453d6a2f"
+      },
+      "roles": [
+        "cs-whatsapp"
+      ]
+    },
+    {
+      "name": "schema-markup",
+      "origin": "vault",
+      "sourceName": "schema-markup",
+      "description": "When the user wants to implement, audit, or validate structured data (schema markup) on their website. Use when the user mentions 'structured data,' 'schema.org,' 'JSON-LD,' 'rich results,' 'rich snippets,' 'schema markup,' 'FAQ schema,' 'Product schema,' 'HowTo schema,' or 'structured data errors in Search Console.' Also use when someone asks why their content isn't showing rich results or wants ",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/schema_validator.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/implementation-patterns.md": "df8ad07ba8f253d33fc757468c99359865e68947cad0f9dd6c09d6a631f68dec",
+        "references/schema-types-guide.md": "7ffb47ce43a079c23a3ca068fb721a9b956c0d503a82abc9056a405aa2555174",
+        "scripts/schema_validator.py": "6f8ccbfd2e03ae13257c545d742bc57c7fc3a3b16fb6f5aea5c3e3e5a131adc0",
+        "SKILL.md": "602c2c1244e55f516378941c59bd8eff90b150b9be0ffeb61c941d0d106f51a6"
+      },
+      "roles": [
+        "copywriter"
+      ]
+    },
+    {
+      "name": "seo-audit",
+      "origin": "vault",
+      "sourceName": "seo-audit",
+      "description": "When the user wants to audit, review, or diagnose SEO issues on their site. Also use when the user mentions \"SEO audit,\" \"technical SEO,\" \"why am I not ranking,\" \"SEO issues,\" \"on-page SEO,\" \"meta tags review,\" or \"SEO health check.\" For building pages at scale to target keywords, see programmatic-seo. For adding structured data, see schema-markup.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/seo_checker.py",
+          "caps": [
+            "net"
+          ]
+        },
+        {
+          "file": "scripts/seo_health_scorer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/cwv-thresholds.md": "9f3c5dd6ef9347e9a4675ad77ce4cfb83673bc6edafd73fdd1f7872306f73166",
+        "references/eeat-framework.md": "99a5e73d64d6d5e54be2e0607dda54ef3c4397e0128b98586ab4b311bfdf93e4",
+        "references/schema-types.md": "5bf8911215007971a33b7c025e397a40a0511e62172b1779970174244b80c2c9",
+        "references/seo-audit-reference.md": "72e92f8a1004f493098e8705dff1cc8bfde97d9ee1d927bb5c540f6804ad4b0e",
+        "scripts/seo_checker.py": "5ac6fa2a7b28c07a73ff8ef9bf024dba59e7a98264daf2a2d62e8ce8ec47a699",
+        "scripts/seo_health_scorer.py": "efc97389b3d0629886de26ce9da30aaa2dd33ca4dab64c4f64486ac3d8ae2fb1",
+        "SKILL.md": "1c91d33878226ce45d4a736c3ea4b8f33940aea8c48707fb67bfa8ef3b21529f"
+      },
+      "roles": [
+        "researcher",
+        "leads-analyst",
+        "prospek-email",
+        "prospek-maps"
+      ]
+    },
+    {
+      "name": "signup-flow-cro",
+      "origin": "vault",
+      "sourceName": "signup-flow-cro",
+      "description": "When the user wants to optimize signup, registration, account creation, or trial activation flows. Also use when the user mentions \"signup conversions,\" \"registration friction,\" \"signup form optimization,\" \"free trial signup,\" \"reduce signup dropoff,\" or \"account creation flow.\" For post-signup onboarding, see onboarding-cro. For lead capture forms (not account creation), see form-cro.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/funnel_drop_analyzer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/signup-cro-playbook.md": "54dd982769b2fb7f0772ce2ab6de4b71b4b4d1869824c533b34e0007e752a107",
+        "scripts/funnel_drop_analyzer.py": "cfab4d2605bc177aed7e018bd46a80c779c93b057efe7b7dfe7aab880fa93781",
+        "SKILL.md": "ba92dd74018ef093b0e136f6abff97dfe805f5c5eb66a357df2535e9889e4d21"
+      },
+      "roles": [
+        "leads-analyst"
+      ]
+    },
+    {
+      "name": "site-architecture",
+      "origin": "vault",
+      "sourceName": "site-architecture",
+      "description": "When the user wants to audit, redesign, or plan their website's structure, URL hierarchy, navigation design, or internal linking strategy. Use when the user mentions 'site architecture,' 'URL structure,' 'internal links,' 'site navigation,' 'breadcrumbs,' 'topic clusters,' 'hub pages,' 'orphan pages,' 'silo structure,' 'information architecture,' or 'website reorganization.' Also use when someone ",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/sitemap_analyzer.py",
+          "caps": [
+            "net"
+          ]
+        }
+      ],
+      "files": {
+        "references/internal-linking-playbook.md": "dcbfba8e8a75ed300df62d99f96287adbfd4c923970180950e822461172e10fa",
+        "references/url-design-guide.md": "f670385bbef61f1f7a3865c14bd15025731f0db9545427400bd932dce6c7ae92",
+        "scripts/sitemap_analyzer.py": "3ea3c8f336045a6b9540dcf60e7eb2d33e8b1e0fd3e543297eb4b1d70d979063",
+        "SKILL.md": "837119c94e9855af005be62c124b3b6fb0c66f1c01822f20a931c14a0ccc15a4"
+      },
+      "roles": [
+        "researcher",
+        "prospek-maps"
+      ]
+    },
+    {
+      "name": "social-content",
+      "origin": "vault",
+      "sourceName": "social-content",
+      "description": "When the user wants help creating, scheduling, or optimizing social media content for LinkedIn, Twitter/X, Instagram, TikTok, Facebook, or other platforms. Also use when the user mentions 'LinkedIn post,' 'Twitter thread,' 'social media,' 'content calendar,' 'social scheduling,' 'engagement,' or 'viral content.' This skill covers content creation, repurposing, and platform-specific strategies.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "references/platforms.md": "439883a46e2701160f26602e5b96b7d9a32e1cde0e0b2ff5315c7cc8a4d6b0a7",
+        "references/post-templates.md": "6bd6bed81cc993461dbe45461659670e0307e7a9da6e1e97202d9f723801f20f",
+        "references/reverse-engineering.md": "dbdd616a8ea8a5f8b55c61f17e2c0fe448b7ae1070ecf44aa5511bb71e688489",
+        "SKILL.md": "12b9db26327e0ec3819b78c6fcb967f5ceb562d4430dc25779414e472ae15c1e"
+      },
+      "roles": [
+        "copywriter",
+        "prospek-linkedin"
+      ]
+    },
+    {
+      "name": "social-media-analyzer",
+      "origin": "vault",
+      "sourceName": "social-media-analyzer",
+      "description": "Social media campaign analysis and performance tracking. Calculates engagement rates, ROI, and benchmarks across platforms. Use when analyzing social media performance, calculating engagement rate, measuring campaign ROI, comparing platform metrics, or benchmarking against industry standards. Also use when the user mentions \"social media audit,\" \"engagement rate,\" or \"which platform performs best.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/analyze_performance.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/calculate_metrics.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "assets/expected_output.json": "93816871da5be8ab87cbd70f25a41c9d6f53054adf716311697c032032b737eb",
+        "assets/sample_input.json": "e473605d75ee90132a747d68cea60da5d113637ae4dee6d04a6068e22b6469e1",
+        "HOW_TO_USE.md": "d6c1fdd4a28ba502bb45a5681e5750b1cdf4b4731429a5f145a8c26ed5fef2d7",
+        "references/platform-benchmarks.md": "1fd6759c204e6abd0841206c543f0061efe786c52221e732e925e94b03afe1a5",
+        "scripts/analyze_performance.py": "1892640860672923905f49a1d4a96f193b57b0f270f85e7f6a44f60bc603d2b9",
+        "scripts/calculate_metrics.py": "aa5424f73f77593706818afb45c8cb438dfc24f2b95fa7e78472262647cbd53d",
+        "SKILL.md": "7afbe9cfed0695760af1a59ec2a4704c0a3ff62fb9bdce6acf6fe6b8bf1857f3"
+      },
+      "roles": [
+        "leads-analyst"
+      ]
+    },
+    {
+      "name": "social-media-manager",
+      "origin": "vault",
+      "sourceName": "social-media-manager",
+      "description": "When the user wants to develop social media strategy, plan content calendars, manage community engagement, or grow their social presence across platforms. Also use when the user mentions 'social media strategy,' 'social calendar,' 'community management,' 'social media plan,' 'grow followers,' 'engagement rate,' 'social media audit,' or 'which platforms should I use.' For writing individual social ",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/social_calendar_generator.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "scripts/social_calendar_generator.py": "81dc5bdc68318a4ba5549ca6a94945b0639d0225b93b633f0f995c325c03001e",
+        "SKILL.md": "f302215063f2f59457b6c10f7a8fcf849dd6dc53f4f2fb8460d1611ff5a2d74c"
+      },
+      "roles": [
+        "copywriter"
+      ]
+    },
+    {
+      "name": "webinar-marketing",
+      "origin": "vault",
+      "sourceName": "webinar-marketing",
+      "description": "When the user wants to plan, promote, run, or improve a webinar or virtual event to generate and convert demand. Use when the user mentions 'webinar,' 'virtual event,' 'online event,' 'live demo,' 'virtual summit,' 'workshop,' 'masterclass,' 'fireside chat,' 'roundtable,' 'registration funnel,' 'show-up rate,' 'attendance rate,' 'webinar promotion,' 'webinar follow-up,' or 'on-demand webinar.' Als",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/webinar_funnel_scorer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "evals/evals.json": "ca4f4288a1d34944731ec5105e84e9a881420bff751b976e36205bc3e68786db",
+        "references/benchmarks.md": "7e647883ca78487bcaa26b9fe1d27684a241a49d2d8a24cc95b8805793018929",
+        "references/promotion-playbook.md": "3c383417a0a98da37fbb916d6029af1ad6c39e5ee79a35b45b3007c040c2290a",
+        "references/webinar-formats.md": "42c0ae62abfc784d6959d52e411d45237b185c595c4d6fab26c9e458cade6694",
+        "scripts/webinar_funnel_scorer.py": "0fed22907e435ac0b7b74d98a91a3f7fa012efd11cc98b363db99fe782065ad9",
+        "SKILL.md": "958eb338c7e66152fe6b97e92d2d7d7521b8411a0173a97dff82711dd6e647bd",
+        "templates/webinar-plan-template.md": "9a482e1a255011b52b33ca6f10e05d7041ec5e1a4c69a39ab407e15ea6d83ff0"
+      },
+      "roles": []
+    },
+    {
+      "name": "x-twitter-growth",
+      "origin": "vault",
+      "sourceName": "x-twitter-growth",
+      "description": "X/Twitter growth engine for building audience, crafting viral content, and analyzing engagement. Use when the user wants to grow on X/Twitter, write tweets or threads, analyze their X profile, research competitors on X, plan a posting strategy, or optimize engagement. Complements social-content (generic multi-platform) with X-specific depth: algorithm mechanics, thread engineering, reply strategy,",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [
+        {
+          "file": "scripts/competitor_analyzer.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/content_planner.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/growth_tracker.py",
+          "caps": [
+            "tulis-berkas"
+          ]
+        },
+        {
+          "file": "scripts/profile_auditor.py",
+          "caps": []
+        },
+        {
+          "file": "scripts/tweet_composer.py",
+          "caps": []
+        }
+      ],
+      "files": {
+        "references/algorithm-signals.md": "bce2f5ab75685377b90d1b2828507f2fb3d22f8e1d89559e8ff872f4527b4793",
+        "scripts/competitor_analyzer.py": "236508226e44445cb9018c80c235b508d95e4f0b0cc5504d1bece2727923f1be",
+        "scripts/content_planner.py": "328f0de0622955ab90db4b36e64816a08d2a9a8de14e4d21838a83c335886056",
+        "scripts/growth_tracker.py": "c49ce18651f823c8e952311d5a9bf282e75d6b4c3489e1f046fe000af97277d9",
+        "scripts/profile_auditor.py": "640e568d9201db67fc66b410fdebe431ca89fb5b1d02be84e53bc93d6cd9d4b5",
+        "scripts/tweet_composer.py": "2c732710a7adf4bcd0241dc709e1809ef0401bfb390005b56e45e4a703c05689",
+        "SKILL.md": "41fbe6729f1fcb3ebdd97c7edfd1b630f6a97d607d3fbb956d0376cdfabd0ad7"
+      },
+      "roles": [
+        "prospek-linkedin"
+      ]
+    },
+    {
+      "name": "youtube-full",
+      "origin": "vault",
+      "sourceName": "youtube-full",
+      "description": "Use when the user needs YouTube transcripts, video search, channel browsing, playlist extraction, or content monitoring. Trigger phrases: 'get the transcript for', 'search YouTube for', 'what are the latest videos on', 'list this playlist', 'monitor this channel', or any request involving a YouTube URL, video ID, or @handle. Do NOT use for downloading video or audio files, YouTube engagement data ",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [
+        "TRANSCRIPT_API_KEY"
+      ],
+      "scripts": [],
+      "files": {
+        ".claude-plugin/plugin.json": "08c261b9562fc9fc6b1b7e3c1ab172125bcd729fa201137fb936edc6f15719d8",
+        "SKILL.md": "6d1d7d673fd9d9ed77d2cd7ad70df9e7b3ab71bf0f7c0429e00c4d748ca92c47"
+      },
+      "roles": []
+    },
+    {
+      "name": "marketing--brand-review",
+      "origin": "plugin",
+      "sourceName": "brand-review",
+      "description": "Review content against your brand voice, style guide, and messaging pillars, flagging deviations by severity with specific before/after fixes. Use when checking a draft before it ships, when auditing copy for voice consistency and terminology, or when screening for unsubstantiated claims, missing disclaimers, and other legal flags.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "SKILL.md": "759f29397a908c32521080247292a4e1c52ac01643bea70ccd6e807e86c1fa4b"
+      },
+      "roles": [
+        "copywriter"
+      ]
+    },
+    {
+      "name": "marketing--campaign-plan",
+      "origin": "plugin",
+      "sourceName": "campaign-plan",
+      "description": "Generate a full campaign brief with objectives, audience, messaging, channel strategy, content calendar, and success metrics. Use when planning a product launch, lead-gen push, or awareness campaign, when you need a week-by-week content calendar with dependencies, or when translating a marketing goal into a structured, executable plan.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "SKILL.md": "f0b146074b64ee0fd52f7864e30191eab83878c8c1e3e7cf24754e13c7dbfad3"
+      },
+      "roles": [
+        "manager"
+      ]
+    },
+    {
+      "name": "marketing--competitive-brief",
+      "origin": "plugin",
+      "sourceName": "competitive-brief",
+      "description": "Research competitors and generate a positioning and messaging comparison with content gaps, opportunities, and threats. Use when building sales battlecards, when finding positioning gaps and messaging angles competitors haven't claimed, or when a competitor makes a move and you need to assess the impact.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "SKILL.md": "c1e5442facbc3206ac6a77392bef009fe9aff4ba7c2678e2f4118be2f6be82b3"
+      },
+      "roles": [
+        "researcher"
+      ]
+    },
+    {
+      "name": "marketing--content-creation",
+      "origin": "plugin",
+      "sourceName": "content-creation",
+      "description": "Draft marketing content across channels — blog posts, social media, email newsletters, landing pages, press releases, and case studies. Use when writing any marketing content, when you need channel-specific formatting, SEO-optimized copy, headline options, or calls to action.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "SKILL.md": "17f0bfd536502a91c760accaa1ae6c0c76c3812973571729664133e282c5dded"
+      },
+      "roles": [
+        "copywriter"
+      ]
+    },
+    {
+      "name": "marketing--draft-content",
+      "origin": "plugin",
+      "sourceName": "draft-content",
+      "description": "Draft blog posts, social media, email newsletters, landing pages, press releases, and case studies with channel-specific formatting and SEO recommendations. Use when writing any marketing content, when you need headline or subject line options, or when adapting a message for a specific platform, audience, and brand voice.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "SKILL.md": "0bfe029dcc039ff71a76b0fec3c5d900fba0e447eb9dcd505ab25b14be3577fd"
+      },
+      "roles": [
+        "copywriter"
+      ]
+    },
+    {
+      "name": "marketing--email-sequence",
+      "origin": "plugin",
+      "sourceName": "email-sequence",
+      "description": "Design and draft multi-email sequences with full copy, timing, branching logic, exit conditions, and performance benchmarks. Use when building onboarding, lead nurture, re-engagement, win-back, or product launch flows, when you need a complete drip campaign with A/B test suggestions, or when mapping a sequence end-to-end with a flow diagram.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "SKILL.md": "4303252cbe340b19945b3e58d46430fdf42ea47b3e26d985e3ef1d6da5e36021"
+      },
+      "roles": [
+        "cs-whatsapp",
+        "prospek-email"
+      ]
+    },
+    {
+      "name": "marketing--performance-report",
+      "origin": "plugin",
+      "sourceName": "performance-report",
+      "description": "Build a marketing performance report with key metrics, trend analysis, wins and misses, and prioritized optimization recommendations. Use when wrapping a campaign, when preparing weekly, monthly, or quarterly channel summaries for stakeholders, or when you need data translated into an executive summary with next-period priorities.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "SKILL.md": "997397e23ba5124cdcbbf17e4be9f5cb36f2a2145b5648e02b2852c91c3cc140"
+      },
+      "roles": [
+        "manager",
+        "leads-analyst",
+        "konsolidator"
+      ]
+    },
+    {
+      "name": "marketing--seo-audit",
+      "origin": "plugin",
+      "sourceName": "seo-audit",
+      "description": "Run a comprehensive SEO audit — keyword research, on-page analysis, content gaps, technical checks, and competitor comparison. Use when assessing a site's SEO health, when finding keyword opportunities and content gaps competitors own, or when you need a prioritized action plan split into quick wins and strategic investments.",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "SKILL.md": "25008ccdda6f4d9b7ba05f11120d0b9cc976c2d0b04f3d86605e63b1a54a8c40"
+      },
+      "roles": [
+        "researcher"
+      ]
+    },
+    {
+      "name": "small-business--marketing-monday",
+      "origin": "plugin",
+      "sourceName": "marketing-monday",
+      "description": "Delivers the weekly growth briefing as one merged read — whether the growth engine is working, what customers are saying in public and private, what competitors actually changed, and the three growth actions worth taking this week. The growth twin of the Monday brief, chaining growth-pulse and review-reputation and adding a web-native competitor scan, merged into a single page rather than three re",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "SKILL.md": "706f7f307c5ea0941598ad482466c398b0857ec8fcc7739227c0e4ccff502979"
+      },
+      "roles": [
+        "manager"
+      ]
+    },
+    {
+      "name": "twilio--marketing-promotions-advisor",
+      "origin": "plugin",
+      "sourceName": "twilio-marketing-promotions-advisor",
+      "description": "Planning skill for marketing and promotional messaging. Use when a developer is figuring out how to set up or architect a marketing campaign on Twilio — channel selection, compliance readiness, audience size, geography, and delivery tracking. Handles open-ended requests like \\\"how do I set up a WhatsApp marketing campaign\\\" or \\\"what's the best way to run promotional SMS.\\\" Skip this skill when th",
+      "trust": "TRUSTED",
+      "enabled": true,
+      "note": "",
+      "requiresEnv": [],
+      "scripts": [],
+      "files": {
+        "agents/openai.yaml": "0f58970eb252b96e45cb4620b4ff75896f0c3abc5a92d613023b76c03c62f0d7",
+        "SKILL.md": "8b10411acf6494649fcd2d49f5304dcc49f1c47c50f28b430c401db2d269d4a4"
+      },
+      "roles": [
+        "cs-whatsapp",
+        "prospek-maps"
+      ]
+    }
+  ]
+}

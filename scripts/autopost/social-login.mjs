@@ -23,6 +23,8 @@ export const SOCIAL_PROFILE_ROOT = path.join(root, 'workspace', 'browser-profile
 export const PLATFORMS = Object.freeze({
   instagram: { name: 'Instagram', loginUrl: 'https://www.instagram.com/accounts/login/', homeUrl: 'https://www.instagram.com/', domain: /(^|\.)instagram\.com$/i, sessionCookies: ['sessionid'], port: 9341 },
   tiktok: { name: 'TikTok', loginUrl: 'https://www.tiktok.com/login', homeUrl: 'https://www.tiktok.com/', domain: /(^|\.)tiktok\.com$/i, sessionCookies: ['sessionid', 'sid_tt', 'sessionid_ss'], port: 9342 },
+  // Threads memakai akun Instagram yang sama, tetapi sesinya (cookie) hidup di domain threads.com: profil Chrome sendiri, login sekali oleh owner.
+  threads: { name: 'Threads', loginUrl: 'https://www.threads.com/login', homeUrl: 'https://www.threads.com/', domain: /(^|\.)threads\.(com|net)$/i, sessionCookies: ['sessionid'], port: 9343 },
 });
 
 /** Merek (akun) yang punya profil Chrome sendiri. edukasiai memakai jalur lama; merek lain di workspace/browser-profile-social/<merek>/<platform> dengan port debug digeser. */
@@ -58,7 +60,7 @@ export function chromeArgs({ dir, port, url, headless, offscreen = false }) {
   const off = offscreen && !headless && process.env.AAO_SHOW_BROWSER !== '1' ? ['--window-position=-32000,0', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] : [];
   // --disable-gpu: Chrome otomatis (publikasi, pencarian gambar, analitik) berjalan tanpa percepatan GPU. Laptop ini memakai dua GPU (Intel HD 620 + AMD R5 M435, driver 2020):
   // proses GPU Chrome yang crash/berpindah GPU membuat layar patah-patah dan terdengar seperti GPU restart. Render perangkat lunak cukup untuk mengisi formulir dan memotret halaman.
-  return [`--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, '--disable-gpu', '--disable-gpu-compositing', '--no-first-run', '--no-default-browser-check', '--window-size=1280,900', ...off, ...(headless ? ['--headless=new'] : []), url];
+  return [`--user-data-dir=${dir}`, `--remote-debugging-port=${port}`, '--disable-gpu', '--disable-gpu-compositing', '--disable-extensions', '--disable-background-networking', '--disable-sync', '--disable-component-update', '--renderer-process-limit=1', '--js-flags=--max-old-space-size=384', '--no-first-run', '--no-default-browser-check', '--window-size=1280,900', ...off, ...(headless ? ['--headless=new'] : []), url];
 }
 
 async function connect(port, timeoutMs = 30000) {

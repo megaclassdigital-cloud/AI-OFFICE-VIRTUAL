@@ -4,44 +4,930 @@
   "title": "Storyboard video faceless Mega Class Digital",
   "description": "Ditulis Video Editor (LLM kreatif) dari megaclass-brief. Hanya pilihan adegan, isi data, subtitle, palet, transisi. Animasi dan render dikerjakan KODE (scripts/megaclass/video-scenes.mjs); batas diperiksa checks.checkStoryboard terhadap brand/templates.json.",
   "type": "object",
-  "required": ["id", "format", "palette", "scenes"],
+  "required": [
+    "id",
+    "format",
+    "palette",
+    "scenes"
+  ],
   "additionalProperties": false,
   "properties": {
-    "id": { "type": "string", "pattern": "^MC-[0-9]{3,4}$" },
-    "format": { "const": "video-faceless" },
-    "palette": { "type": "string", "enum": ["terang", "navy", "teal", "marun"] },
+    "id": {
+      "type": "string",
+      "pattern": "^MC-[0-9]{3,4}$"
+    },
+    "format": {
+      "const": "video-faceless"
+    },
+    "palette": {
+      "type": "string",
+      "enum": [
+        "terang",
+        "navy",
+        "teal",
+        "marun"
+      ]
+    },
     "scenes": {
-      "type": "array", "minItems": 3, "maxItems": 12,
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 12,
       "items": {
-        "type": "object", "required": ["type", "seconds", "caption", "data"], "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "seconds",
+          "caption",
+          "data"
+        ],
+        "additionalProperties": false,
         "properties": {
-          "type": { "type": "string", "enum": ["hook", "angka", "alur", "perbandingan", "bar", "ikon", "cta"] },
-          "seconds": { "type": "number", "minimum": 3, "maximum": 12 },
-          "label": { "type": "string", "maxLength": 60 },
-          "caption": { "type": "string", "minLength": 1, "maxLength": 120 },
-          "highlight": { "type": "array", "maxItems": 4, "items": { "type": "string", "minLength": 1, "maxLength": 40 } },
-          "palette": { "type": "string", "enum": ["terang", "navy", "teal", "marun"] },
-          "transition": { "type": "string", "enum": ["fade", "slide", "zoom", "flash", "cut"] },
+          "type": {
+            "type": "string",
+            "enum": [
+              "hook",
+              "angka",
+              "alur",
+              "perbandingan",
+              "bar",
+              "ikon",
+              "cta",
+              "iso",
+              "kubus3d",
+              "dunia",
+              "talent"
+            ]
+          },
+          "sfx": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "at"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "enum": [
+                    "whoosh",
+                    "pop",
+                    "click",
+                    "impact",
+                    "riser",
+                    "ding"
+                  ]
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 12
+                }
+              }
+            }
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 3,
+            "maximum": 12
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "caption": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "highlight": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          "palette": {
+            "type": "string",
+            "enum": [
+              "terang",
+              "navy",
+              "teal",
+              "marun"
+            ]
+          },
+          "transition": {
+            "type": "string",
+            "enum": [
+              "fade",
+              "slide",
+              "zoom",
+              "flash",
+              "cut"
+            ]
+          },
           "data": {
-            "type": "object", "additionalProperties": false,
+            "type": "object",
+            "additionalProperties": false,
             "properties": {
-              "title": { "type": "string", "maxLength": 140 },
-              "subtitle": { "type": "string", "maxLength": 160 },
-              "icon": { "type": "string", "maxLength": 30 },
-              "value": { "type": "string", "maxLength": 20 },
-              "unit": { "type": "string", "maxLength": 100 },
-              "source": { "type": "string", "maxLength": 100 },
-              "nodes": { "type": "array", "minItems": 2, "maxItems": 5, "items": { "type": "string", "minLength": 1, "maxLength": 40 } },
-              "left": { "$ref": "#/$defs/side" },
-              "right": { "$ref": "#/$defs/side" },
-              "bars": { "type": "array", "minItems": 2, "maxItems": 4, "items": { "type": "object", "required": ["label", "value"], "additionalProperties": false, "properties": { "label": { "type": "string", "maxLength": 30 }, "value": { "type": "number", "minimum": 0, "maximum": 100 }, "text": { "type": "string", "maxLength": 16 } } } },
-              "callouts": { "type": "array", "maxItems": 3, "items": { "type": "string", "minLength": 1, "maxLength": 40 } }
+              "title": {
+                "type": "string",
+                "maxLength": 140
+              },
+              "subtitle": {
+                "type": "string",
+                "maxLength": 160
+              },
+              "icon": {
+                "type": "string",
+                "maxLength": 30
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 20
+              },
+              "unit": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "nodes": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 5,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              },
+              "left": {
+                "$ref": "#/$defs/side"
+              },
+              "right": {
+                "$ref": "#/$defs/side"
+              },
+              "bars": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 4,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "label",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "maxLength": 30
+                    },
+                    "value": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 16
+                    }
+                  }
+                }
+              },
+              "callouts": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              },
+              "set": {
+                "type": "string",
+                "enum": [
+                  "kantor",
+                  "studio",
+                  "luar",
+                  "voxel_kantor",
+                  "server_digital"
+                ]
+              },
+              "cam": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "orbit",
+                      "dorong",
+                      "geser",
+                      "atas",
+                      "rendah"
+                    ]
+                  },
+                  "fokus": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                      },
+                      {
+                        "const": "tengah"
+                      },
+                      {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "items": {
+                          "type": "number",
+                          "minimum": -5,
+                          "maximum": 5
+                        }
+                      }
+                    ]
+                  },
+                  "jarak": {
+                    "type": "number",
+                    "minimum": 3,
+                    "maximum": 12
+                  },
+                  "jarak2": {
+                    "type": "number",
+                    "minimum": 3,
+                    "maximum": 12
+                  },
+                  "dari": {
+                    "type": "number",
+                    "minimum": -80,
+                    "maximum": 80
+                  },
+                  "ke": {
+                    "type": "number",
+                    "minimum": -80,
+                    "maximum": 80
+                  },
+                  "tinggi": {
+                    "type": "number",
+                    "minimum": 0.5,
+                    "maximum": 9
+                  }
+                }
+              },
+              "aktor": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "peran",
+                    "di"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                    },
+                    "peran": {
+                      "type": "string",
+                      "enum": [
+                        "pria",
+                        "wanita",
+                        "robot"
+                      ]
+                    },
+                    "baju": {
+                      "type": "string",
+                      "enum": [
+                        "biru",
+                        "merah",
+                        "hijau",
+                        "kuning",
+                        "ungu",
+                        "oranye",
+                        "putih",
+                        "abu",
+                        "hitam"
+                      ]
+                    },
+                    "kulit": {
+                      "type": "string",
+                      "enum": [
+                        "terang",
+                        "sawo",
+                        "gelap"
+                      ]
+                    },
+                    "rambut": {
+                      "type": "string",
+                      "enum": [
+                        "hitam",
+                        "coklat",
+                        "pirang",
+                        "abu"
+                      ]
+                    },
+                    "di": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "minimum": -2.6,
+                          "maximum": 2.6
+                        },
+                        {
+                          "type": "number",
+                          "minimum": -4.5,
+                          "maximum": 2
+                        }
+                      ]
+                    },
+                    "hadap": {
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    },
+                    "aksi": {
+                      "type": "array",
+                      "maxItems": 6,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "t",
+                          "a"
+                        ],
+                        "properties": {
+                          "t": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 12
+                          },
+                          "a": {
+                            "type": "string",
+                            "enum": [
+                              "diam",
+                              "jalan",
+                              "lambai",
+                              "tunjuk",
+                              "ketik",
+                              "duduk",
+                              "berpikir",
+                              "panik",
+                              "rayakan"
+                            ]
+                          },
+                          "ke": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                              {
+                                "type": "number",
+                                "minimum": -2.6,
+                                "maximum": 2.6
+                              },
+                              {
+                                "type": "number",
+                                "minimum": -4.5,
+                                "maximum": 2
+                              }
+                            ]
+                          },
+                          "hadap": {
+                            "type": "number",
+                            "minimum": -180,
+                            "maximum": 180
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "benda": {
+                "type": "array",
+                "maxItems": 12,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "jenis"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                    },
+                    "jenis": {
+                      "type": "string",
+                      "enum": [
+                        "meja",
+                        "kursi",
+                        "laptop",
+                        "monitor",
+                        "rak",
+                        "lemari",
+                        "server",
+                        "papan",
+                        "tanaman",
+                        "kotak",
+                        "tumpukan",
+                        "kopi",
+                        "grafik"
+                      ]
+                    },
+                    "di": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "minimum": -2.6,
+                          "maximum": 2.6
+                        },
+                        {
+                          "type": "number",
+                          "minimum": -4.5,
+                          "maximum": 2
+                        }
+                      ]
+                    },
+                    "pada": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                    },
+                    "geser": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "number",
+                        "minimum": -5,
+                        "maximum": 5
+                      }
+                    },
+                    "putar": {
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 18
+                    },
+                    "nilai": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 4,
+                      "items": {
+                        "type": "number",
+                        "minimum": 5,
+                        "maximum": 100
+                      }
+                    }
+                  }
+                }
+              },
+              "efek": {
+                "type": "array",
+                "maxItems": 5,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "t",
+                    "jenis"
+                  ],
+                  "properties": {
+                    "t": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 12
+                    },
+                    "sampai": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 12
+                    },
+                    "jenis": {
+                      "type": "string",
+                      "enum": [
+                        "kertas",
+                        "rapikan",
+                        "aliran",
+                        "panah",
+                        "sorot",
+                        "tumbuh",
+                        "cahaya",
+                        "kilat"
+                      ]
+                    },
+                    "target": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                    },
+                    "dari": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                    },
+                    "ke": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                    },
+                    "n": {
+                      "type": "integer",
+                      "minimum": 4,
+                      "maximum": 36
+                    }
+                  }
+                }
+              },
+              "talent": {
+                "type": "string",
+                "enum": [
+                  "cowok",
+                  "cewek"
+                ]
+              },
+              "shot": {
+                "type": "string",
+                "enum": [
+                  "wide",
+                  "mcu",
+                  "cu"
+                ]
+              },
+              "broll": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "description": "Kartu B-roll buatan kode (diberi label ILUSTRASI). kartu (title, sub?, mark?), angka/fakta (value, unit, title, sumber), daftar (title, items 2-3, mark?), pertanyaan (title, choices tepat 2), ikon (title, icon), mockup (jenis, title, items 2-3), grafik (title, items 2-4, values sama banyak, sumber), perbandingan (title, left, right). angka/fakta/grafik WAJIB sumber {nama,url https}. after = jumlah kata A-roll sebelum potong ke kartu.",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "kartu",
+                      "angka",
+                      "daftar",
+                      "pertanyaan",
+                      "ikon",
+                      "mockup",
+                      "grafik",
+                      "fakta",
+                      "perbandingan",
+                      "tangkapan"
+                    ]
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 70
+                  },
+                  "sub": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "mark": {
+                    "type": "string",
+                    "maxLength": 24
+                  },
+                  "value": {
+                    "type": "string",
+                    "maxLength": 12
+                  },
+                  "unit": {
+                    "type": "string",
+                    "maxLength": 30
+                  },
+                  "items": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 34
+                    }
+                  },
+                  "choices": {
+                    "type": "array",
+                    "maxItems": 2,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 26
+                    }
+                  },
+                  "after": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "uang",
+                      "jam",
+                      "alert",
+                      "web",
+                      "chat",
+                      "keranjang",
+                      "target",
+                      "kunci",
+                      "grafik",
+                      "orang"
+                    ]
+                  },
+                  "jenis": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "chat",
+                      "dashboard",
+                      "ponsel"
+                    ]
+                  },
+                  "left": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "right": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "values": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "sumber": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "nama",
+                      "url"
+                    ],
+                    "properties": {
+                      "nama": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 60
+                      },
+                      "url": {
+                        "type": "string",
+                        "maxLength": 300
+                      }
+                    }
+                  },
+                  "latar": {
+                    "type": "string",
+                    "enum": [
+                      "terang",
+                      "gelap",
+                      "biru",
+                      "hangat"
+                    ]
+                  },
+                  "transisi": {
+                    "type": "string",
+                    "enum": [
+                      "cut",
+                      "slide",
+                      "zoom",
+                      "flash"
+                    ]
+                  },
+                  "objek": {
+                    "type": "string",
+                    "enum": [
+                      "foto",
+                      "produk",
+                      "merek",
+                      "halaman"
+                    ],
+                    "description": "tangkapan: foto = screenshot hasil pencarian gambar; produk = tampilan produk asli; merek = logo asli; halaman = screenshot halaman web url"
+                  },
+                  "query": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 120,
+                    "description": "tangkapan (foto/produk/merek): kata kunci pencarian gambar"
+                  },
+                  "merek": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "description": "tangkapan objek merek: nama merek resmi"
+                  },
+                  "url": {
+                    "type": "string",
+                    "pattern": "^https://",
+                    "maxLength": 500,
+                    "description": "tangkapan objek halaman: url https halaman yang di-screenshot"
+                  }
+                }
+              },
+              "mood": {
+                "type": "string",
+                "enum": [
+                  "netral",
+                  "senyum",
+                  "kaget",
+                  "serius",
+                  "mikir",
+                  "antusias"
+                ]
+              },
+              "gesture": {
+                "type": "string",
+                "enum": [
+                  "diam",
+                  "tunjuk",
+                  "buka",
+                  "tegas",
+                  "dada",
+                  "angguk"
+                ]
+              }
             }
           }
         }
       }
     },
-    "notes": { "type": "string", "maxLength": 500 }
+    "notes": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "sound": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mood": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "bpm": {
+          "description": "Tempo (teks atau angka).",
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 20
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "recommendations": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "platform",
+              "why",
+              "source",
+              "checkedAt"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "artist": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "platform": {
+                "enum": [
+                  "tiktok",
+                  "instagram"
+                ]
+              },
+              "why": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "checkedAt": {
+                "type": "string",
+                "maxLength": 20
+              }
+            }
+          }
+        },
+        "fallback": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "file": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "musicVolume": {
+          "type": "number",
+          "minimum": 0.04,
+          "maximum": 0.4
+        },
+        "startSec": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 600
+        },
+        "duck": {
+          "type": "boolean"
+        },
+        "sfxVolume": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1
+        },
+        "tracks": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "required": [
+              "file"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 120
+              },
+              "until": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 120
+              },
+              "startSec": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 600
+              },
+              "volume": {
+                "type": "number",
+                "minimum": 0.04,
+                "maximum": 0.5
+              }
+            }
+          }
+        }
+      }
+    }
   },
-  "$defs": { "side": { "type": "object", "required": ["title"], "additionalProperties": false, "properties": { "title": { "type": "string", "maxLength": 40 }, "items": { "type": "array", "maxItems": 3, "items": { "type": "string", "maxLength": 50 } } } } }
+  "$defs": {
+    "side": {
+      "type": "object",
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "maxLength": 50
+          }
+        }
+      }
+    }
+  }
 }

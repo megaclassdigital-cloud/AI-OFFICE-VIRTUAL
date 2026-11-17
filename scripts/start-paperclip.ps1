@@ -41,9 +41,10 @@ function Get-PaperclipEntry {
     # Entry point paket paperclipai yang sudah ada di cache npx. Memanggil `node <entry> run` langsung menghemat ~45 detik per boot
     # (terukur 24 Okt 2026: `npx --yes paperclipai@ver --version` 56 dtk vs node langsung 12 dtk) dan tidak bergantung pada jaringan.
     # Hanya versi yang cocok dengan pin yang dipakai; bila tidak ada, kembali ke npx (yang mengunduh).
-    $root = Join-Path $env:LOCALAPPDATA 'npm-cache\_npx'
-    if (-not (Test-Path $root)) { return $null }
-    foreach ($d in Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue) {
+    # Cache npm dipindah ke D: (12 Nov 2026) agar C: tidak penuh; C: tetap dicek sebagai cadangan.
+    $roots = @('D:\npm-cache\_npx', (Join-Path $env:LOCALAPPDATA 'npm-cache\_npx')) | Where-Object { Test-Path $_ }
+    if (-not $roots) { return $null }
+    foreach ($d in ($roots | ForEach-Object { Get-ChildItem -LiteralPath $_ -Directory -ErrorAction SilentlyContinue })) {
         $pkg = Join-Path $d.FullName 'node_modules\paperclipai\package.json'
         $entry = Join-Path $d.FullName 'node_modules\paperclipai\dist\index.js'
         if ((Test-Path $pkg) -and (Test-Path $entry)) {
@@ -57,7 +58,8 @@ function Get-RunCommand {
     $entry = Get-PaperclipEntry
     if ($entry) {
         $node = (Get-Command node -ErrorAction SilentlyContinue).Source
-        if ($node) { return "& '$($node -replace "'","''")' '$($entry -replace "'","''")' run" }
+        # Batas heap HANYA untuk server Paperclip (flag node, tidak diwarisi agen). Tanpa batas, V8 membiarkan heap membengkak ke ±2 GB di mesin 8 GB dan memicu peringatan RAM.
+        if ($node) { return "& '$($node -replace "'","''")' --max-old-space-size=1536 '$($entry -replace "'","''")' run" }
     }
     return "npx --yes paperclipai@$PaperclipVersion run"
 }

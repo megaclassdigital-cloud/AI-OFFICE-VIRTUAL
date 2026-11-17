@@ -306,7 +306,10 @@
       "perbandingan",
       "bar",
       "ikon",
-      "cta"
+      "cta",
+      "iso",
+      "kubus3d",
+      "dunia"
     ],
     "transitions": [
       "fade",

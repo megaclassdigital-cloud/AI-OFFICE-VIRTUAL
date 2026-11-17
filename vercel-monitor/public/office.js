@@ -1,7 +1,7 @@
 // Office View: renderer Canvas + kontroler. Semua gerakan datang dari applyEvent() (world.js) —
 // event LIVE (bridge) dan event SIMULASI (replay) memakai jalur yang sama. Tidak ada aksi tulis, tidak ada LLM.
 import { UNIFORMS, uniformSprite } from './uniform.js';
-import { createWorld, applyEvent, stepWorld, describeEvent, addOwner, roomAt, thoughtOf, publisherEvent, autonomyThought } from './world.js';
+import { createWorld, applyEvent, stepWorld, describeEvent, addOwner, roomAt, thoughtOf, publisherEvent, megaPublisherEvent, obEvent, autonomyThought, talentEvents } from './world.js';
 
 const cv = document.getElementById('cv');
 // Kanvas digambar oleh CPU (willReadFrequently => tanpa percepatan GPU): laptop ini punya dua GPU (Intel HD 620 + AMD R5 M435, driver 2020) dan proses GPU peramban
@@ -26,6 +26,63 @@ function drawDesk(c, d, desk) {
   c.fillStyle = '#3a2f24'; c.fillRect(d.x + 6, d.y + d.h, 10, 18); c.fillRect(d.x + d.w - 16, d.y + d.h, 10, 18);
 }
 
+// Studio Talent Mega Class: bagian yang tidak bergerak (dinding neon, tanda lantai, tripod, softbox, bangku tunggu). Lampu, kamera, dan lampu ON AIR digambar tiap frame (drawStudioLive).
+function drawStudioStatic(c, S) {
+  const wl = S.wall;
+  const g = c.createLinearGradient(0, wl.y, 0, wl.y + wl.h); g.addColorStop(0, '#16244f'); g.addColorStop(1, '#0a1128');
+  c.fillStyle = g; c.fillRect(wl.x, wl.y, wl.w, wl.h);
+  c.fillStyle = '#ffffff10'; for (let x = wl.x + 18; x < wl.x + wl.w; x += 36) c.fillRect(x, wl.y, 6, wl.h); // panel akustik
+  c.fillStyle = '#22d3ee'; c.fillRect(wl.x, wl.y + wl.h - 4, wl.w, 4); // lis neon bawah
+  c.save(); c.shadowColor = '#22d3ee'; c.shadowBlur = 18; c.font = '800 38px "Segoe UI", sans-serif'; c.fillStyle = '#67e8f9'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('MEGA CLASS', S.mark.x, wl.y + 44); c.shadowBlur = 0; c.font = '700 14px "Segoe UI", sans-serif'; c.fillStyle = '#93c5fd'; c.fillText('D I G I T A L', S.mark.x, wl.y + 78); c.restore();
+  // tanda lantai tempat talent berdiri
+  c.strokeStyle = '#22d3ee'; c.lineWidth = 4; c.setLineDash([10, 8]); c.beginPath(); c.ellipse(S.mark.x, S.mark.y + 4, 34, 11, 0, 0, 7); c.stroke(); c.setLineDash([]);
+  // softbox di dua sisi
+  for (const l of S.lights) {
+    c.strokeStyle = '#6b7280'; c.lineWidth = 4; c.beginPath(); c.moveTo(l.x, l.y - 70); c.lineTo(l.x, l.y); c.moveTo(l.x - 24, l.y + 6); c.lineTo(l.x, l.y - 4); c.lineTo(l.x + 24, l.y + 6); c.stroke();
+    c.fillStyle = '#1f2937'; rr(c, l.x - 30, l.y - 128, 60, 62, 6); c.fill(); c.fillStyle = '#e0f2fe'; rr(c, l.x - 25, l.y - 123, 50, 52, 4); c.fill();
+  }
+  // tripod kamera
+  const cm = S.camera; c.strokeStyle = '#9ca3af'; c.lineWidth = 4; c.beginPath(); c.moveTo(cm.x, cm.y - 6); c.lineTo(cm.x - 30, cm.y + 40); c.moveTo(cm.x, cm.y - 6); c.lineTo(cm.x, cm.y + 44); c.moveTo(cm.x, cm.y - 6); c.lineTo(cm.x + 30, cm.y + 40); c.stroke();
+  // bangku tunggu talent
+  const bx = Math.min(...Object.values(S.wait).map((p) => p.x)) - 40, bw = Math.max(...Object.values(S.wait).map((p) => p.x)) - Math.min(...Object.values(S.wait).map((p) => p.x)) + 80, by = S.wait.cowok.y - 32;
+  c.fillStyle = '#00000040'; c.fillRect(bx + 4, by + 26, bw, 8); c.fillStyle = '#7a3f56'; rr(c, bx, by, bw, 26, 8); c.fill(); c.fillStyle = '#93506b'; rr(c, bx + 6, by + 4, bw - 12, 14, 6); c.fill();
+  label(c, 'TUNGGU TAKE', bx + 6, by + 34, 11, '#93c5fd');
+}
+
+function drawStudioLive(c, L, w) {
+  const S = L.studio; const shooting = [...w.chars.values()].some((ch) => ch.talent && ch.phase === 'shoot');
+  const pulse = 0.5 + 0.5 * Math.sin(w.t * 3);
+  // kerucut cahaya softbox menuju tanda: terang saat syuting, redup saat tidak
+  for (const l of S.lights) {
+    const g = c.createLinearGradient(l.x, l.y - 98, S.mark.x, S.mark.y); const a = shooting ? 0.26 + 0.08 * pulse : 0.06;
+    g.addColorStop(0, `rgba(224,242,254,${a})`); g.addColorStop(1, 'rgba(224,242,254,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(l.x - 22, l.y - 98); c.lineTo(l.x + 22, l.y - 98); c.lineTo(S.mark.x + 40, S.mark.y + 6); c.lineTo(S.mark.x - 40, S.mark.y + 6); c.closePath(); c.fill();
+  }
+  // kamera: berputar halus mengikuti talent saat syuting; lampu REC berkedip
+  const cm = S.camera; c.save(); c.translate(cm.x, cm.y - 22); if (shooting) c.rotate(Math.sin(w.t * 0.9) * 0.05);
+  c.fillStyle = '#111827'; rr(c, -26, -16, 52, 32, 6); c.fill(); c.fillStyle = '#1f2937'; rr(c, -22, -12, 36, 24, 4); c.fill();
+  c.fillStyle = '#0b1220'; c.beginPath(); c.arc(0, -20, 13, 0, 7); c.fill(); c.fillStyle = shooting ? '#38bdf8' : '#475569'; c.beginPath(); c.arc(0, -20, 8, 0, 7); c.fill();
+  if (shooting && Math.floor(w.t * 2) % 2 === 0) { c.fillStyle = '#ef4444'; c.beginPath(); c.arc(20, -8, 5, 0, 7); c.fill(); }
+  c.restore();
+  // lampu ON AIR di atas dinding
+  const ox = S.mark.x - 54, oy = S.wall.y - 36;
+  c.fillStyle = '#0d1017'; rr(c, ox, oy, 108, 26, 8); c.fill(); c.fillStyle = shooting ? '#ef4444' : '#3b1d24'; rr(c, ox + 3, oy + 3, 102, 20, 6); c.fill();
+  c.font = '800 14px "Segoe UI", sans-serif'; c.fillStyle = shooting ? '#fff' : '#7f5560'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(shooting ? '● ON AIR' : 'ON AIR', ox + 54, oy + 14); c.textAlign = 'left';
+  // monitor sutradara (TV "MONITOR"): REC + penghitung waktu saat syuting
+  const tv = (L.tvs ?? []).find((t) => t.text === 'MONITOR');
+  if (tv) {
+    c.fillStyle = shooting ? '#0b1b3a' : '#080b12'; c.fillRect(tv.x, tv.y, tv.w, tv.h);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (shooting) {
+      const t0 = [...w.chars.values()].find((ch) => ch.talent && ch.phase === 'shoot')?.since ?? w.t; const s = Math.max(0, Math.floor(w.t - t0));
+      c.font = '800 16px "Segoe UI", sans-serif'; c.fillStyle = '#ef4444'; if (Math.floor(w.t * 2) % 2 === 0) c.fillText('● REC', tv.x + tv.w / 2, tv.y + 22);
+      c.font = '700 15px "Segoe UI", sans-serif'; c.fillStyle = '#e2e8f0'; c.fillText(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, tv.x + tv.w / 2, tv.y + 48);
+    } else { c.font = '800 16px "Segoe UI", sans-serif'; c.fillStyle = '#6b7a93'; c.fillText('STANDBY', tv.x + tv.w / 2, tv.y + tv.h / 2); }
+    c.textAlign = 'left';
+  }
+}
+
 function drawStatic(layout, mode, S = 1) {
   const off = document.createElement('canvas'); off.width = W * S; off.height = H * S;
   const c = off.getContext('2d', { willReadFrequently: true }); // CPU, bukan tekstur GPU (S sampai 2: maks 3840x2160)
@@ -47,6 +104,7 @@ function drawStatic(layout, mode, S = 1) {
     label(c, r.name, r.x + 24, r.y + 18, 20);
   }
   for (const p of layout.plants) { c.fillStyle = '#6b4a2f'; c.fillRect(p.x - 12, p.y + 14, 24, 22); c.fillStyle = '#2f8f4e'; c.beginPath(); c.arc(p.x, p.y, 22, 0, 7); c.fill(); c.fillStyle = '#3fb868'; c.beginPath(); c.arc(p.x - 8, p.y - 8, 12, 0, 7); c.fill(); }
+  if (layout.studio) drawStudioStatic(c, layout.studio);
   // meja: satu ruang terbuka, label "divisi · peran" + garis warna divisi
   for (const d of layout.desks) {
     drawDesk(c, d.desk, d);
@@ -103,7 +161,7 @@ function pill(c, text, x, y, size, bg, fg) {
 const trunc = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 function drawChar(c, ch, w) {
-  const set = ch.isOwner ? app.sprites : (app.uniforms?.[ch.division === 'mega' ? 'mega' : 'edu'] ?? app.sprites);
+  const set = ch.isOwner ? app.sprites : (app.uniforms?.[ch.talent ? 'talent' : ch.division === 'mega' ? 'mega' : 'edu'] ?? app.sprites);
   const img = set[ch.sprite % set.length];
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
   const row = ch.facing === 'down' ? 0 : ch.facing === 'up' ? 1 : 2;
@@ -111,7 +169,8 @@ function drawChar(c, ch, w) {
   const atDesk = !ch.moving && (ch.state === 'working') && ch.deskKey;
   if (ch.moving) frame = [0, 1, 2, 1][Math.floor(ch.clock * 8) % 4];
   else if (atDesk || (ch.isOwner && w.ownerCount > 0 && false)) frame = 3 + (Math.floor(ch.clock * 4) % 2);
-  const bob = ch.state === 'paused' && !ch.moving ? Math.sin(ch.clock * 2) * 2 : ch.moving ? Math.abs(Math.sin(ch.clock * 8)) * -3 : 0;
+  const shootPose = ch.talent && ch.phase === 'shoot' && !ch.moving; // bicara ke kamera: bergoyang pelan
+  const bob = shootPose ? Math.sin(ch.clock * 3.2) * -2.2 : ch.state === 'paused' && !ch.moving ? Math.sin(ch.clock * 2) * 2 : ch.moving ? Math.abs(Math.sin(ch.clock * 8)) * -3 : 0;
   c.fillStyle = '#00000055'; c.beginPath(); c.ellipse(ch.x, ch.y + 2, 20, 7, 0, 0, 7); c.fill();
   if (img) {
     c.save();
@@ -119,6 +178,7 @@ function drawChar(c, ch, w) {
     else c.drawImage(img, frame * FW * UP, row * FH * UP, FW * UP, FH * UP, ch.x - FW * SC / 2, ch.y - FH * SC + bob, FW * SC, FH * SC);
     c.restore();
   }
+  if (shootPose) { c.font = '22px "Segoe UI Emoji", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('🎙️', ch.x + 26, ch.y - 34 + bob + Math.sin(ch.clock * 5) * 2); c.textAlign = 'left'; }
   if (ch.carry) { c.font = '28px "Segoe UI Emoji", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('📄', ch.x + (ch.facing === 'left' ? -26 : 26), ch.y - 30 + bob); c.textAlign = 'left'; }
 }
 function drawTag(c, ch) {
@@ -287,6 +347,7 @@ function render() {
   const bo = L.board;
   if (app.mode === 'live') drawBoardLive(ctx, bo);
   for (const b2 of L.boards2 ?? []) drawBoardLive(ctx, b2, app.mega?.board ?? [], 'PAPAN TAYANG · MEGA');
+  if (L.studio) drawStudioLive(ctx, L, w);
   if (app.mode !== 'live') w.board.forEach((card, i) => { const bx = bo.x + 12 + (i % 2) * 142, by = bo.y + 12 + Math.floor(i / 2) * 76; ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, 130, 64); ctx.fillStyle = '#16a34a'; ctx.fillRect(bx, by, 130, 12); ctx.fillStyle = '#111'; ctx.font = '600 12px "Segoe UI"'; ctx.textBaseline = 'top'; ctx.fillText(trunc(card.title, 20), bx + 6, by + 18); ctx.fillText('siap posting ✓', bx + 6, by + 40); });
   // badge owner
   const b = L.ownerBox;
@@ -325,7 +386,7 @@ function setModeUi() {
 
 async function jget(url) { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error(`${url} ${r.status}`); return r.json(); }
 
-function freshWorld(mode) { app.world = createWorld(app.layout); app.world.mode = mode; addOwner(app.world); app.pubKey = ''; }
+function freshWorld(mode) { app.world = createWorld(app.layout); app.world.mode = mode; addOwner(app.world); app.pubKey = ''; app.talentKeys = {}; }
 
 async function startLive() {
   app.mode = 'live'; app.speed = 1; app.paused = false; $('log').replaceChildren(); setModeUi();
@@ -337,7 +398,7 @@ async function startLive() {
     addLog(`${stamp()} keadaan terkini dibaca: ${[...app.world.chars.values()].filter((c) => !c.isOwner).length} agent`);
   } catch { app.connected = false; }
   setBanner();
-  pollPublisher();
+  pollPublisher(); pollMegaPublisher(); pollOb(); pollTalent();
 }
 
 async function pollLive() {
@@ -370,6 +431,21 @@ async function pollPublisher() {
     if (!first) addLog(describeEvent(app.world, ev, stamp()));
   } catch { /* status tidak terbaca: keadaan terakhir dipertahankan */ }
 }
+
+// Admin Publikasi Mega Class dan OB: sama, dari status kode lewat applyEvent.
+async function pollDuty(url, build, keyName) {
+  if (app.mode !== 'live' || !app.world) return;
+  try {
+    const ev = build(await jget(url), Date.now());
+    const key = JSON.stringify([ev.state, ev.reason, ev.thought, ev.issue?.identifier]);
+    if (key === app[keyName]) return;
+    const first = !app[keyName]; app[keyName] = key;
+    applyEvent(app.world, ev, { instant: first });
+    if (!first) { const l = describeEvent(app.world, ev, stamp()); if (l) addLog(l); }
+  } catch { /* status tidak terbaca: keadaan terakhir dipertahankan */ }
+}
+const pollMegaPublisher = () => pollDuty('/api/inspect/mega-publisher', megaPublisherEvent, 'megaPubKey');
+const pollOb = () => pollDuty('/api/inspect/ob', obEvent, 'obKey');
 
 // Manager aktif: teks pikirannya dari status kantor otonom (read-only). Dipasang ulang tiap poll karena karakter dibuat ulang saat resync.
 async function pollAutonomy() {
@@ -447,7 +523,19 @@ function startMirrorSaver() {
   setInterval(() => { if (!mirrorIdle && Date.now() - lastAct > 5 * 60_000) mirrorIdle = true; }, 15_000);
 }
 
-async function pollMega() { try { app.mega = await jget('/api/inspect/megaclass'); } catch { /* papan menampilkan keadaan kosong */ } }
+async function pollMega() { try { app.mega = await jget('/api/inspect/megaclass'); } catch { /* papan menampilkan keadaan kosong */ }
+  try { pollTalent(); } catch (e) { console.warn('talent:', e.message); } }
+// Talent (Rafi/Nadia): syuting bila video bertalent sedang dirender, bersiap saat naskah/storyboardnya disusun. Dari data /api/inspect/megaclass yang sudah dibaca; hanya mode live.
+function pollTalent() {
+  if (app.mode !== 'live' || !app.world) return;
+  for (const ev of talentEvents(app.mega, Date.now())) {
+    const key = JSON.stringify([ev.phase, ev.issue?.identifier]); const prev = app.talentKeys[ev.talent];
+    if (prev === key) continue;
+    app.talentKeys[ev.talent] = key;
+    applyEvent(app.world, ev, { instant: prev === undefined });
+    if (prev !== undefined) { const l = describeEvent(app.world, ev, stamp()); if (l) addLog(l); }
+  }
+}
 async function init() {
   // Peran dari server (gerbang akses): review = hanya-baca untuk klien; UI menyembunyikan panel yang tak berlaku, server tetap yang menegakkan.
   try {
@@ -470,10 +558,10 @@ async function init() {
   const visible = (fn) => () => { if (!document.hidden) fn(); };
   const slowMirror = document.documentElement.dataset.mirror === '1'; // monitor kedua: data berubah paling cepat tiap ~30 dtk, tak perlu 1 dtk
   setInterval(visible(pollLive), slowMirror ? 5000 : 1000);
-  pollPublisher(); setInterval(visible(pollPublisher), slowMirror ? 45000 : 15000);
+  pollPublisher(); pollMegaPublisher(); pollOb(); setInterval(visible(pollPublisher), slowMirror ? 45000 : 15000); setInterval(visible(pollMegaPublisher), slowMirror ? 45000 : 15000); setInterval(visible(pollOb), 30000);
   pollMega(); setInterval(visible(pollMega), slowMirror ? 60000 : 30000);
   pollAutonomy(); setInterval(visible(pollAutonomy), slowMirror ? 60000 : 20000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { pollLive(); pollPublisher(); pollAutonomy(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { pollLive(); pollPublisher(); pollMegaPublisher(); pollOb(); pollAutonomy(); } });
   const pollBoard = async () => { try { app.boardItems = (await jget('/api/inspect/board?limit=3')).items ?? []; } catch { /* TV tetap menampilkan data terakhir */ } };
   pollBoard(); setInterval(visible(pollBoard), slowMirror ? 90000 : 20000);
   requestAnimationFrame(frame);
@@ -502,7 +590,7 @@ function hitTest(p) {
   for (const ch of app.world.chars.values()) {
     if (Math.abs(p.x - ch.x) <= FW * SC / 2 + 6 && p.y <= ch.y + 8 && p.y >= ch.y - FH * SC - 8 && (!best || ch.y > best.y)) best = ch;
   }
-  if (best) return { type: 'agent', name: best.name, id: best.id, isOwner: !!best.isOwner };
+  if (best) return { type: 'agent', name: best.name, id: best.id, isOwner: !!best.isOwner, division: best.division ?? null };
   const tv = app.layout.board;
   if (tv && p.x >= tv.x - 16 && p.x <= tv.x + tv.w + 16 && p.y >= tv.y - 16 && p.y <= tv.y + tv.h + 34) return { type: 'board' };
   for (const b2 of app.layout.boards2 ?? []) if (p.x >= b2.x - 16 && p.x <= b2.x + b2.w + 16 && p.y >= b2.y - 16 && p.y <= b2.y + b2.h + 34) return { type: 'board', room: b2.room };
@@ -561,6 +649,7 @@ window.__office = {
   mode: () => app.mode,
   chars: () => [...app.world.chars.values()].map((c) => ({ id: c.id, name: c.name, state: c.state, x: Math.round(c.x), y: Math.round(c.y), room: roomAt(app.layout, c)?.id ?? 'koridor', moving: c.moving, carry: c.carry, issue: c.issue?.identifier ?? null, bubble: c.bubble?.emoji ?? null })),
   metrics: () => app.metrics.slice(),
+  talentDemo: (mega) => { app.mega = mega; pollTalent(); }, // bukti visual: pasang data pipeline palsu lalu terapkan (ditimpa pollMega berikutnya)
   ownerCount: () => app.world.ownerCount,
   board: () => app.world.board.length,
   simClock: () => app.simClock,

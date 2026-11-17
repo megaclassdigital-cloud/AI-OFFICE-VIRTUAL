@@ -1,0 +1,328 @@
+{
+  "_catatan": "Rantai model Mega Class Digital, urut prioritas. DEFAULT = Claude (Haiku 4.5; Manager Sonnet 5 effort low). Dipakai scripts/manager-failover.mjs --division megaclassdigital --watch. Pindah ke entri berikutnya HANYA saat gagal karena kuota/limit/login/model tidak ada, atau mogok (timed_out / koneksi gagal berulang padahal internet hidup). Limit akun Claude memblokir SEMUA entri Claude sekaligus (blockFamilyIds), jadi cadangannya sengaja lintas penyedia: Gemini via opencode (MEGA_GEMINI_API_KEY di .env, kunci terpisah dari EdukasiAI; kuota gratis 20 request/hari per MODEL, maka model berbeda dipakai berurutan) -> ChatGPT (codex) -> model gratis opencode (saat ini sering mati, di akhir). Blokir limit berakhir otomatis (3 jam / sesuai pesan reset) dan agen kembali ke Claude saat menganggur.",
+  "exclusiveProviders": [],
+  "agents": {
+    "Manager": [
+      {
+        "id": "claude",
+        "provider": "claude",
+        "label": "Claude Sonnet 5 (OAuth, effort low)",
+        "adapterType": "claude_local",
+        "adapterConfig": {
+          "model": "claude-sonnet-5",
+          "effort": "low",
+          "engine": "cli"
+        }
+      },
+      {
+        "id": "haiku",
+        "provider": "claude",
+        "label": "Claude Haiku 4.5 (OAuth, effort medium)",
+        "adapterType": "claude_local",
+        "adapterConfig": {
+          "model": "claude-haiku-4-5",
+          "effort": "medium",
+          "engine": "cli"
+        }
+      },
+      {
+        "id": "g35lite",
+        "label": "Gemini 3.5 flash-lite",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3.5-flash-lite"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "chatgpt",
+        "provider": "chatgpt",
+        "label": "ChatGPT (OAuth)",
+        "adapterType": "codex_local",
+        "adapterConfig": {}
+      },
+      {
+        "id": "lightning",
+        "label": "opencode nemotron-3.5-lightning (gratis)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "opencode/nemotron-3.5-lightning-free"
+        }
+      }
+    ],
+    "Researcher": [
+      {
+        "id": "haiku",
+        "provider": "claude",
+        "label": "Claude Haiku 4.5 (OAuth, effort medium)",
+        "adapterType": "claude_local",
+        "adapterConfig": {
+          "model": "claude-haiku-4-5",
+          "effort": "medium",
+          "engine": "cli"
+        }
+      },
+      {
+        "id": "g35",
+        "label": "Gemini 3.5 flash",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3.5-flash"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "g3prev",
+        "label": "Gemini 3 flash-preview",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3-flash-preview"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "chatgpt",
+        "provider": "chatgpt",
+        "label": "ChatGPT (OAuth)",
+        "adapterType": "codex_local",
+        "adapterConfig": {}
+      },
+      {
+        "id": "deepseek",
+        "label": "opencode deepseek-v4.1-flash (gratis)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "opencode/deepseek-v4.1-flash-free"
+        }
+      }
+    ],
+    "Scriptwriter": [
+      {
+        "id": "haiku",
+        "provider": "claude",
+        "label": "Claude Haiku 4.5 (OAuth, effort medium)",
+        "adapterType": "claude_local",
+        "adapterConfig": {
+          "model": "claude-haiku-4-5",
+          "effort": "medium",
+          "engine": "cli"
+        }
+      },
+      {
+        "id": "g35",
+        "label": "Gemini 3.5 flash",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3.5-flash"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "g3prev",
+        "label": "Gemini 3 flash-preview",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3-flash-preview"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "chatgpt",
+        "provider": "chatgpt",
+        "label": "ChatGPT (OAuth)",
+        "adapterType": "codex_local",
+        "adapterConfig": {}
+      },
+      {
+        "id": "deepseek",
+        "label": "opencode deepseek-v4.1-flash (gratis)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "opencode/deepseek-v4.1-flash-free"
+        }
+      }
+    ],
+    "Designer": [
+      {
+        "id": "haiku",
+        "provider": "claude",
+        "label": "Claude Haiku 4.5 (OAuth, effort medium)",
+        "adapterType": "claude_local",
+        "adapterConfig": {
+          "model": "claude-haiku-4-5",
+          "effort": "medium",
+          "engine": "cli"
+        }
+      },
+      {
+        "id": "g3prev",
+        "label": "Gemini 3 flash-preview",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3-flash-preview"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "g35lite",
+        "label": "Gemini 3.5 flash-lite",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3.5-flash-lite"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "chatgpt",
+        "provider": "chatgpt",
+        "label": "ChatGPT (OAuth)",
+        "adapterType": "codex_local",
+        "adapterConfig": {}
+      },
+      {
+        "id": "nemotron-vl",
+        "label": "opencode nemotron-3.5-super-vl (gratis)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "opencode/nemotron-3.5-super-vl-free"
+        }
+      }
+    ],
+    "Video Editor": [
+      {
+        "id": "haiku",
+        "provider": "claude",
+        "label": "Claude Haiku 4.5 (OAuth, effort medium) — pilihan owner 12 Nov 2026: terbukti menghasilkan video 3D yang bagus",
+        "adapterType": "claude_local",
+        "adapterConfig": {
+          "model": "claude-haiku-4-5",
+          "effort": "medium",
+          "engine": "cli"
+        }
+      },
+      {
+        "id": "g35",
+        "label": "Gemini 3.5 flash (model kedua video, owner 13 Nov 2026)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3.5-flash"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "g31lite",
+        "label": "Gemini 3.1 flash-lite",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3.1-flash-lite"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "g35lite",
+        "label": "Gemini 3.5 flash-lite",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3.5-flash-lite"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "claude",
+        "provider": "claude",
+        "label": "Claude Sonnet 5 (OAuth, effort low)",
+        "adapterType": "claude_local",
+        "adapterConfig": {
+          "model": "claude-sonnet-5",
+          "effort": "low",
+          "engine": "cli"
+        }
+      },
+      {
+        "id": "chatgpt",
+        "provider": "chatgpt",
+        "label": "ChatGPT (OAuth)",
+        "adapterType": "codex_local",
+        "adapterConfig": {}
+      },
+      {
+        "id": "glm",
+        "label": "opencode glm-5.3-flash (gratis)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "opencode/glm-5.3-flash-free"
+        }
+      }
+    ],
+    "QA": [
+      {
+        "id": "haiku",
+        "provider": "claude",
+        "label": "Claude Haiku 4.5 (OAuth, effort medium)",
+        "adapterType": "claude_local",
+        "adapterConfig": {
+          "model": "claude-haiku-4-5",
+          "effort": "medium",
+          "engine": "cli"
+        }
+      },
+      {
+        "id": "g31lite",
+        "label": "Gemini 3.1 flash-lite",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3.1-flash-lite"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "g3prev",
+        "label": "Gemini 3 flash-preview",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3-flash-preview"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=MEGA_GEMINI_API_KEY"
+        ]
+      },
+      {
+        "id": "chatgpt",
+        "provider": "chatgpt",
+        "label": "ChatGPT (OAuth)",
+        "adapterType": "codex_local",
+        "adapterConfig": {}
+      },
+      {
+        "id": "mimo",
+        "label": "opencode mimo-v2.6-flash (gratis)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "opencode/mimo-v2.6-flash-free"
+        }
+      }
+    ]
+  }
+}

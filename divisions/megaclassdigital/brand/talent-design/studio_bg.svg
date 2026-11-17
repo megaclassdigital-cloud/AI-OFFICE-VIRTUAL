@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">
+  <defs>
+    <!-- Gradasi dinding studio realistis -->
+    <linearGradient id="studioWall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#111827" />
+      <stop offset="55%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+
+    <!-- Cahaya key light studio lembut -->
+    <radialGradient id="keyLightGlow" cx="38%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.16" />
+      <stop offset="45%" stop-color="#1d4ed8" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Cahaya lampu ambient hangat di rak -->
+    <radialGradient id="warmShelfGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.85" />
+      <stop offset="35%" stop-color="#f59e0b" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Wallpaper Desktop Windows 11 Bloom -->
+    <linearGradient id="winWallpaper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="50%" stop-color="#1d4ed8" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+
+    <!-- Permukaan meja kayu walnut -->
+    <linearGradient id="deskTopGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5c4033" />
+      <stop offset="25%" stop-color="#4a3226" />
+      <stop offset="100%" stop-color="#2d1e17" />
+    </linearGradient>
+
+    <linearGradient id="deskEdgeGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b261c" />
+      <stop offset="100%" stop-color="#1c110c" />
+    </linearGradient>
+  </defs>
+
+  <!-- 1. DINDING LATAR STUDIO -->
+  <rect width="1080" height="1920" fill="url(#studioWall)" />
+  <rect width="1080" height="1920" fill="url(#keyLightGlow)" />
+
+  <!-- Panel dinding akustik studio rekaman -->
+  <rect x="70" y="160" width="940" height="1360" rx="20" fill="#162033" stroke="#28354d" stroke-width="3" />
+
+  <!-- Kisi panel akustik vertikal kayu gelap -->
+  <g fill="#2d241e" stroke="#1a1410" stroke-width="1.5">
+    <rect x="105" y="210" width="22" height="1260" rx="4" />
+    <rect x="142" y="210" width="22" height="1260" rx="4" />
+    <rect x="179" y="210" width="22" height="1260" rx="4" />
+    <rect x="216" y="210" width="22" height="1260" rx="4" />
+
+    <rect x="842" y="210" width="22" height="1260" rx="4" />
+    <rect x="879" y="210" width="22" height="1260" rx="4" />
+    <rect x="916" y="210" width="22" height="1260" rx="4" />
+    <rect x="953" y="210" width="22" height="1260" rx="4" />
+  </g>
+
+  <!-- Panel peredam suara tengah -->
+  <rect x="275" y="240" width="530" height="1180" rx="16" fill="#131c2e" stroke="#1e2d4a" stroke-width="2" />
+
+  <!-- LED Accent Light bar vertikal -->
+  <rect x="260" y="270" width="6" height="1120" rx="3" fill="#22d3ee" opacity="0.85" />
+  <rect x="252" y="270" width="22" height="1120" rx="11" fill="#22d3ee" opacity="0.14" />
+  <rect x="814" y="270" width="6" height="1120" rx="3" fill="#3b82f6" opacity="0.85" />
+  <rect x="806" y="270" width="22" height="1120" rx="11" fill="#3b82f6" opacity="0.14" />
+
+  <!-- Rak dinding studio kanan -->
+  <g transform="translate(755 560)">
+    <rect x="0" y="0" width="215" height="14" rx="5" fill="#3b261c" stroke="#1f130d" stroke-width="2" />
+    <circle cx="155" cy="-58" r="78" fill="url(#warmShelfGlow)" />
+    <rect x="143" y="-22" width="24" height="22" rx="4" fill="#1e293b" />
+    <circle cx="155" cy="-42" r="22" fill="#fef3c7" stroke="#f59e0b" stroke-width="2" />
+    <rect x="22" y="-54" width="18" height="54" rx="3" fill="#1e3a8a" stroke="#0f172a" stroke-width="1.5" />
+    <rect x="42" y="-46" width="16" height="46" rx="3" fill="#334155" stroke="#0f172a" stroke-width="1.5" />
+    <rect x="60" y="-58" width="20" height="58" rx="3" fill="#0f766e" stroke="#0f172a" stroke-width="1.5" />
+  </g>
+
+  <!-- Softbox Key Light di tepi kiri -->
+  <g transform="translate(65 390)">
+    <line x1="25" y1="140" x2="25" y2="1120" stroke="#0f172a" stroke-width="14" stroke-linecap="round" />
+    <line x1="25" y1="140" x2="25" y2="1120" stroke="#334155" stroke-width="6" stroke-linecap="round" />
+    <polygon points="15,0 115,35 115,215 15,250" fill="#1e293b" stroke="#0f172a" stroke-width="3" />
+    <polygon points="115,35 128,42 128,208 115,215" fill="#e0f2fe" />
+  </g>
+
+  <!-- 2. MEJA STUDIO REKAMAN (Foreground bawah) -->
+  <polygon points="0,1515 1080,1515 1080,1625 0,1625" fill="url(#deskTopGrad)" />
+  <line x1="80" y1="1540" x2="480" y2="1540" stroke="#3b261c" stroke-width="2" opacity="0.6" />
+  <line x1="620" y1="1565" x2="990" y2="1565" stroke="#3b261c" stroke-width="2" opacity="0.6" />
+  <line x1="0" y1="1515" x2="1080" y2="1515" stroke="#7c5847" stroke-width="3" />
+  <rect x="0" y="1625" width="1080" height="295" fill="url(#deskEdgeGrad)" />
+  <line x1="0" y1="1625" x2="1080" y2="1625" stroke="#1c110c" stroke-width="3" />
+
+  <!-- 3. LAPTOP DENGAN DESKTOP WINDOWS (Sisi kiri meja) -->
+  <g transform="translate(55 1445)">
+    <rect x="0" y="0" width="235" height="145" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="3" />
+    <rect x="10" y="10" width="215" height="123" rx="4" fill="url(#winWallpaper)" />
+    <path d="M 85 95 C 90 52, 138 42, 162 68 C 142 74, 125 92, 128 110 Z" fill="#38bdf8" opacity="0.55" />
+    <path d="M 72 105 C 88 68, 128 65, 148 88 C 126 94, 112 104, 110 116 Z" fill="#60a5fa" opacity="0.7" />
+    <rect x="18" y="20" width="12" height="12" rx="2" fill="#e0f2fe" />
+    <rect x="18" y="40" width="12" height="12" rx="2" fill="#fde047" />
+    <rect x="18" y="60" width="12" height="12" rx="2" fill="#93c5fd" />
+    <rect x="10" y="117" width="215" height="16" fill="#0f172a" opacity="0.92" />
+    <g transform="translate(94 121)">
+      <rect x="0" y="0" width="3.5" height="3.5" fill="#38bdf8" />
+      <rect x="4.5" y="0" width="3.5" height="3.5" fill="#38bdf8" />
+      <rect x="0" y="4.5" width="3.5" height="3.5" fill="#38bdf8" />
+      <rect x="4.5" y="4.5" width="3.5" height="3.5" fill="#38bdf8" />
+      <rect x="13" y="0" width="8" height="8" rx="1.5" fill="#94a3b8" />
+      <rect x="25" y="0" width="8" height="8" rx="1.5" fill="#fbbf24" />
+      <rect x="37" y="0" width="8" height="8" rx="1.5" fill="#60a5fa" />
+    </g>
+    <polygon points="0,145 235,145 262,166 -22,166" fill="#475569" stroke="#0f172a" stroke-width="3" />
+    <polygon points="16,149 219,149 232,158 4,158" fill="#1e293b" />
+  </g>
+
+  <!-- Cangkir Kopi Studio di sebelah laptop -->
+  <g transform="translate(335 1538)">
+    <path d="M 38 14 C 50 14, 50 38, 38 38" fill="none" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round" />
+    <rect x="0" y="6" width="40" height="44" rx="8" fill="#f8fafc" stroke="#0f172a" stroke-width="2.5" />
+    <rect x="4" y="14" width="32" height="14" fill="#1d4ed8" />
+  </g>
+
+  <!-- Boom Arm & Mikrofon Kondensor di sisi kanan -->
+  <g transform="translate(880 1450)">
+    <rect x="45" y="55" width="46" height="26" rx="5" fill="#1e293b" stroke="#0f172a" stroke-width="2.5" />
+    <line x1="68" y1="55" x2="95" y2="-45" stroke="#0f172a" stroke-width="11" stroke-linecap="round" />
+    <line x1="68" y1="55" x2="95" y2="-45" stroke="#475569" stroke-width="5" stroke-linecap="round" />
+    <line x1="95" y1="-45" x2="15" y2="-95" stroke="#0f172a" stroke-width="10" stroke-linecap="round" />
+    <line x1="95" y1="-45" x2="15" y2="-95" stroke="#475569" stroke-width="4.5" stroke-linecap="round" />
+    <circle cx="95" cy="-45" r="8" fill="#1e293b" stroke="#0f172a" stroke-width="2.5" />
+    <g transform="translate(5 -100) rotate(-28)">
+      <rect x="-14" y="-32" width="28" height="58" rx="14" fill="#1e293b" stroke="#0f172a" stroke-width="2.5" />
+      <rect x="-14" y="-32" width="28" height="28" rx="12" fill="#475569" stroke="#0f172a" stroke-width="2" />
+      <line x1="-10" y1="-18" x2="10" y2="-18" stroke="#94a3b8" stroke-width="2" />
+      <line x1="-10" y1="-11" x2="10" y2="-11" stroke="#94a3b8" stroke-width="2" />
+    </g>
+  </g>
+</svg>
