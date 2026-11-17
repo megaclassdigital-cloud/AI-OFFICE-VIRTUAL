@@ -18,9 +18,9 @@ const BOFU_CTAS = ['wa', 'web'];
 const VARIABLES = ['segment', 'angle', 'format'];
 
 /** Jendela kesegaran sumber berita (jam): sama ketatnya dengan riset EdukasiAI, kode yang menilai, bukan LLM. */
-export const SOURCE_WINDOW_HOURS = 48;
+export const SOURCE_WINDOW_HOURS = 120; // 17 Nov 2026: niche UMKM/WhatsApp Business jarang punya berita <=48 jam; riset diblokir berulang. Edukasi tetap 48 jam.
 
-/** Periksa sumber riset butir BARU: wajib ada, tanggal terbit terbaca, tidak di masa depan, maksimal 48 jam, URL http(s) dan tidak ganda. Murni. */
+/** Periksa sumber riset butir BARU: wajib ada, tanggal terbit terbaca, tidak di masa depan, maksimal 120 jam, URL http(s) dan tidak ganda. Murni. */
 export function checkSumber(items, nowMs = Date.now(), windowHours = SOURCE_WINDOW_HOURS) {
   const errors = []; const seen = new Set();
   for (const it of items ?? []) {

@@ -21,9 +21,9 @@ describe('verifyPage', () => {
     const v = verifyPage(cand, page('<meta property="article:published_time" content="2026-11-12T05:30:00Z">'), NOW);
     expect(v.ok).toBe(true); expect(v.tanggalTerverifikasi).toBe(true); expect(v.terbit).toBe('2026-11-12T05:30:00.000Z');
   });
-  it('Researcher mengaku segar tetapi halaman 5 hari lalu → tolak', () => {
-    const v = verifyPage(cand, page('<meta property="article:published_time" content="2026-11-07T05:00:00Z">'), NOW);
-    expect(v.ok).toBe(false); expect(v.errors.join()).toMatch(/berbeda dari klaim/); expect(v.errors.join()).toMatch(/batas 48 jam/);
+  it('Researcher mengaku segar tetapi halaman 8 hari lalu → tolak', () => {
+    const v = verifyPage(cand, page('<meta property="article:published_time" content="2026-11-04T05:00:00Z">'), NOW);
+    expect(v.ok).toBe(false); expect(v.errors.join()).toMatch(/berbeda dari klaim/); expect(v.errors.join()).toMatch(/batas 120 jam/);
   });
   it('halaman tanpa tanggal → lolos tetapi ditandai tidak terverifikasi', () => {
     const v = verifyPage(cand, page(''), NOW); expect(v.ok).toBe(true); expect(v.tanggalTerverifikasi).toBe(false);

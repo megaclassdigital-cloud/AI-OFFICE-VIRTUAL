@@ -113,12 +113,12 @@ describe('parser angka dan halaman Instagram', () => {
   });
 });
 
-describe('sumber riset segar maksimal 48 jam (seperti Researcher EdukasiAI)', async () => {
+describe('sumber riset segar maksimal 120 jam (Mega; EdukasiAI tetap 48)', async () => {
   const { checkSumber } = await import('../scripts/megaclass/plan-core.mjs');
   const now = Date.parse('2026-11-12T12:00:00Z');
   const ok = (h, url = 'https://a.example/x') => ({ id: 'MC-9', sumber: [{ judul: 'Berita', url, terbit: new Date(now - h * 3600_000).toISOString() }] });
   it('berita 10 jam lalu lolos', () => expect(checkSumber([ok(10)], now)).toEqual([]));
-  it('berita 60 jam lalu ditolak', () => expect(checkSumber([ok(60)], now)[0]).toMatch(/batas 48 jam/));
+  it('berita 130 jam lalu ditolak', () => expect(checkSumber([ok(130)], now)[0]).toMatch(/batas 120 jam/));
   it('tanpa sumber ditolak', () => expect(checkSumber([{ id: 'MC-9' }], now)[0]).toMatch(/wajib mengisi "sumber"/));
   it('tanggal tak terbaca dan masa depan ditolak', () => {
     expect(checkSumber([{ id: 'MC-9', sumber: [{ judul: 'x', url: 'https://a.example', terbit: 'kemarin' }] }], now)[0]).toMatch(/tidak terbaca/);
