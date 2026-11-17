@@ -27,7 +27,17 @@ export async function prepareTikTokVideo({ page, pkg, evidenceDir, dryRun, log =
     step = 'unggah video';
     const input = page.locator('input[type=file]').first();
     await input.waitFor({ state: 'attached', timeout: 60000 }).catch(() => { throw new StepError(step, 'input unggah video tidak muncul'); });
-    await input.setInputFiles(pkg.video.path);
+    // Sisa unggahan gagal sebelumnya ("A video you were editing wasn't saved") membuat tombol unggah berputar terus dan setInputFiles timeout (15-17 Nov 2026): buang draf lama dulu.
+    const stale = page.getByText(/video you were editing wasn.t saved/i);
+    if (await stale.count().catch(() => 0)) {
+      log('draf lama terdeteksi; klik Discard');
+      await kit.click(page.getByRole('button', { name: /^Discard$/i }), 'Discard (draf lama)').catch(() => {});
+      await page.waitForTimeout(2500);
+      const conf = page.locator('div[role=dialog], div[class*=modal]').getByRole('button', { name: /^Discard$/i });
+      if (await conf.count().catch(() => 0)) await kit.click(conf, 'Discard (konfirmasi)').catch(() => {});
+      await page.waitForTimeout(2500);
+    }
+    await input.setInputFiles(pkg.video.path, { timeout: 120000 });
     const t0 = Date.now(); let ok = false;
     while (Date.now() - t0 < 240000) {
       const text = await page.evaluate(() => document.body.innerText).catch(() => '');
@@ -40,8 +50,18 @@ export async function prepareTikTokVideo({ page, pkg, evidenceDir, dryRun, log =
 
     step = 'isi deskripsi';
     // Dialog "Turn on automatic content checks?" menutupi editor (TikTok, 17 Nov 2026): tutup dengan Cancel agar pengaturan akun tidak berubah.
-    const checkDlg = page.locator('div[role=dialog], div[class*=modal]').filter({ hasText: /automatic content checks/i });
-    if (await checkDlg.count().catch(() => 0)) { await checkDlg.getByRole('button', { name: /^Cancel$/i }).first().click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(800); }
+    // Modal apa pun yang menutupi editor (struktur DOM-nya berubah-ubah; dry-run 17 Nov 11:28 layar redup tapi dialog tak cocok selektor lama): coba tombol penolak umum, lalu Escape.
+    for (let i = 0; i < 3; i++) {
+      await page.waitForTimeout(1500);
+      const dismiss = page.getByRole('button', { name: /^(Cancel|Not now|Maybe later|Got it|Skip|Dismiss)$/i });
+      if (!(await dismiss.count().catch(() => 0))) break;
+      log(`menutup modal: ${(await dismiss.first().innerText().catch(() => '?')).trim()}`);
+      await dismiss.first().click({ timeout: 5000, force: true }).catch(() => {}); await page.waitForTimeout(1000);
+    }
+    await page.keyboard.press('Escape').catch(() => {});
+    await kit.shot('01b-sebelum-isi');
+    await page.screenshot({ path: path.join(evidenceDir, 'teks-halaman.png') }).catch(() => {});
+    await page.evaluate(() => document.body.innerText).then((t) => import('node:fs').then((fs) => fs.writeFileSync(path.join(evidenceDir, 'teks-halaman.txt'), String(t).slice(0, 4000)))).catch(() => {});
     const editor = page.locator('.public-DraftEditor-content').first();
     await editor.click(); await page.keyboard.press('Control+A'); await page.keyboard.press('Delete'); // buang teks bawaan (nama berkas)
     await page.keyboard.insertText(pkg.captionFull); await page.waitForTimeout(1500);
