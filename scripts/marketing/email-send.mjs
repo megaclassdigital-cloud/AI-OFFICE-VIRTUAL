@@ -107,6 +107,19 @@ async function main() {
   if (cmd !== 'send-due') return out({ galat: 'pakai: login | smtp-test | status | enqueue <draf.json> | send-due' });
   if (!decision.allow) return out({ terkirim: false, kode: decision.code, alasan: decision.reason });
   const item = queue.find((q) => q.status === 'siap'); if (!item) return out({ terkirim: false, kode: 'antrean-kosong' });
+  // "Buka toko": sekali sehari, SEBELUM email prospek pertama, kirim satu email uji ke owner. Gagal = tidak ada email prospek hari itu (akun belum sehat).
+  if (st.warmupDay !== day) {
+    if (st.warmupFailAtMs && now - st.warmupFailAtMs < 30 * 60000) return out({ terkirim: false, kode: 'cek-harian-menunggu', catatan: 'cek harian gagal tadi; coba lagi setelah 30 menit' });
+    const to = env().WARMUP_TO || 'farrelkha@gmail.com'; const tgl = new Date(now + 420 * 60000).toISOString().slice(0, 10);
+    const w = { to, subject: `Cek pengirim harian ${tgl}`, body: `Ini email cek harian dari agen email Mega Class Digital (${tgl}). Pengirim aktif dan siap bekerja hari ini. Abaikan saja; kalau masuk Spam, tandai "Bukan spam" supaya reputasi pengirim terjaga.` };
+    let r = hasProfile() ? await sendViaOutlookWeb(w) : { outcome: 'auth', detail: 'profil Outlook belum ada' }; let via = 'outlook';
+    if (r.outcome !== 'ok') { const g = await sendSmtp(w, settings, true); if (g.outcome === 'ok') { r = g; via = 'gmail'; } }
+    if (r.outcome === 'block') { st.health = applyOutcome(st.health, 'block', now); wr(STATE, st); }
+    if (r.outcome !== 'ok') { st.warmupFailAtMs = now; wr(STATE, st); }
+    if (r.outcome !== 'ok') return out({ terkirim: false, kode: 'cek-harian-gagal', hasil: r.outcome, detail: r.detail, catatan: 'email prospek hari ini ditunda sampai cek harian berhasil' });
+    st.warmupDay = day; st.lastSentAtMs = now; wr(STATE, st); fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date(now).toISOString(), type: 'warmup', to, via }) + '\n');
+    return out({ terkirim: false, kode: 'cek-harian-ok', via, catatan: 'cek harian terkirim; email prospek menyusul di jadwal berikutnya' });
+  }
   let outcome = 'error'; let detail = ''; let via = 'outlook';
   const transport = env().EMAIL_TRANSPORT || (fs.existsSync(TOKEN) ? 'graph' : hasProfile() ? 'web' : 'smtp'); // web = Outlook web (SMTP basic auth ditutup Microsoft)
   if (transport === 'web') {
