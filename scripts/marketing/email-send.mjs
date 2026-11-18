@@ -52,7 +52,7 @@ export function classifySmtp(code, text = '') {
 async function sendSmtp(item, settings) {
   const e = env(); if (!e.OUTLOOK_SMTP_USER || !e.OUTLOOK_SMTP_PASS) throw Object.assign(new Error('OUTLOOK_SMTP_USER/OUTLOOK_SMTP_PASS belum ada di .env'), { outcome: 'auth' });
   const nodemailer = (await import('nodemailer')).default;
-  const tx = nodemailer.createTransport({ host: 'smtp-mail.outlook.com', port: 587, secure: false, requireTLS: true, auth: { user: e.OUTLOOK_SMTP_USER, pass: e.OUTLOOK_SMTP_PASS }, connectionTimeout: 20000, greetingTimeout: 20000, socketTimeout: 30000 });
+  const tx = nodemailer.createTransport({ host: e.SMTP_HOST || 'smtp-mail.outlook.com', port: Number(e.SMTP_PORT) || 587, secure: false, requireTLS: true, auth: { user: e.OUTLOOK_SMTP_USER, pass: e.OUTLOOK_SMTP_PASS }, connectionTimeout: 20000, greetingTimeout: 20000, socketTimeout: 30000 });
   try {
     await tx.sendMail({ from: settings?.email_nama ? `"${String(settings.email_nama).replace(/"/g, '')}" <${e.OUTLOOK_SMTP_USER}>` : e.OUTLOOK_SMTP_USER, to: item.to, subject: item.subject, text: composeBody(item.body, settings) });
     return { outcome: 'ok', detail: '' };
@@ -90,7 +90,7 @@ async function main() {
   if (cmd === 'smtp-test') { // HANYA verifikasi login SMTP (tanpa mengirim); sukses = kampanye email dimulai hari ini
     const e = env(); if (!e.OUTLOOK_SMTP_USER || !e.OUTLOOK_SMTP_PASS) return out({ galat: 'isi OUTLOOK_SMTP_USER dan OUTLOOK_SMTP_PASS (app password) di .env dulu' });
     const nodemailer = (await import('nodemailer')).default;
-    try { await nodemailer.createTransport({ host: 'smtp-mail.outlook.com', port: 587, secure: false, requireTLS: true, auth: { user: e.OUTLOOK_SMTP_USER, pass: e.OUTLOOK_SMTP_PASS }, connectionTimeout: 20000 }).verify(); }
+    try { await nodemailer.createTransport({ host: e.SMTP_HOST || 'smtp-mail.outlook.com', port: Number(e.SMTP_PORT) || 587, secure: false, requireTLS: true, auth: { user: e.OUTLOOK_SMTP_USER, pass: e.OUTLOOK_SMTP_PASS }, connectionTimeout: 20000 }).verify(); }
     catch (err) { return out({ ok: false, hasil: classifySmtp(err.responseCode, `${err.response ?? ''} ${err.message ?? ''}`), detail: String(err.message).slice(0, 200) }); }
     st.startDate = st.startDate ?? dayOf(now); wr(STATE, st); return out({ ok: true, catatan: 'login SMTP berhasil; kampanye email dimulai ' + st.startDate });
   }
