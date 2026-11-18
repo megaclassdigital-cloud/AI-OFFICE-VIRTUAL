@@ -57,10 +57,16 @@ export function consolidate(records) {
   return [...by.values()];
 }
 
-export function researchTask({ draftPath, kota, kategori, need = 5 }) {
+export function researchTask({ draftPath, kota, kategori, need = 5, candidates = [] }) {
+  const fromDb = candidates.length ? [
+    'KANDIDAT DARI DATABASE INTERNAL (kode sudah memilih; nomor WhatsApp berasal dari halaman publik bisnis itu sendiri). Prioritaskan mereka, jangan mencari dari nol:',
+    ...candidates.map((c, i) => `${i + 1}. ${c.nama} | ${c.kategori} | ${c.kota} | WhatsApp ${c.whatsapp} | situs: ${c.website ?? 'tidak ada'}${c.personil.length ? ' | personil: ' + c.personil.join(', ') : ''}`),
+    'Untuk tiap kandidat: BUKA situsnya (browse.mjs open), temukan masalah spesifik yang benar-benar terlihat, lalu tulis pesan pertamanya. Isi "whatsapp" dengan nomor di atas dan "sumberUrl" dengan URL situs/halaman tempat bisnis itu terlihat. Kandidat tanpa temuan nyata: lewati, jangan mengarang. Kalau kandidat kurang dari kebutuhan, baru cari tambahan.',
+  ] : [];
   return {
     title: `Riset ${need} prospek WhatsApp (${kategori}, ${kota})`,
     description: [
+      ...fromDb,
       `Cari ${need} bisnis lokal Indonesia di ${kota} (kategori: ${kategori}) yang jelas butuh website atau sistem digital, dan yang NOMOR WHATSAPP-nya tercantum publik di halaman resmi/profil bisnis mereka.`,
       'ATURAN: pakai alat browser (node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs search "<kueri>" lalu open <url>) dan BUKA halamannya; dilarang scraping Google Maps atau mengotomasi akun apa pun. Ambil nomor HANYA dari halaman publik bisnis itu sendiri (situs, bio Instagram bisnis, direktori publik). Tanpa nomor yang terlihat = buang. Jangan menebak nomor.',
       'TEMUAN wajib spesifik dan benar-benar kamu lihat (mis. "situs tidak mobile-friendly", "belum punya website, hanya Instagram", "form kontak rusak"). Jangan mengarang.',

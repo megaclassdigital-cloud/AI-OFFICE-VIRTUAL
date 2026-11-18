@@ -74,6 +74,15 @@ async function tick() {
       log(`database Maps "${kueri}": ${o.tersimpan ?? '?'} tersimpan${o.diblokir ? ' (DIBLOKIR, berhenti hari ini)' : ''}${o.catatan ? ' - ' + o.catatan : ''}${o.galat ? ' - ' + o.galat : ''}`);
     }
   } catch (e) { log('database Maps galat: ' + e.message); }
+  // Sinkron ke admin situs (perusahaan baru, laporan, dan pengaturan outreach dari admin): tiap 10 menit, KODE, tanpa LLM.
+  try {
+    if (!st.lastSyncMs || now.getTime() - st.lastSyncMs > 10 * 60e3) {
+      st.lastSyncMs = now.getTime(); save(st);
+      const r = spawnSync(process.execPath, ['scripts/marketing/db-sync.mjs'], { cwd: ROOT, encoding: 'utf8', timeout: 90_000 });
+      if (r.status !== 0) log('sinkron admin gagal: ' + String(r.stderr || r.stdout || '').trim().split('\n')[0].slice(0, 160));
+      else if (/baru: [1-9]|laporan berubah: [a-z]/.test(r.stdout)) log('sinkron admin: ' + r.stdout.trim().split('\n')[0]);
+    }
+  } catch (e) { log('sinkron admin galat: ' + e.message); }
   // Jalur cold reach (riset prospek) berjalan terpisah dari antrean artikel; galatnya tidak boleh menghentikan artikel.
   try {
     const lane = await tickLane({ j, company: COMPANY, dir: path.join(DIR, 'coldreach'), log, freeMemMB: os.freemem() / 1048576, now, state: st.coldreach ?? {} });

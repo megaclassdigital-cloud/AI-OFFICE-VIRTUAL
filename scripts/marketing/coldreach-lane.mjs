@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { appendEntry } from './coldreach-core.mjs';
 import { readyCount, researchTask, validateDraft } from './prospects-core.mjs';
+import { pickCandidates, readDb } from './db-feed.mjs';
 
 export const LANE = Object.freeze({ minReady: 20, need: 5, maxRunsPerDay: 2, timeoutMin: 30, minFreeMB: 650 });
 export const KOTA = ['Tangerang', 'Jakarta Barat', 'Jakarta Selatan', 'Bekasi', 'Depok', 'Bandung', 'Surabaya', 'Semarang', 'Yogyakarta', 'Medan'];
@@ -57,7 +58,8 @@ export async function tickLane({ j, company, dir, log, freeMemMB, now = new Date
   const agents = await j(`/companies/${company}/agents`); const ag = agents.find((a) => a.name === 'Prospek Maps dan WhatsApp'); if (!ag) { log('agen Prospek Maps dan WhatsApp tidak ada'); return st; }
   const n = st.runsToday ?? 0; const kota = KOTA[n % KOTA.length]; const kategori = KATEGORI[(n + new Date(day).getUTCDate()) % KATEGORI.length];
   const draft = path.join(dir, `draft-${day}-${n + 1}.json`);
-  const t = researchTask({ draftPath: draft, kota, kategori, need: LANE.need });
+  const candidates = pickCandidates(readDb(path.resolve(dir, '../../..')), rl(path.join(dir, 'prospects.jsonl')), rd(path.join(dir, 'suppression.json'), []), LANE.need);
+  const t = researchTask({ draftPath: draft, kota: candidates[0]?.kota || kota, kategori: candidates[0]?.kategori || kategori, need: LANE.need, candidates });
   const cur = await j(`/agents/${ag.id}`); if (['paused', 'error'].includes(cur.status)) await j(`/agents/${ag.id}/resume`, { method: 'POST', body: {} });
   const iss = await j(`/companies/${company}/issues`, { method: 'POST', body: { ...t, assigneeAgentId: ag.id, status: 'todo', priority: 'low' } });
   log(`riset prospek dibuat: ${kategori} / ${kota} (stok siap ${ready})`);

@@ -20,9 +20,11 @@ export function dailyCap(cfg, nowMs) {
  * @param {{ now:number, cfg:object, sentToday:number, lastSentAtMs?:number|null, jitterMin?:number }} a  jitterMin disuntik agar dapat dites; produksi: acak 0..cfg.jitterMinutes
  * @returns {{ allow:boolean, code:string, reason:string }}
  */
-export function canSendNow({ now, cfg, sentToday, lastSentAtMs = null, jitterMin = Math.random() * (cfg.jitterMinutes ?? 0) }) {
+export function canSendNow({ now, cfg, sentToday, lastSentAtMs = null, jitterMin = Math.random() * (cfg.jitterMinutes ?? 0), settings = null }) {
   if (!cfg.startDate) return { allow: false, code: 'belum-login', reason: 'WhatsApp belum login (QR); startDate kosong' };
-  const cap = dailyCap(cfg, now);
+  // Pengaturan owner dari admin situs (outreach-settings.json): bisa mematikan atau menurunkan batas, tidak pernah menaikkan di atas tangga pemanasan.
+  if (settings && settings.wa_aktif !== true) return { allow: false, code: 'dimatikan-admin', reason: 'pengiriman WhatsApp dimatikan di pengaturan admin' };
+  const cap = settings && Number.isFinite(settings.wa_maks_per_hari) ? Math.min(dailyCap(cfg, now), settings.wa_maks_per_hari) : dailyCap(cfg, now);
   if (sentToday >= cap) return { allow: false, code: 'batas-harian', reason: `batas harian ${cap} tercapai` };
   const m = localMin(now, cfg.timezoneOffsetMinutes);
   if (m < hm(cfg.sendWindow.start) || m >= hm(cfg.sendWindow.end)) return { allow: false, code: 'luar-jam', reason: `di luar jendela ${cfg.sendWindow.start}-${cfg.sendWindow.end}` };
