@@ -8,6 +8,7 @@
 // Aturan adaptif dan batas ada di email-core.mjs (pemanasan, slot acak tiap hari, batas turun otomatis bila ada tanda diblokir).
 import fs from 'node:fs';
 import path from 'node:path';
+import { hasProfile, sendViaOutlookWeb } from './outlook-web.mjs';
 import { applyOutcome, canSendEmailNow, composeBody, dayOf, effectiveCap, planSlots, validateEmailDraft } from './email-core.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -87,6 +88,14 @@ async function main() {
     const v = validateEmailDraft(d, { suppression: supp, existing }); if (!v.ok) return out({ ok: false, alasan: v.alasan });
     fs.appendFileSync(QUEUE, JSON.stringify({ to: d.to.trim().toLowerCase(), subject: d.subject.trim(), body: d.body.trim(), temuan: d.temuan, nama: d.nama ?? null, status: 'siap', addedAt: new Date().toISOString() }) + '\n'); return out({ ok: true });
   }
+  if (cmd === 'mulai') { // transport web: setelah owner login Outlook web, mulai hitungan pemanasan hari ini
+    if (!hasProfile()) return out({ galat: 'login Outlook web dulu: node scripts/marketing/outlook-web.mjs login' });
+    st.startDate = st.startDate ?? dayOf(now); wr(STATE, st); return out({ ok: true, catatan: 'kampanye email dimulai ' + st.startDate });
+  }
+  if (cmd === 'web-test') { // kirim SATU email uji ke alamat yang owner berikan (alamat sendiri); di luar antrean dan batas
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(arg ?? '')) return out({ galat: 'pakai: web-test <alamat-email-anda>' });
+    const r = await sendViaOutlookWeb({ to: arg, subject: 'Uji pengirim Mega Class', body: 'Ini email uji dari sistem Mega Class Digital. Abaikan saja.' }); return out(r);
+  }
   if (cmd === 'smtp-test') { // HANYA verifikasi login SMTP (tanpa mengirim); sukses = kampanye email dimulai hari ini
     const e = env(); if (!e.OUTLOOK_SMTP_USER || !e.OUTLOOK_SMTP_PASS) return out({ galat: 'isi OUTLOOK_SMTP_USER dan OUTLOOK_SMTP_PASS (app password) di .env dulu' });
     const nodemailer = (await import('nodemailer')).default;
@@ -98,7 +107,12 @@ async function main() {
   if (!decision.allow) return out({ terkirim: false, kode: decision.code, alasan: decision.reason });
   const item = queue.find((q) => q.status === 'siap'); if (!item) return out({ terkirim: false, kode: 'antrean-kosong' });
   let outcome = 'error'; let detail = '';
-  if (!fs.existsSync(TOKEN)) { // jalur SMTP (app password) bila OAuth tidak dipakai
+  const transport = env().EMAIL_TRANSPORT || (fs.existsSync(TOKEN) ? 'graph' : hasProfile() ? 'web' : 'smtp'); // web = Outlook web (SMTP basic auth ditutup Microsoft)
+  if (transport === 'web') {
+    const r = await sendViaOutlookWeb({ to: item.to, subject: item.subject, body: composeBody(item.body, settings) }); outcome = r.outcome; detail = r.detail;
+    if (outcome === 'auth') return out({ terkirim: false, hasil: 'auth', detail: r.detail, kesehatan: st.health });
+    if (outcome === 'error') return out({ terkirim: false, hasil: 'error', detail, kesehatan: st.health }); // tidak pasti: tidak menandai terkirim dan tidak menghukum batas
+  } else if (transport === 'smtp') { // jalur SMTP (app password)
     const r = await sendSmtp(item, settings); outcome = r.outcome; detail = r.detail;
     if (outcome === 'auth') return out({ terkirim: false, hasil: 'auth', detail: 'SMTP menolak login (app password salah atau jalur ditutup Microsoft); tidak dihitung sebagai blokir', kesehatan: st.health });
   } else try {
