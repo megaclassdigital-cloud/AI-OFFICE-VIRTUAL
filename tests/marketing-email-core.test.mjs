@@ -1,0 +1,61 @@
+import { describe, it, expect } from 'vitest';
+import { applyOutcome, canSendEmailNow, composeBody, effectiveCap, planSlots, rampCap, validateEmailDraft } from '../scripts/marketing/email-core.mjs';
+import { classify } from '../scripts/marketing/email-send.mjs';
+
+const WIB = (d, h, m = 0) => Date.parse(`${d}T00:00:00Z`) + ((h * 60 + m) - 420) * 60000;
+const ok = { email_aktif: true, email_pengirim: 'a@outlook.com', email_maks_per_hari: 50 };
+
+describe('email-core', () => {
+  it('tangga pemanasan naik menurut umur; tanpa startDate 0', () => {
+    expect(rampCap(null, WIB('2026-11-20', 10))).toBe(0);
+    expect(rampCap('2026-11-20', WIB('2026-11-20', 10))).toBe(3);
+    expect(rampCap('2026-11-20', WIB('2026-11-24', 10))).toBe(5);
+    expect(rampCap('2026-11-20', WIB('2026-12-12', 10))).toBe(15);
+  });
+  it('pengaturan admin hanya menurunkan batas; kesehatan memotong', () => {
+    const now = WIB('2026-11-30', 10); // umur 10 hari => 8
+    expect(effectiveCap({ startDate: '2026-11-20', nowMs: now, settings: { email_maks_per_hari: 100 } })).toBe(8);
+    expect(effectiveCap({ startDate: '2026-11-20', nowMs: now, settings: { email_maks_per_hari: 4 } })).toBe(4);
+    expect(effectiveCap({ startDate: '2026-11-20', nowMs: now, settings: { email_maks_per_hari: 8 }, state: { cutFactor: 0.5 } })).toBe(4);
+    expect(effectiveCap({ startDate: '2026-11-20', nowMs: now, settings: { email_maks_per_hari: 0 } })).toBe(0);
+  });
+  it('blokir menjeda 24 jam dan memotong batas; throttle beruntun menjeda; ok memulihkan', () => {
+    const now = WIB('2026-11-30', 10);
+    const b = applyOutcome({}, 'block', now); expect(b.pausedUntilMs).toBe(now + 24 * 3600e3); expect(b.cutFactor).toBe(0.5);
+    let s = {}; for (let i = 0; i < 3; i++) s = applyOutcome(s, 'throttle', now); expect(s.pausedUntilMs).toBeGreaterThan(now);
+    expect(applyOutcome({ cutFactor: 0.5 }, 'ok', now).cutFactor).toBe(0.6);
+    expect(applyOutcome({}, 'bounce', now).pausedUntilMs).toBe(0);
+  });
+  it('slot acak: jumlah n, dalam jendela, berjarak minimal 20 menit', () => {
+    const now = WIB('2026-11-30', 8);
+    for (let k = 0; k < 20; k++) {
+      const s = planSlots({ nowMs: now, n: 8 }); expect(s).toHaveLength(8);
+      for (let i = 1; i < s.length; i++) expect(s[i] - s[i - 1]).toBeGreaterThanOrEqual(20 * 60000);
+      expect(s[0]).toBeGreaterThanOrEqual(WIB('2026-11-30', 9)); expect(s[7]).toBeLessThanOrEqual(WIB('2026-11-30', 16, 30) + 0);
+    }
+  });
+  it('canSendEmailNow: gerbang berurutan', () => {
+    const base = { nowMs: WIB('2026-11-30', 11), startDate: '2026-11-20', settings: ok, state: {}, sentToday: 0, lastSentAtMs: null, slots: [WIB('2026-11-30', 10)] };
+    expect(canSendEmailNow(base).allow).toBe(true);
+    expect(canSendEmailNow({ ...base, settings: { ...ok, email_aktif: false } }).code).toBe('dimatikan-admin');
+    expect(canSendEmailNow({ ...base, startDate: null }).code).toBe('belum-login');
+    expect(canSendEmailNow({ ...base, state: { pausedUntilMs: base.nowMs + 1 } }).code).toBe('dijeda');
+    expect(canSendEmailNow({ ...base, nowMs: WIB('2026-11-30', 18) }).code).toBe('luar-jam');
+    expect(canSendEmailNow({ ...base, sentToday: 8 }).code).toBe('batas-harian');
+    expect(canSendEmailNow({ ...base, lastSentAtMs: base.nowMs - 5 * 60000 }).code).toBe('jeda');
+    expect(canSendEmailNow({ ...base, slots: [WIB('2026-11-30', 14)] }).code).toBe('belum-giliran');
+  });
+  it('validateEmailDraft', () => {
+    const body = 'Halo, kami melihat situs klinik Anda belum nyaman dibuka di ponsel sehingga calon pasien mudah pergi. '.repeat(2) + 'Boleh kami kirim saran singkat? Kalau tidak berkenan balas STOP.';
+    const d = { to: 'x@klinik.id', subject: 'Situs klinik di ponsel', body, temuan: 'situs tidak mobile friendly di halaman utama' };
+    expect(validateEmailDraft(d).ok).toBe(true);
+    expect(validateEmailDraft({ ...d, body: body + ' https://x.id' }).ok).toBe(false);
+    expect(validateEmailDraft({ ...d, body: body.replace('STOP', 'berhenti') }).ok).toBe(false);
+    expect(validateEmailDraft(d, { suppression: ['x@klinik.id'] }).ok).toBe(false);
+    expect(validateEmailDraft({ ...d, subject: 'Re: halo semua' }).ok).toBe(false);
+  });
+  it('composeBody menambah tanda tangan dan jalan keluar; classify Graph', () => {
+    expect(composeBody('Isi', { tanda_tangan: 'Farrel, Mega Class' })).toMatch(/Farrel, Mega Class[\s\S]*STOP/);
+    expect(classify(202)).toBe('ok'); expect(classify(429)).toBe('throttle'); expect(classify(403, 'ErrorSendQuotaExceeded')).toBe('block'); expect(classify(400, 'ErrorInvalidRecipients')).toBe('bounce'); expect(classify(500, 'x')).toBe('error');
+  });
+});

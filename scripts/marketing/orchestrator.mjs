@@ -74,6 +74,14 @@ async function tick() {
       log(`database Maps "${kueri}": ${o.tersimpan ?? '?'} tersimpan${o.diblokir ? ' (DIBLOKIR, berhenti hari ini)' : ''}${o.catatan ? ' - ' + o.catatan : ''}${o.galat ? ' - ' + o.galat : ''}`);
     }
   } catch (e) { log('database Maps galat: ' + e.message); }
+  // Pengirim email Outlook (KODE): hanya jalan bila sudah login OAuth; aturan adaptif, jendela, dan tombol admin ditegakkan di email-send.mjs. Maksimal satu email per tick.
+  try {
+    if (fs.existsSync(path.join(DIR, 'email', 'token.json'))) {
+      const r = spawnSync(process.execPath, ['scripts/marketing/email-send.mjs', 'send-due'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
+      let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
+      if (o.terkirim) log('email terkirim (1)'); else if (o.hasil && o.hasil !== 'ok') log(`email gagal: ${o.hasil} ${String(o.detail ?? '').slice(0, 120)}`);
+    }
+  } catch (e) { log('pengirim email galat: ' + e.message); }
   // Sinkron ke admin situs (perusahaan baru, laporan, dan pengaturan outreach dari admin): tiap 10 menit, KODE, tanpa LLM.
   try {
     if (!st.lastSyncMs || now.getTime() - st.lastSyncMs > 10 * 60e3) {

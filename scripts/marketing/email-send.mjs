@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// email-send.mjs — pengirim email cold lewat akun Outlook.com (Microsoft Graph, OAuth device-code). Password TIDAK pernah dipakai/disimpan.
+//   node scripts/marketing/email-send.mjs login              -> HANYA owner: tampil kode + alamat; masuk di browser, setujui izin "kirim email", selesai
+//   node scripts/marketing/email-send.mjs status             -> login/izin, batas hari ini, jadwal slot acak, kesehatan
+//   node scripts/marketing/email-send.mjs enqueue <draf.json> -> {"to","subject","body","temuan","nama"}: divalidasi KODE lalu masuk antrean
+//   node scripts/marketing/email-send.mjs send-due           -> kirim SATU email bila aturan mengizinkan (dipanggil orkestrator tiap tick)
+// Syarat: OUTLOOK_CLIENT_ID di .env (aplikasi publik, tanpa secret). Pengaturan admin (outreach-settings.json): email_aktif harus true.
+// Aturan adaptif dan batas ada di email-core.mjs (pemanasan, slot acak tiap hari, batas turun otomatis bila ada tanda diblokir).
+import fs from 'node:fs';
+import path from 'node:path';
+import { applyOutcome, canSendEmailNow, composeBody, dayOf, effectiveCap, planSlots, validateEmailDraft } from './email-core.mjs';
+
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const DIR = path.join(ROOT, 'workspace/marketing/email'); const F = (n) => path.join(DIR, n);
+const TOKEN = F('token.json'); const STATE = F('state.json'); const QUEUE = F('queue.jsonl'); const LEDGER = F('ledger.jsonl');
+const SUPP = path.join(ROOT, 'workspace/marketing/coldreach/suppression.json');
+const AUTH = 'https://login.microsoftonline.com/consumers/oauth2/v2.0'; const SCOPE = 'https://graph.microsoft.com/Mail.Send offline_access';
+const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+const rl = (f) => { try { return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
+const wr = (f, o) => { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(o, null, 1)); fs.renameSync(f + '.tmp', f); };
+const out = (o) => process.stdout.write(JSON.stringify(o, null, 1) + '\n');
+const env = () => Object.fromEntries((fs.existsSync(path.join(ROOT, '.env')) ? fs.readFileSync(path.join(ROOT, '.env'), 'utf8') : '').split(/\r?\n/).map((l) => l.match(/^([A-Z0-9_]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
+const form = (o) => new URLSearchParams(o).toString();
+const post = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form(body), signal: AbortSignal.timeout(30000) }).then((r) => r.json());
+
+async function accessToken() {
+  const cid = env().OUTLOOK_CLIENT_ID; if (!cid) throw new Error('OUTLOOK_CLIENT_ID belum ada di .env');
+  const t = rd(TOKEN, null); if (!t?.refresh_token) throw new Error('belum login; owner jalankan: node scripts/marketing/email-send.mjs login');
+  const r = await post(`${AUTH}/token`, { client_id: cid, grant_type: 'refresh_token', refresh_token: t.refresh_token, scope: SCOPE });
+  if (!r.access_token) throw new Error('token ditolak: ' + (r.error_description ?? r.error ?? '?').split('\r')[0].slice(0, 160));
+  if (r.refresh_token) wr(TOKEN, { ...t, refresh_token: r.refresh_token, at: new Date().toISOString() });
+  return r.access_token;
+}
+/** Murni: klasifikasi hasil Graph → 'ok' | 'throttle' | 'block' | 'bounce' | 'error'. */
+export function classify(status, bodyText = '') {
+  if (status >= 200 && status < 300) return 'ok';
+  if (status === 429 || /throttl|TooManyRequests|ApplicationThrottled/i.test(bodyText)) return 'throttle';
+  if (/SendQuota|quota|blocked|suspend|spam|reputation|AccountSuspended|550 5\.7|ErrorSendAsDenied|restricted/i.test(bodyText) || status === 403) return 'block';
+  if (/recipient|invalid.*address|ErrorInvalidRecipients/i.test(bodyText)) return 'bounce';
+  return 'error';
+}
+
+async function main() {
+  const [cmd, arg] = process.argv.slice(2); fs.mkdirSync(DIR, { recursive: true }); const now = Date.now();
+  const settings = rd(path.join(ROOT, 'workspace/marketing/outreach-settings.json'), null);
+  const st = rd(STATE, { startDate: null, health: {}, lastSentAtMs: null, slotsDay: null, slots: [] });
+  if (cmd === 'login') {
+    const cid = env().OUTLOOK_CLIENT_ID; if (!cid) return out({ galat: 'OUTLOOK_CLIENT_ID belum ada di .env (daftarkan aplikasi publik di Entra: akun pribadi, izin delegasi Mail.Send)' });
+    const dc = await post(`${AUTH}/devicecode`, { client_id: cid, scope: SCOPE }); if (!dc.device_code) return out({ galat: dc.error_description ?? dc.error });
+    console.error(`\nBuka ${dc.verification_uri} dan masukkan kode: ${dc.user_code}\nMasuk dengan akun Outlook yang akan mengirim, setujui izin "kirim email", lalu tunggu di sini.\n`);
+    const until = Date.now() + dc.expires_in * 1000;
+    while (Date.now() < until) {
+      await new Promise((r) => setTimeout(r, (dc.interval ?? 5) * 1000));
+      const t = await post(`${AUTH}/token`, { client_id: cid, grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: dc.device_code });
+      if (t.refresh_token) { wr(TOKEN, { refresh_token: t.refresh_token, at: new Date().toISOString() }); st.startDate = st.startDate ?? dayOf(now); wr(STATE, st); return out({ ok: true, catatan: 'login tersimpan; kampanye email dimulai ' + st.startDate }); }
+      if (t.error && t.error !== 'authorization_pending' && t.error !== 'slow_down') return out({ galat: t.error_description ?? t.error });
+    }
+    return out({ galat: 'kode kedaluwarsa; ulangi login' });
+  }
+  const queue = rl(QUEUE); const ledger = rl(LEDGER); const day = dayOf(now);
+  const sentToday = ledger.filter((e) => e.type === 'sent' && dayOf(Date.parse(e.at)) === day).length;
+  if (st.slotsDay !== day) { const cap = effectiveCap({ startDate: st.startDate, nowMs: now, settings, state: st.health }); st.slots = planSlots({ nowMs: now, n: cap }); st.slotsDay = day; wr(STATE, st); }
+  const decision = canSendEmailNow({ nowMs: now, startDate: st.startDate, settings, state: st.health, sentToday, lastSentAtMs: st.lastSentAtMs, slots: st.slots });
+  if (cmd === 'status') return out({ masuk: fs.existsSync(TOKEN), mulai: st.startDate, antrean: queue.filter((q) => q.status === 'siap').length, terkirimHariIni: sentToday, batasHariIni: effectiveCap({ startDate: st.startDate, nowMs: now, settings, state: st.health }), slotHariIni: st.slots.map((t) => new Date(t + 420 * 60000).toISOString().slice(11, 16) + ' WIB'), kesehatan: st.health, keputusan: decision });
+  if (cmd === 'enqueue') {
+    const d = rd(path.resolve(arg ?? ''), null); if (!d) return out({ galat: 'berkas draf tidak terbaca' });
+    const supp = rd(SUPP, []).map(String); const existing = queue.map((q) => q.to);
+    const v = validateEmailDraft(d, { suppression: supp, existing }); if (!v.ok) return out({ ok: false, alasan: v.alasan });
+    fs.appendFileSync(QUEUE, JSON.stringify({ to: d.to.trim().toLowerCase(), subject: d.subject.trim(), body: d.body.trim(), temuan: d.temuan, nama: d.nama ?? null, status: 'siap', addedAt: new Date().toISOString() }) + '\n'); return out({ ok: true });
+  }
+  if (cmd !== 'send-due') return out({ galat: 'pakai: login | status | enqueue <draf.json> | send-due' });
+  if (!decision.allow) return out({ terkirim: false, kode: decision.code, alasan: decision.reason });
+  const item = queue.find((q) => q.status === 'siap'); if (!item) return out({ terkirim: false, kode: 'antrean-kosong' });
+  let outcome = 'error'; let detail = '';
+  try {
+    const tok = await accessToken();
+    const res = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({ message: { subject: item.subject, body: { contentType: 'Text', content: composeBody(item.body, settings) }, toRecipients: [{ emailAddress: { address: item.to } }] }, saveToSentItems: true }) });
+    detail = res.ok ? '' : (await res.text()).slice(0, 300); outcome = classify(res.status, detail);
+  } catch (e) { detail = String(e.message).slice(0, 200); }
+  st.health = applyOutcome(st.health, outcome, now);
+  if (outcome === 'ok' || outcome === 'bounce') { item.status = outcome === 'ok' ? 'terkirim' : 'gagal-alamat'; fs.writeFileSync(QUEUE, queue.map((q) => JSON.stringify(q.to === item.to ? item : q)).join('\n') + '\n'); }
+  if (outcome === 'ok') { st.lastSentAtMs = now; fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date(now).toISOString(), type: 'sent', to: item.to }) + '\n'); }
+  wr(STATE, st); return out({ terkirim: outcome === 'ok', hasil: outcome, detail: outcome === 'ok' ? undefined : detail, kesehatan: st.health });
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) main().catch((e) => { out({ galat: String(e.message).split('\n')[0] }); process.exit(1); });
