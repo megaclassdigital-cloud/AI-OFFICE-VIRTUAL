@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// gsc.mjs — pembaca Google Search Console untuk Mega Class Digital (BACA-SAJA), lewat Chrome profil KHUSUS GSC (terpisah dari browser publikasi dan komentar).
+// gsc.mjs — pembaca Google Search Console untuk Mega Class Digital (BACA-SAJA), lewat browser Mega Class Digital (akun Google sudah tertaut).
 //   node scripts/marketing/gsc.mjs login     -> HANYA owner: jendela login Google TERLIHAT di layar; login manual, tutup jendela bila selesai
 //   node scripts/marketing/gsc.mjs fetch     -> baca Performance (28 hari): total, kueri teratas, halaman teratas -> workspace/marketing/seo/gsc-latest.json (+ gsc-history.jsonl)
 //   node scripts/marketing/gsc.mjs status    -> apakah sesi Google ada dan kapan terakhir berhasil dibaca
@@ -7,30 +7,36 @@
 import '../playwright-env.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import { openChromeProfile, SOCIAL_PROFILE_ROOT } from '../autopost/social-login.mjs';
+import { openChromeProfile, profileDirFor, portFor } from '../autopost/social-login.mjs';
 import { acquireBrowser, releaseBrowser } from '../autopost/browser-lock.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DIR = path.join(ROOT, 'workspace/marketing/seo'); const LATEST = path.join(DIR, 'gsc-latest.json'); const HISTORY = path.join(DIR, 'gsc-history.jsonl');
-const PROFILE = { dir: path.join(SOCIAL_PROFILE_ROOT, 'megaclass-gsc'), port: 9370 };
+// Browser Mega Class Digital (profil megaclass/tiktok: akun Google pemegang Search Console sudah login di sini). Berbagi kunci browser dengan publisher: tidak berjalan saat posting.
+const PROFILE = { dir: profileDirFor('tiktok', 'megaclass'), port: portFor('tiktok', 'megaclass') };
 const SITE = 'megaclassdigital.com';
-const RESOURCES = [`sc-domain:${SITE}`, `https://${SITE}/`, `https://www.${SITE}/`];
+const RESOURCES = [`https://${SITE}/`, `sc-domain:${SITE}`, `https://www.${SITE}/`];
 const perfUrl = (res) => `https://search.google.com/search-console/performance/search-analytics?resource_id=${encodeURIComponent(res)}&num_of_days=28`;
 
-/** Murni: dari innerText halaman Performance → {clicks, impressions, ctr, position}. Tidak terbaca = null. */
-export function parseTotals(text) {
-  const num = (s) => { if (s == null) return null; const t = String(s).replace(/,/g, '').trim(); const m = t.match(/^([\d.]+)\s*([KkMm])?$/); if (!m) return null; return Number(m[1]) * (m[2] ? (/k/i.test(m[2]) ? 1e3 : 1e6) : 1); };
-  const grab = (re) => { const m = String(text).match(re); return m ? m[1] : null; };
-  const pct = grab(/Average CTR\s*\n?\s*([\d.]+)%/i);
-  return { clicks: num(grab(/Total clicks\s*\n?\s*([\d.,]+[KkMm]?)/i)), impressions: num(grab(/Total impressions\s*\n?\s*([\d.,]+[KkMm]?)/i)), ctr: pct == null ? null : Number(pct), position: num(grab(/Average position\s*\n?\s*([\d.]+)/i)) };
+/** Murni: angka dari teks GSC. id=true: format Indonesia (titik ribuan, koma desimal); en: koma ribuan, titik desimal, sufiks K/M. */
+export function toNum(raw, id = false) {
+  if (raw == null) return null; let t = String(raw).replace(/%/g, '').trim(); const m = t.match(/^([\d.,]+)\s*([KkMm]|rb|jt)?$/); if (!m) return null;
+  t = id ? m[1].replace(/\./g, '').replace(',', '.') : m[1].replace(/,/g, ''); const n = Number(t); if (!Number.isFinite(n)) return null;
+  const suf = (m[2] ?? '').toLowerCase(); return n * (suf === 'k' || suf === 'rb' ? 1e3 : suf === 'm' || suf === 'jt' ? 1e6 : 1);
 }
-/** Murni: baris tabel (kueri/halaman, klik, tayangan, ctr, posisi) dari innerText tabel yang dipisah tab/baris. */
+/** Murni: dari innerText halaman Performance (Inggris atau Indonesia) → {clicks, impressions, ctr, position}. Tak terbaca = null. */
+export function parseTotals(text) {
+  const id = /Total klik/i.test(text); const g = (re) => { const m = String(text).match(re); return m ? m[1] : null; };
+  const V = '\\s*[\\n|]*\\s*([\\d.,]+\\s*(?:[KkMm]|rb|jt)?%?)';
+  return { clicks: toNum(g(new RegExp((id ? 'Total klik' : 'Total clicks') + V, 'i')), id), impressions: toNum(g(new RegExp((id ? 'Total tayangan(?: iklan)?' : 'Total impressions') + V, 'i')), id), ctr: toNum(g(new RegExp((id ? 'CTR rata-rata' : 'Average CTR') + V, 'i')), id), position: toNum(g(new RegExp((id ? 'Posisi rata-rata' : 'Average position') + V, 'i')), id) };
+}
+/** Murni: baris tabel (item, klik, tayangan, ctr, posisi) dari teks dipisah tab/baris. */
 export function parseRows(text, max = 15) {
-  const out = [];
+  const out = []; const id = /\d,\d/.test(String(text)) && !/\d,\d{3}\b/.test(String(text));
   for (const line of String(text).split('\n')) {
-    const c = line.split('\t').map((x) => x.trim()).filter(Boolean);
-    if (c.length >= 5 && /^[\d.,]+$/.test(c[1].replace(/%/g, '')) && /^[\d.,]+$/.test(c[2])) out.push({ item: c[0], clicks: Number(c[1].replace(/,/g, '')), impressions: Number(c[2].replace(/,/g, '')), ctr: Number(c[3].replace(/[%,]/g, '')), position: Number(c[4]) });
-    if (out.length >= max) break;
+    const c = line.split('\t').map((x) => x.trim()).filter(Boolean); if (c.length < 5) continue;
+    const [k, i, r, p] = [toNum(c[1], id), toNum(c[2], id), toNum(c[3], id), toNum(c[4], id)]; if (k == null || i == null) continue;
+    out.push({ item: c[0], clicks: k, impressions: i, ctr: r, position: p }); if (out.length >= max) break;
   }
   return out;
 }
@@ -54,10 +60,10 @@ async function main() {
     console.error('Jendela login Google dibuka DI LAYAR. Login dengan akun yang memegang Search Console megaclassdigital.com, lalu tutup jendela Chrome ini.');
     const b = await openChromeProfile({ dir: PROFILE.dir, port: PROFILE.port, url: 'about:blank', headless: false, offscreen: false });
     await b.page.goto('https://accounts.google.com/ServiceLogin?continue=https://search.google.com/search-console').catch(() => {}); await b.page.bringToFront().catch(() => {});
-    await new Promise((r) => b.browser.on('disconnected', r)); return out({ ok: true, catatan: 'sesi tersimpan di profil megaclass-gsc' });
+    await new Promise((r) => b.browser.on('disconnected', r)); return out({ ok: true, catatan: 'sesi tersimpan di profil browser Mega Class (megaclass/tiktok)' });
   }
   if (cmd !== 'fetch') return out({ galat: 'pakai: login | fetch | status' });
-  if (!acquireBrowser('gsc', Date.now(), 'gsc')) return out({ galat: 'pembaca GSC sedang berjalan' });
+  if (!acquireBrowser('gsc')) return out({ galat: 'browser Mega sedang dipakai proses lain; coba lagi nanti' });
   let b; const at = new Date().toISOString(); const save = (o) => { fs.writeFileSync(LATEST, JSON.stringify(o, null, 1)); if (o.ok) fs.appendFileSync(HISTORY, JSON.stringify({ at: o.at, ...o.totals }) + '\n'); out(o); };
   try {
     b = await openChromeProfile({ dir: PROFILE.dir, port: PROFILE.port, url: 'about:blank', headless: false, offscreen: true });
@@ -66,15 +72,15 @@ async function main() {
       await b.page.goto(perfUrl(res), { waitUntil: 'domcontentloaded', timeout: 45000 }); await b.page.waitForTimeout(6000);
       const url = b.page.url(); const body = await b.page.evaluate(() => document.body?.innerText ?? '');
       if (/accounts\.google\.com|\/about/.test(url)) return save({ at, ok: false, note: 'sesi Google tidak valid; owner jalankan: node scripts/marketing/gsc.mjs login' });
-      if (/don.t have access|do not have access|verify ownership|tidak memiliki akses/i.test(body)) continue;
+      if (/not-verified/.test(url) || /don.t have access|do not have access|verify ownership|tidak memiliki akses|not-verified/i.test(body)) continue;
       const totals = parseTotals(body); if (totals.clicks == null && totals.impressions == null) continue;
       const queries = parseRows(await b.page.evaluate(() => [...document.querySelectorAll('table tr')].map((r) => [...r.querySelectorAll('td,th')].map((c) => c.innerText).join('\t')).join('\n')));
       let pages = [];
-      const tab = b.page.getByRole('tab', { name: /^Pages$/i }).first(); if (await tab.count()) { await tab.click().catch(() => {}); await b.page.waitForTimeout(3500); pages = parseRows(await b.page.evaluate(() => [...document.querySelectorAll('table tr')].map((r) => [...r.querySelectorAll('td,th')].map((c) => c.innerText).join('\t')).join('\n'))); }
+      const tab = b.page.getByRole('tab', { name: /^(Pages|Halaman)$/i }).first(); if (await tab.count()) { await tab.click().catch(() => {}); await b.page.waitForTimeout(3500); pages = parseRows(await b.page.evaluate(() => [...document.querySelectorAll('table tr')].map((r) => [...r.querySelectorAll('td,th')].map((c) => c.innerText).join('\t')).join('\n'))).filter((r) => /^https?:/.test(r.item)); }
       return save({ at, ok: true, property: res, periode: '28 hari', totals, queries, pages });
     }
     return save({ at, ok: false, note: 'akun ini tidak punya akses ke properti megaclassdigital.com di Search Console (atau halaman tak terbaca)' });
   } catch (e) { return save({ at, ok: false, note: String(e.message).split('\n')[0].slice(0, 200) }); }
-  finally { await b?.close?.().catch(() => {}); releaseBrowser('gsc', 'gsc'); }
+  finally { await b?.close?.().catch(() => {}); releaseBrowser('gsc'); }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) main().catch((e) => { out({ galat: String(e.message).split('\n')[0] }); process.exit(1); });

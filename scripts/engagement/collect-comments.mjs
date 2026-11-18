@@ -61,14 +61,14 @@ async function readInstagram(page, maxPosts, profileUrl = IG_PROFILE) {
 /** Jalankan kolektor. platforms: ['tiktok','instagram']. dry=true: tidak menulis berkas. */
 export async function collectComments({ platforms = ['tiktok', 'instagram'], dry = false, maxPosts = 6, brand = 'edukasiai' } = {}) {
   const mega = brand === 'megaclass'; const store = mega ? { file: path.join(MEGACLASS_DIR, 'comments.jsonl') } : {}; const summaryFile = mega ? path.join(MEGACLASS_DIR, 'comments-by-video.json') : SUMMARY_FILE;
-  // Browser KHUSUS pembaca (profil <merek>-engage, kunci 'engage'): tidak bersaing dengan browser posting.
-  if (!acquireBrowser(`comments-${brand}`, Date.now(), 'engage')) { log(`browser pembaca dipakai ${browserHolder(Date.now(), 'engage')}; pengumpulan komentar ditunda`); return { ok: false, reason: 'browser-dipakai' }; }
+  // Memakai browser merek (profil megaclass yang sudah login semua akun) dengan kunci bersama: tidak berjalan saat posting.
+  if (!acquireBrowser(`comments-${brand}`)) { log(`Chrome sosial dipakai ${browserHolder()}; pengumpulan komentar ditunda`); return { ok: false, reason: 'browser-dipakai' }; }
   const result = { ok: true, platforms: {} }; const index = mega ? megaIndex() : buildContentIndex(); const nowMs = Date.now();
   try {
     for (const platform of platforms) {
       let s = null;
       try {
-        s = await openSocialChrome(platform, { headless: false, offscreen: true, brand: mega ? 'megaclass-engage' : brand, url: platform === 'tiktok' ? TT_URL : (mega ? 'https://www.instagram.com/' : IG_PROFILE) });
+        s = await openSocialChrome(platform, { headless: false, offscreen: true, brand, url: platform === 'tiktok' ? TT_URL : (mega ? 'https://www.instagram.com/' : IG_PROFILE) });
         const st = sessionState(platform, await s.ctx.cookies());
         if (!st.loggedIn) { result.platforms[platform] = { status: 'perlu_manual', reason: `sesi tidak masuk (${st.reason})` }; continue; }
         let igProfile = IG_PROFILE;
@@ -81,7 +81,7 @@ export async function collectComments({ platforms = ['tiktok', 'instagram'], dry
       } catch (e) { result.platforms[platform] = { status: 'perlu_manual', reason: String(e.message).split('\n')[0].slice(0, 200) }; }
       finally { try { await s?.close(); } catch { /* sudah tertutup */ } }
     }
-  } finally { releaseBrowser(`comments-${brand}`, 'engage'); }
+  } finally { releaseBrowser(`comments-${brand}`); }
   if (!dry) writeJsonAtomic(summaryFile, { at: nowMs, videos: groupByVideo(readComments(store.file)) });
   return result;
 }
