@@ -126,3 +126,12 @@ describe('sumber riset segar maksimal 7 hari (Mega; EdukasiAI Researcher Edukasi
   });
   it('URL ganda antar butir ditolak', () => expect(checkSumber([ok(5), { ...ok(5), id: 'MC-10' }], now).join()).toMatch(/dipakai dua kali/));
 });
+
+describe('mergeDraft: konten lama tidak menahan perencanaan baru', async () => {
+  const { mergeDraft } = await import('../scripts/megaclass/planning.mjs');
+  it('butir lama berstatus tayang tanpa "sistem" tidak membuat draf baru ditolak', () => {
+    const old = [{ id: 'MC-002', week: '2026-W46', platforms: ['instagram'], funnel: 'tofu', segment: 'umkm', angle: 'a', format: 'carousel', style: 'edukasi', cta: 'wa', status: 'tayang' }];
+    const r = mergeDraft(old, [{ id: 'MC-011', week: '2026-W48' }], undefined, Date.now());
+    expect(r.errors.join('|')).not.toMatch(/MC-002/); expect(r.errors.join('|')).not.toMatch(/W47/);
+  });
+});

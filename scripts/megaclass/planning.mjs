@@ -1,6 +1,6 @@
 // planning.mjs — perencanaan konten Mega Class (KODE MURNI): kapan Manager diminta menyusun rencana, konteks yang ia baca,
 // dan penggabungan draf rencana ke rencana resmi (divalidasi plan-core). Manager menyusun; kode yang menerima atau menolak.
-import { DEFAULT_RULES, evaluateExperiment, validatePlan, checkSumber } from './plan-core.mjs';
+import { DEFAULT_RULES, evaluateExperiment, validatePlan, checkSumber, SOURCE_WINDOW_HOURS } from './plan-core.mjs';
 import { combinedMetrics, diagnose, latestMetrics } from './metrics.mjs';
 import { summarizeLeads } from './leads.mjs';
 
@@ -41,7 +41,8 @@ export function mergeDraft(existing, draft, rules = DEFAULT_RULES, nowMs = Date.
   if (errors.length) return { ok: false, errors, warnings: [], items: existing };
   // Satu konten = tiga platform sekaligus (keputusan owner 13 Nov 2026): kode menetapkan, Manager tidak memilih platform.
   const merged = [...existing, ...draft.map((d) => ({ ...d, platforms: ['instagram', 'tiktok', 'threads'], status: 'rencana' }))];
-  const r = validatePlan(merged, rules);
+  // Validasi hanya butir yang masih berstatus 'rencana' (draf baru): konten lama yang sudah tayang/disetujui dibuat sebelum aturan baru dan tidak boleh menahan perencanaan selamanya.
+  const r = validatePlan(merged.filter((i) => (i.status ?? 'rencana') === 'rencana'), rules);
   return { ok: r.ok, errors: r.errors, warnings: r.warnings, items: r.ok ? merged : existing };
 }
 
@@ -86,8 +87,8 @@ const COUNT = ['views', 'likes', 'comments', 'shares', 'saves'];
 
 export function planningDescription({ context, week, ids, files, feedback = null, config = {} }) {
   return [`Susun rencana konten Mega Class untuk minggu ${week}: tepat ${DEFAULT_RULES.maxPerWeek} butir (posting tiap 2 hari), minimal 1 BOFU. Gunakan kode ${ids.join(', ')} (berurutan).`,
-    `Tulis ${files.draft} (UTF-8) berbentuk {"items":[{id, week, platforms, funnel, segment, angle, format, style, talent (cowok|cewek, wajib untuk video-faceless), cta, sistem, masalahAudiens, tren, sumber:[{judul,url,terbit}], hypothesis, experiment?}]} sesuai ${files.schema}. Jangan menulis "status". Satu variabel per eksperimen; hipotesis "kami yakin X menghasilkan Y karena Z".`,
-    `RISET DULU dengan pencarian web (baca skill marketing-agresif): tren dan masalah audiens saat ini yang berhubungan dengan layanan Mega Class (landing page, CRM, katalog, toko online, LMS, otomasi follow-up). CARA RISET SAMA SEPERTI EdukasiAI: cari lalu BUKA halaman beritanya, ambil tanggal terbit dari halaman itu sendiri, BUANG yang terbit lebih dari 48 jam lalu atau tanpa tanggal, utamakan sumber primer, URL salinan persis (jangan menebak), satu berita untuk satu butir, maksimal 8 pencarian. Bedanya hanya TOPIK: pilih berita yang relevan dengan layanan dan audiens Mega Class (bisnis digital, UMKM/B2B, WhatsApp/marketplace/platform, regulasi atau perubahan alat yang memengaruhi lead dan operasional). Tiap butir wajib mengisi "sumber" ([{judul,url,terbit}] 1-3 butir; KODE menolak bila terbit > 48 jam atau URL tidak terbuka), "sistem", "masalahAudiens", dan "tren". Jangan mengarang; bila tidak ada berita segar yang relevan, tulis di "notes" dan serahkan butir yang lebih sedikit. Gaya edukasi menjelaskan PENTINGNYA sistem itu ("Inilah pentingnya ..."). CTA agresif: follow, like, komen.`,
+    `Tulis ${files.draft} (UTF-8) berbentuk {"items":[{id, week, platforms, funnel, segment, angle, format, style, talent (cowok|cewek, wajib untuk video-faceless), cta, sistem, masalahAudiens, tren, sumber:[{judul,url,terbit}], hypothesis, experiment?}]} sesuai ${files.schema}. Jangan menulis "status". FORMAT KETAT (kode menolak yang melanggar): segment dan angle berupa slug huruf kecil/angka/tanda hubung 2-40 karakter tanpa spasi (contoh segment "umkm-bimbel", angle "biaya-website-tersembunyi"); cta HANYA salah satu dari wa, web, follow, simpan, none; style "edukasi" wajib mengisi sistem (mis. landing page, CRM). Tulis HANYA butir baru dengan kode yang diminta; jangan menyalin atau mengubah butir lama. Satu variabel per eksperimen; hipotesis "kami yakin X menghasilkan Y karena Z".`,
+    `RISET DULU dengan pencarian web (baca skill marketing-agresif): tren dan masalah audiens saat ini yang berhubungan dengan layanan Mega Class (landing page, CRM, katalog, toko online, LMS, otomasi follow-up). CARA RISET SAMA SEPERTI EdukasiAI: cari lalu BUKA halaman beritanya, ambil tanggal terbit dari halaman itu sendiri, BUANG yang terbit lebih dari ${SOURCE_WINDOW_HOURS} jam lalu (7 hari) atau tanpa tanggal, utamakan sumber primer, URL salinan persis (jangan menebak), satu berita untuk satu butir, maksimal 8 pencarian. Bedanya hanya TOPIK: pilih berita yang relevan dengan layanan dan audiens Mega Class (bisnis digital, UMKM/B2B, WhatsApp/marketplace/platform, regulasi atau perubahan alat yang memengaruhi lead dan operasional). Tiap butir wajib mengisi "sumber" ([{judul,url,terbit}] 1-3 butir; KODE menolak bila terbit > 48 jam atau URL tidak terbuka), "sistem", "masalahAudiens", dan "tren". Jangan mengarang; bila tidak ada berita segar yang relevan, tulis di "notes" dan serahkan butir yang lebih sedikit. Gaya edukasi menjelaskan PENTINGNYA sistem itu ("Inilah pentingnya ..."). CTA agresif: follow, like, komen.`,
     `Berpikir kritis: jika diagnosis menunjukkan penurunan, tulis dugaan penyebab BESERTA bukti dari data di bawah dalam "notes" (string) pada objek akar; jika data kurang, tulis "belum cukup data". Satu perubahan variabel per brief berikutnya.`,
     `\n=== DATA (dari kode) ===\n${context}\n=== AKHIR DATA ===`,
     feedback ? `\n${feedback}` : '', `\nSelesai: panggil done sekali dengan ringkasan, lalu berhenti.`].filter(Boolean).join('\n');

@@ -27,6 +27,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let last = 0;
   const tick = async () => {
     try {
+      try { const { writeStreak } = await import('./streak.mjs'); writeStreak(); } catch { /* laporan konsistensi opsional */ }
       if (Date.now() - last < INTERVAL_MS && watch) return;
       if (!activeHour(Date.now())) return; if (os.freemem() / 1048576 < MIN_FREE_MB) { log('RAM tipis: pembacaan ditunda'); return; }
       last = Date.now(); const r = await round(); log('ronde engagement: ' + JSON.stringify(r).slice(0, 400));
