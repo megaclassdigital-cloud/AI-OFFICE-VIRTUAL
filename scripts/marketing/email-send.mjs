@@ -40,6 +40,25 @@ export function classify(status, bodyText = '') {
   return 'error';
 }
 
+/** Murni: klasifikasi galat SMTP (kode balasan + teks) → 'throttle' | 'block' | 'bounce' | 'auth' | 'error'. */
+export function classifySmtp(code, text = '') {
+  const t = String(text);
+  if (code === 535 || /5\.7\.139|basic authentication is disabled|authentication unsuccessful|AUTH/i.test(t) && /535|auth/i.test(t)) return 'auth';
+  if (code === 421 || code === 450 || code === 451 || code === 452 || /throttl|too many|rate limit|4\.7\./i.test(t)) return 'throttle';
+  if (/5\.1\.1|5\.1\.10|user unknown|recipient.*(not found|rejected)|no such user|mailbox unavailable/i.test(t)) return 'bounce';
+  if (code === 550 || code === 554 || /5\.7\.|spam|blocked|suspend|reputation|policy|quota/i.test(t)) return 'block';
+  return 'error';
+}
+async function sendSmtp(item, settings) {
+  const e = env(); if (!e.OUTLOOK_SMTP_USER || !e.OUTLOOK_SMTP_PASS) throw Object.assign(new Error('OUTLOOK_SMTP_USER/OUTLOOK_SMTP_PASS belum ada di .env'), { outcome: 'auth' });
+  const nodemailer = (await import('nodemailer')).default;
+  const tx = nodemailer.createTransport({ host: 'smtp-mail.outlook.com', port: 587, secure: false, requireTLS: true, auth: { user: e.OUTLOOK_SMTP_USER, pass: e.OUTLOOK_SMTP_PASS }, connectionTimeout: 20000, greetingTimeout: 20000, socketTimeout: 30000 });
+  try {
+    await tx.sendMail({ from: settings?.email_nama ? `"${String(settings.email_nama).replace(/"/g, '')}" <${e.OUTLOOK_SMTP_USER}>` : e.OUTLOOK_SMTP_USER, to: item.to, subject: item.subject, text: composeBody(item.body, settings) });
+    return { outcome: 'ok', detail: '' };
+  } catch (err) { return { outcome: classifySmtp(err.responseCode, `${err.response ?? ''} ${err.message ?? ''}`), detail: String(err.message ?? '').slice(0, 200) }; }
+}
+
 async function main() {
   const [cmd, arg] = process.argv.slice(2); fs.mkdirSync(DIR, { recursive: true }); const now = Date.now();
   const settings = rd(path.join(ROOT, 'workspace/marketing/outreach-settings.json'), null);
@@ -68,11 +87,21 @@ async function main() {
     const v = validateEmailDraft(d, { suppression: supp, existing }); if (!v.ok) return out({ ok: false, alasan: v.alasan });
     fs.appendFileSync(QUEUE, JSON.stringify({ to: d.to.trim().toLowerCase(), subject: d.subject.trim(), body: d.body.trim(), temuan: d.temuan, nama: d.nama ?? null, status: 'siap', addedAt: new Date().toISOString() }) + '\n'); return out({ ok: true });
   }
-  if (cmd !== 'send-due') return out({ galat: 'pakai: login | status | enqueue <draf.json> | send-due' });
+  if (cmd === 'smtp-test') { // HANYA verifikasi login SMTP (tanpa mengirim); sukses = kampanye email dimulai hari ini
+    const e = env(); if (!e.OUTLOOK_SMTP_USER || !e.OUTLOOK_SMTP_PASS) return out({ galat: 'isi OUTLOOK_SMTP_USER dan OUTLOOK_SMTP_PASS (app password) di .env dulu' });
+    const nodemailer = (await import('nodemailer')).default;
+    try { await nodemailer.createTransport({ host: 'smtp-mail.outlook.com', port: 587, secure: false, requireTLS: true, auth: { user: e.OUTLOOK_SMTP_USER, pass: e.OUTLOOK_SMTP_PASS }, connectionTimeout: 20000 }).verify(); }
+    catch (err) { return out({ ok: false, hasil: classifySmtp(err.responseCode, `${err.response ?? ''} ${err.message ?? ''}`), detail: String(err.message).slice(0, 200) }); }
+    st.startDate = st.startDate ?? dayOf(now); wr(STATE, st); return out({ ok: true, catatan: 'login SMTP berhasil; kampanye email dimulai ' + st.startDate });
+  }
+  if (cmd !== 'send-due') return out({ galat: 'pakai: login | smtp-test | status | enqueue <draf.json> | send-due' });
   if (!decision.allow) return out({ terkirim: false, kode: decision.code, alasan: decision.reason });
   const item = queue.find((q) => q.status === 'siap'); if (!item) return out({ terkirim: false, kode: 'antrean-kosong' });
   let outcome = 'error'; let detail = '';
-  try {
+  if (!fs.existsSync(TOKEN)) { // jalur SMTP (app password) bila OAuth tidak dipakai
+    const r = await sendSmtp(item, settings); outcome = r.outcome; detail = r.detail;
+    if (outcome === 'auth') return out({ terkirim: false, hasil: 'auth', detail: 'SMTP menolak login (app password salah atau jalur ditutup Microsoft); tidak dihitung sebagai blokir', kesehatan: st.health });
+  } else try {
     const tok = await accessToken();
     const res = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(30000),
       body: JSON.stringify({ message: { subject: item.subject, body: { contentType: 'Text', content: composeBody(item.body, settings) }, toRecipients: [{ emailAddress: { address: item.to } }] }, saveToSentItems: true }) });

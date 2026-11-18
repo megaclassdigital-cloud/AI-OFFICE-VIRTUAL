@@ -76,7 +76,7 @@ async function tick() {
   } catch (e) { log('database Maps galat: ' + e.message); }
   // Pengirim email Outlook (KODE): hanya jalan bila sudah login OAuth; aturan adaptif, jendela, dan tombol admin ditegakkan di email-send.mjs. Maksimal satu email per tick.
   try {
-    if (fs.existsSync(path.join(DIR, 'email', 'token.json'))) {
+    if (fs.existsSync(path.join(DIR, 'email', 'token.json')) || fs.existsSync(path.join(DIR, 'email', 'state.json'))) {
       const r = spawnSync(process.execPath, ['scripts/marketing/email-send.mjs', 'send-due'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
       let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
       if (o.terkirim) log('email terkirim (1)'); else if (o.hasil && o.hasil !== 'ok') log(`email gagal: ${o.hasil} ${String(o.detail ?? '').slice(0, 120)}`);
