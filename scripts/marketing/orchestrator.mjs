@@ -10,7 +10,7 @@ import { decideNext, TASKS, applyResult, applyPush, TOPIK_RE, DRAF_RE, VERIF_RE,
 import { readGuidelines, saveReply } from './guidelines.mjs';
 import { writeReport as writeColdReport } from './coldreach-report.mjs';
 import { dayKey } from './coldreach-core.mjs';
-import { tickLane } from './coldreach-lane.mjs';
+import { tickLane, KOTA, KATEGORI } from './coldreach-lane.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const API = process.env.PAPERCLIP_API || 'http://127.0.0.1:3177/api';
@@ -61,6 +61,19 @@ async function tick() {
       log(o.ok ? `GSC dibaca: ${o.totals?.clicks ?? '?'} klik, ${o.totals?.impressions ?? '?'} tayangan (28 hari)` : `GSC belum terbaca: ${o.note ?? o.galat ?? 'tidak ada keluaran'}`);
     }
   } catch (e) { log('GSC galat: ' + e.message); }
+  // Database perusahaan internal (KODE: Maps + situs perusahaan, tanpa LLM): maks 2 kueri/hari, 07:00-23:00 WIB, RAM cukup. Berhenti sendiri bila captcha/jatah habis (lihat maps-scrape.mjs).
+  try {
+    const wibHour = new Date(now.getTime() + 420 * 60000).getUTCHours(); const today = dayKey(now.getTime(), 420);
+    if (st.mapsDay !== today) { st.mapsDay = today; st.mapsToday = 0; st.mapsBlocked = false; }
+    if (wibHour >= 7 && wibHour < 23 && !st.mapsBlocked && (st.mapsToday ?? 0) < 2 && (!st.mapsLastMs || now.getTime() - st.mapsLastMs > 3 * 3600e3) && os.freemem() / 1048576 >= 700) {
+      const n = st.mapsRuns ?? 0; const kueri = `${KATEGORI[n % KATEGORI.length]} di ${KOTA[Math.floor(n / KATEGORI.length) % KOTA.length]}`;
+      st.mapsRuns = n + 1; st.mapsToday = (st.mapsToday ?? 0) + 1; st.mapsLastMs = now.getTime(); save(st);
+      const r = spawnSync(process.execPath, ['scripts/marketing/maps-scrape.mjs', 'search', kueri, '--max', '15'], { cwd: ROOT, encoding: 'utf8', timeout: 600_000 });
+      let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
+      if (o.diblokir) { st.mapsBlocked = true; save(st); }
+      log(`database Maps "${kueri}": ${o.tersimpan ?? '?'} tersimpan${o.diblokir ? ' (DIBLOKIR, berhenti hari ini)' : ''}${o.catatan ? ' - ' + o.catatan : ''}${o.galat ? ' - ' + o.galat : ''}`);
+    }
+  } catch (e) { log('database Maps galat: ' + e.message); }
   // Jalur cold reach (riset prospek) berjalan terpisah dari antrean artikel; galatnya tidak boleh menghentikan artikel.
   try {
     const lane = await tickLane({ j, company: COMPANY, dir: path.join(DIR, 'coldreach'), log, freeMemMB: os.freemem() / 1048576, now, state: st.coldreach ?? {} });
