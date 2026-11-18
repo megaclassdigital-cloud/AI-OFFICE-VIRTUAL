@@ -55,3 +55,13 @@ describe('alat browser: ekstraksi kontak', async () => {
     expect(r.email).toEqual(['a@b.co']); expect(r.telepon).toEqual(['081234567890']); expect(r.whatsapp).toEqual(['628881107088', '6281234567890']); expect(r.sosial).toEqual(['https://instagram.com/x/']);
   });
 });
+
+describe('GSC: parser laporan Performance', async () => {
+  const { parseTotals, parseRows } = await import('../scripts/marketing/gsc.mjs');
+  it('membaca total dan baris tabel; tak terbaca = null', () => {
+    const t = parseTotals('Total clicks\n1.2K\nTotal impressions\n34,500\nAverage CTR\n3.5%\nAverage position\n12.4');
+    expect(t).toEqual({ clicks: 1200, impressions: 34500, ctr: 3.5, position: 12.4 });
+    expect(parseTotals('kosong')).toEqual({ clicks: null, impressions: null, ctr: null, position: null });
+    expect(parseRows('Top queries\tClicks\tImpressions\tCTR\tPosition\njasa website\t10\t200\t5%\t8.1\nx')).toEqual([{ item: 'jasa website', clicks: 10, impressions: 200, ctr: 5, position: 8.1 }]);
+  });
+});

@@ -124,11 +124,11 @@ export const commentId = (platform, postKey, nickname, text) =>
  * Ubah hasil parser menjadi baris komentar siap simpan.
  * raw: [{nickname, ago, text, likes, post:{key,title,url?}}]; index: lihat matchContent.
  */
-export function toCommentRows({ platform, raw, index, nowMs, ownNicks = OWN_NICKS }) {
+export function toCommentRows({ platform, raw, index, nowMs, ownNicks = OWN_NICKS, ownRe = null }) {
   const own = new Set(ownNicks.map((n) => n.toLowerCase()));
   return raw.map((r) => {
     const c = classifyComment(r.text);
-    const isOwn = own.has(r.nickname.toLowerCase());
+    const isOwn = own.has(r.nickname.toLowerCase()) || !!(ownRe && ownRe.test(r.nickname));
     const title = r.post.title ? clean(r.post.title, 200) : '(video tidak terbaca)';
     return {
       id: commentId(platform, r.post.key, r.nickname, r.text), platform,

@@ -9,7 +9,7 @@
   "properties": {
     "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
     "platform": { "type": "string", "enum": ["instagram", "tiktok"] },
-    "content": { "type": ["string", "null"], "pattern": "^EDU-[0-9]+$", "description": "Kode konten kita bila caption video cocok dengan paket yang pernah diposting; null bila tidak dikenali (video lama/di luar sistem)." },
+    "content": { "type": ["string", "null"], "pattern": "^(EDU|MC)-[0-9]+$", "description": "Kode konten kita bila caption video cocok dengan paket yang pernah diposting; null bila tidak dikenali (video lama/di luar sistem)." },
     "post": {
       "type": "object",
       "required": ["key", "title"],

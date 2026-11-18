@@ -45,19 +45,19 @@ export async function collectInstagram(page, maxPosts = 8) {
 
 export async function collectMetrics({ platforms = ['tiktok', 'instagram'] } = {}) {
   if (!readPosted().length) return { ok: true, skipped: 'belum ada konten yang diposting' };
-  if (!acquireBrowser('megaclass-metrics')) return { ok: false, reason: `Chrome sosial dipakai ${browserHolder()}` };
+  if (!acquireBrowser('megaclass-metrics', Date.now(), 'engage')) return { ok: false, reason: `browser pembaca dipakai ${browserHolder(Date.now(), 'engage')}` };
   const out = {};
   try {
     for (const platform of platforms) {
       let s = null;
       try {
-        s = await openSocialChrome(platform, { headless: false, offscreen: true, brand: 'megaclass' });
+        s = await openSocialChrome(platform, { headless: false, offscreen: true, brand: 'megaclass-engage' });
         const st = sessionState(platform, await s.ctx.cookies()); if (!st.loggedIn) { out[platform] = { ok: false, reason: `sesi tidak masuk (${st.reason})` }; continue; }
         out[platform] = platform === 'tiktok' ? await collectTikTok(s.page) : await collectInstagram(s.page);
       } catch (e) { out[platform] = { ok: false, reason: String(e.message ?? e).split('\n')[0].slice(0, 200) }; }
       finally { try { await s?.close(); } catch { /* sudah tertutup */ } }
     }
-  } finally { releaseBrowser('megaclass-metrics'); }
+  } finally { releaseBrowser('megaclass-metrics', 'engage'); }
   return { ok: Object.values(out).every((x) => x.ok), platforms: out };
 }
 

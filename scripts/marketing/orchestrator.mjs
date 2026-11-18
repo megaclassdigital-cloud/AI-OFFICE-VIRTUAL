@@ -51,6 +51,16 @@ async function tick() {
     const wibHour = new Date(now.getTime() + 420 * 60000).getUTCHours(); const today = dayKey(now.getTime(), 420);
     if (wibHour >= 21 && st.lastColdReport !== today) { const r = writeColdReport(now.getTime()); st.lastColdReport = today; save(st); log(`laporan malam cold reach ditulis: ${path.relative(ROOT, r.out)} (terkirim ${r.summary.today.sent}, panas ${r.summary.today.hot})`); }
   } catch (e) { log('laporan malam gagal: ' + e.message); }
+  // Data Google Search Console (KODE, browser GSC khusus): sekali per hari mulai 07:00 WIB; hasil dibaca agen audit SEO. Gagal login = tercatat di gsc-latest.json, tidak menghentikan apa pun.
+  try {
+    const wibHour = new Date(now.getTime() + 420 * 60000).getUTCHours(); const today = dayKey(now.getTime(), 420);
+    if (wibHour >= 7 && st.lastGsc !== today && os.freemem() / 1048576 >= 700) {
+      st.lastGsc = today; save(st);
+      const r = spawnSync(process.execPath, ['scripts/marketing/gsc.mjs', 'fetch'], { cwd: ROOT, encoding: 'utf8', timeout: 150_000 });
+      let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
+      log(o.ok ? `GSC dibaca: ${o.totals?.clicks ?? '?'} klik, ${o.totals?.impressions ?? '?'} tayangan (28 hari)` : `GSC belum terbaca: ${o.note ?? o.galat ?? 'tidak ada keluaran'}`);
+    }
+  } catch (e) { log('GSC galat: ' + e.message); }
   // Jalur cold reach (riset prospek) berjalan terpisah dari antrean artikel; galatnya tidak boleh menghentikan artikel.
   try {
     const lane = await tickLane({ j, company: COMPANY, dir: path.join(DIR, 'coldreach'), log, freeMemMB: os.freemem() / 1048576, now, state: st.coldreach ?? {} });

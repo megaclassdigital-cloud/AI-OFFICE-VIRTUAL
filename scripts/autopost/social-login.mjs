@@ -29,7 +29,7 @@ export const PLATFORMS = Object.freeze({
 
 /** Merek (akun) yang punya profil Chrome sendiri. edukasiai memakai jalur lama; merek lain di workspace/browser-profile-social/<merek>/<platform> dengan port debug digeser. */
 export const DEFAULT_BRAND = 'edukasiai';
-export const BRANDS = Object.freeze({ edukasiai: { portOffset: 0 }, megaclass: { portOffset: 10 } });
+export const BRANDS = Object.freeze({ edukasiai: { portOffset: 0 }, megaclass: { portOffset: 10 }, 'megaclass-engage': { portOffset: 20 }, 'edukasiai-engage': { portOffset: 30 } }); // *-engage: browser TERPISAH untuk membaca komentar/metrik (bukan browser posting)
 const assertBrand = (brand) => { if (!Object.hasOwn(BRANDS, brand)) throw new Error(`merek tidak dikenal: ${brand}`); return brand; };
 export const profileDirFor = (platform, brand = DEFAULT_BRAND) => (assertBrand(brand) === DEFAULT_BRAND ? path.join(SOCIAL_PROFILE_ROOT, platform) : path.join(SOCIAL_PROFILE_ROOT, brand, platform));
 export const portFor = (platform, brand = DEFAULT_BRAND) => { const p = PLATFORMS[platform]; if (!p) throw new Error(`platform tidak dikenal: ${platform}`); return p.port + BRANDS[assertBrand(brand)].portOffset; };

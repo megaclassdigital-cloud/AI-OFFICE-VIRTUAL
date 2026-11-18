@@ -84,6 +84,7 @@ const DEFS = [
     { key: 'mega-orchestrator', label: 'Orkestrator Mega Class', needsPaperclip: true, match: 'scripts/megaclass/orchestrator.mjs', args: ['scripts/megaclass/orchestrator.mjs', '--watch'] },
     // Model cadangan Mega (sama seperti EdukasiAI, tetapi rantai divisions/megaclassdigital/agent-models.json dan state terpisah).
     { key: 'mega-failover', label: 'Failover model Mega', needsPaperclip: true, match: '--division megaclassdigital', args: ['scripts/manager-failover.mjs', '--division', 'megaclassdigital', '--watch'] },
+    { key: 'mega-engage', label: 'Pembaca komentar dan engagement Mega Class', needsPaperclip: false, deferBoot: true, match: 'scripts/megaclass/engage-watch.mjs', args: ['scripts/megaclass/engage-watch.mjs', '--watch'] },
     { key: 'mega-publisher', label: 'Publisher Mega Class', needsPaperclip: false, deferBoot: true, match: 'scripts/megaclass/publish.mjs', args: ['scripts/megaclass/publish.mjs', '--watch'] },
   ] : []),
   // Divisi Marketing (17 Nov 2026): penggerak artikel (kode; satu tugas per waktu, hanya saat RAM cukup) + model cadangan lintas penyedia.
