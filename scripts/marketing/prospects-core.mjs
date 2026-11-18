@@ -12,6 +12,24 @@ export function normalizeWa(raw) {
 }
 export const prospectId = (wa) => 'p_' + crypto.createHash('sha1').update(wa).digest('hex').slice(0, 10);
 
+const WA_STOP_WORDS = new Set(['yang', 'dan', 'di', 'ke', 'dari', 'untuk', 'dengan', 'ini', 'itu', 'ada', 'belum', 'tidak', 'anda', 'kami', 'saya', 'situs', 'website', 'halaman']);
+const words = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 4 && !WA_STOP_WORDS.has(w));
+/** Murni: validasi pesan WhatsApp pertama. Profesional, singkat (cepat dibalas), sesuai hasil riset, tidak monoton. Mengembalikan alasan penolakan atau null. */
+export function validateWaMessage(pesan, { nama = '', temuan = '', others = [] } = {}) {
+  const p = String(pesan ?? '').trim();
+  if (p.length < 60 || p.length > 320) return 'pesanPertama harus 60-320 karakter (singkat supaya dibalas)';
+  if (/https?:\/\/\S+/i.test(p)) return 'pesanPertama tidak boleh memuat tautan (risiko diblokir)';
+  if (/[—–…“”‘’!]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(p)) return 'tanda baca khas AI (tanda seru, em dash, elipsis, kutip lengkung, emoji)';
+  if (/\bstop\b/i.test(p)) return 'tanpa "balas STOP" (terlihat seperti pesan massal)';
+  if (!/mega class digital/i.test(p)) return 'pesan wajib menyebut Mega Class Digital';
+  if (/(solusi terbaik|tidak dapat dipungkiri|di era digital|komprehensif|holistik|krusial)/i.test(p)) return 'kata pengisi khas AI';
+  const key = new Set(words(temuan)); const hit = words(p).some((w) => key.has(w));
+  const first = words(nama)[0]; if (!hit && !(first && p.toLowerCase().includes(first))) return 'pesan tidak menyebut temuan atau nama bisnis (tidak disesuaikan dengan target)';
+  const mine = new Set(words(p));
+  for (const o of others) { const t = new Set(words(o)); if (!t.size || !mine.size) continue; let n = 0; for (const w of mine) if (t.has(w)) n++; if (n / Math.min(mine.size, t.size) > 0.7) return 'terlalu mirip pesan lain (monoton)'; }
+  return null;
+}
+
 export const MAX_PER_DRAFT = 10;
 export function validateDraft(draft, { suppression = [], existing = [] } = {}) {
   const accepted = []; const rejected = [];
@@ -27,9 +45,7 @@ export function validateDraft(draft, { suppression = [], existing = [] } = {}) {
     if (!/^https:\/\/[^\s]+\.[^\s]+/.test(String(p.sumberUrl ?? ''))) { bad('sumberUrl wajib https dan sah'); continue; }
     const temuan = String(p.temuan ?? '').trim(); if (temuan.length < 20) { bad('temuan terlalu pendek (wajib spesifik, min 20 karakter)'); continue; }
     const pesan = String(p.pesanPertama ?? '').trim();
-    if (pesan.length < 40 || pesan.length > 400) { bad('pesanPertama harus 40-400 karakter'); continue; }
-    if (!/\bstop\b/i.test(pesan)) { bad('pesanPertama wajib memuat jalan keluar ("balas STOP")'); continue; }
-    if (/https?:\/\/\S+/i.test(pesan)) { bad('pesanPertama tidak boleh memuat tautan (risiko diblokir)'); continue; }
+    const why = validateWaMessage(pesan, { nama, temuan, others: [...existing.map((x) => x.pesanPertama), ...accepted.map((x) => x.pesanPertama)] }); if (why) { bad(why); continue; }
     seen.add(wa);
     accepted.push({ id: prospectId(wa), nama, kategori: String(p.kategori ?? '').slice(0, 60), kota: String(p.kota ?? '').slice(0, 60), wa, website: /^https?:\/\//.test(p.website ?? '') ? p.website : null, temuan: temuan.slice(0, 300), sumberUrl: p.sumberUrl, pesanPertama: pesan, source: String(p.source ?? 'web').slice(0, 20), status: 'siap' });
   }
@@ -57,6 +73,50 @@ export function consolidate(records) {
   return [...by.values()];
 }
 
+export const WA_MESSAGE_RULES = [
+  'PESAN PERTAMA (chat WhatsApp, 60-320 karakter, dibaca di ponsel): profesional, hangat, langsung ke inti, dan HARUS bisa dibalas dengan satu kalimat pendek.',
+  '- Perkenalkan diri singkat: Farrel dari Mega Class Digital (sebut persis "Mega Class Digital").',
+  '- Sebut SATU hal spesifik yang benar-benar kamu lihat tentang bisnis itu (isi kolom temuan), pakai kata-kata dari temuan itu, dan sebut nama bisnisnya atau orangnya bila ada.',
+  '- Tawarkan SATU hal konkret yang nyambung ke temuan itu (mis. halaman booking online, website yang cepat di ponsel, tampil di pencarian Google), lalu tutup dengan satu pertanyaan mudah dijawab ("Boleh saya kirim contohnya?").',
+  '- Tiap pesan HARUS berbeda pembuka, urutan, dan penutup dari pesan lain di daftar; sesuaikan nada dengan jenis usahanya (klinik lebih formal, kafe lebih santai).',
+  '- DILARANG: emoji, tanda seru, em dash, kutip lengkung, tautan, "balas STOP", pembuka "Halo!", kata "solusi terbaik", "di era digital", janji hasil, dan kalimat promosi massal.',
+].join('\n');
+
+/** Tugas tulis ulang pesan lama yang tidak lolos aturan baru. items = [{id,nama,kategori,kota,temuan,website,pesanLama}] */
+export function rewriteTask({ draftPath, items }) {
+  return {
+    title: `Tulis ulang ${items.length} pesan WhatsApp pertama`,
+    description: [
+      'Pesan pertama berikut dibuat dengan aturan lama dan tidak lolos aturan baru. Tulis ulang SATU pesan baru untuk tiap prospek, berdasarkan temuannya (jangan menambah fakta baru yang tidak ada di temuan).',
+      ...items.map((x, i) => `${i + 1}. id ${x.id} | ${x.nama} | ${x.kategori} ${x.kota} | temuan: ${x.temuan} | pesan lama: ${x.pesanLama}`),
+      WA_MESSAGE_RULES,
+      `Tulis berkas ${draftPath} (UTF-8): {"rewrites":[{"id":"<id prospek>","pesanPertama":"<pesan baru>"}]}. BACA ULANG berkasnya, lalu panggil done sekali. KODE memvalidasi dan membuang yang tidak sah; kamu tidak mengirim apa pun.`,
+    ].join('\n'),
+  };
+}
+
+/** Prospek berstatus siap yang pesannya tidak lolos validator baru. */
+export function needRewrite(prospects, n = 6) {
+  const out = [];
+  prospects.forEach((p, i) => { if (p.status === 'siap' && validateWaMessage(p.pesanPertama, { nama: p.nama, temuan: p.temuan, others: prospects.slice(0, i).map((x) => x.pesanPertama) })) out.push({ id: p.id, nama: p.nama, kategori: p.kategori, kota: p.kota, temuan: p.temuan, website: p.website, pesanLama: p.pesanPertama }); });
+  return out.slice(0, n);
+}
+
+/** Murni: terapkan hasil tulis ulang yang lolos validator ke daftar prospek. Mengembalikan { prospects, accepted:[id], rejected:[{id,alasan}] }. */
+export function applyRewrites(prospects, draft) {
+  const accepted = []; const rejected = []; const by = new Map(prospects.map((p) => [p.id, p]));
+  const list = Array.isArray(draft?.rewrites) ? draft.rewrites : [];
+  const next = prospects.map((p) => ({ ...p }));
+  for (const r of list) {
+    const idx = next.findIndex((p) => p.id === r?.id); if (idx < 0 || !by.has(r.id)) { rejected.push({ id: r?.id, alasan: 'id tidak dikenal' }); continue; }
+    const p = next[idx]; const msg = String(r.pesanPertama ?? '').trim();
+    const why = validateWaMessage(msg, { nama: p.nama, temuan: p.temuan, others: next.filter((x, j) => j !== idx).map((x) => x.pesanPertama) });
+    if (why) { rejected.push({ id: p.id, alasan: why }); continue; }
+    next[idx] = { ...p, pesanLama: p.pesanPertama, pesanPertama: msg }; accepted.push(p.id);
+  }
+  return { prospects: next, accepted, rejected };
+}
+
 export function researchTask({ draftPath, kota, kategori, need = 5, candidates = [] }) {
   const fromDb = candidates.length ? [
     'KANDIDAT DARI DATABASE INTERNAL (kode sudah memilih; nomor WhatsApp berasal dari halaman publik bisnis itu sendiri). Prioritaskan mereka, jangan mencari dari nol:',
@@ -70,7 +130,7 @@ export function researchTask({ draftPath, kota, kategori, need = 5, candidates =
       `Cari ${need} bisnis lokal Indonesia di ${kota} (kategori: ${kategori}) yang jelas butuh website atau sistem digital, dan yang NOMOR WHATSAPP-nya tercantum publik di halaman resmi/profil bisnis mereka.`,
       'ATURAN: pakai alat browser (node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs search "<kueri>" lalu open <url>) dan BUKA halamannya; dilarang scraping Google Maps atau mengotomasi akun apa pun. Ambil nomor HANYA dari halaman publik bisnis itu sendiri (situs, bio Instagram bisnis, direktori publik). Tanpa nomor yang terlihat = buang. Jangan menebak nomor.',
       'TEMUAN wajib spesifik dan benar-benar kamu lihat (mis. "situs tidak mobile-friendly", "belum punya website, hanya Instagram", "form kontak rusak"). Jangan mengarang.',
-      'PESAN PERTAMA: 40-400 karakter, ramah, sebut temuan spesifik, tanya izin untuk berbagi saran singkat, tanpa tautan, wajib memuat "balas STOP kalau tidak berkenan". Bahasa Indonesia santai-sopan.',
+      WA_MESSAGE_RULES,
       `Tulis berkas ${draftPath} (UTF-8): {"prospects":[{"nama","kategori","kota","whatsapp","website"(boleh null),"temuan","sumberUrl"(https halaman tempat nomor terlihat),"pesanPertama","source":"web"}]}.`,
       'BACA ULANG berkasnya, lalu panggil done sekali. KODE memvalidasi dan membuang yang tidak sah; kamu tidak mengirim apa pun.',
     ].join('\n'),

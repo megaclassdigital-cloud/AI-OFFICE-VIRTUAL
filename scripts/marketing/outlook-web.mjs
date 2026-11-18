@@ -73,6 +73,45 @@ export async function sendViaOutlookWeb({ to, subject, body }) {
   finally { await b?.close?.().catch(() => {}); releaseBrowser('outlook-web', 'outlook-web'); }
 }
 
+/**
+ * Cek balasan tanpa kotak cari (kotak cari tidak menerima ketikan di jendela di luar layar): baca daftar Kotak Masuk dan Email Sampah, lalu cocokkan
+ * tiap item { to, subject } dengan baris surat. Balasan dikenali bila baris memuat SUBJEK kita (balasan membawa subjek yang sama, percakapan dikelompokkan)
+ * atau alamat tujuan. Hanya MEMBACA daftar (tidak membuka isi, tidak menandai). ok=false bila daftar tidak bisa dibaca (jangan dianggap "belum balas").
+ * Mengembalikan { ok, hasil: { alamat: { balas, baris } }, detail }.
+ */
+export function matchReplies(items, rowsByFolder) {
+  const norm = (t) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ');
+  const hasil = {};
+  for (const it of items) {
+    const subj = norm(it.subject).slice(0, 40); const addr = norm(it.to); const hits = [];
+    for (const rows of Object.values(rowsByFolder)) for (const r of rows) { const n = norm(r); if ((subj.length >= 8 && n.includes(subj)) || n.includes(addr)) hits.push(r); }
+    hasil[it.to] = { balas: hits.length > 0, baris: hits.slice(0, 2) };
+  }
+  return hasil;
+}
+export async function checkRepliesViaOutlookWeb(items) {
+  if (!hasProfile()) return { ok: false, hasil: {}, detail: 'belum login Outlook web' };
+  if (acquireBrowser('outlook-web', Date.now(), 'outlook-web') === false) return { ok: false, hasil: {}, detail: 'browser sedang dipakai proses lain' };
+  let b; const rowsByFolder = {};
+  try {
+    b = await openChromeProfile({ dir: PROFILE.dir, port: PROFILE.port, url: 'about:blank', headless: false, offscreen: true });
+    const { page } = b;
+    for (const folder of ['inbox', 'junkemail', 'sentitems']) {
+      let nav = null; for (let t = 0; t < 2 && !nav?.ok; t++) nav = await page.goto(`https://outlook.live.com/mail/0/${folder}`, { waitUntil: 'commit', timeout: 120000 }).then(() => ({ ok: true })).catch((e) => ({ ok: false, e })); // halaman Outlook lambat di laptop 8 GB: tunggu sampai commit, ulang sekali
+      if (!nav.ok) return { ok: false, hasil: {}, detail: `buka ${folder} gagal: ${String(nav.e?.message).split('\n')[0].slice(0, 100)}` };
+      if (/login\.(live|microsoftonline)\.com/.test(page.url())) return { ok: false, hasil: {}, detail: 'sesi Outlook habis; owner login ulang' };
+      const ready = await page.waitForFunction(() => document.querySelectorAll('[role=option]').length > 0 || /Folder ini kosong|Semua selesai|Nikmati kotak masuk|empty|Tidak ada|Nothing/i.test(document.body.innerText), null, { timeout: 90000 }).then(() => true).catch(() => false);
+      if (!ready && folder === 'junkemail') { rowsByFolder[folder] = []; continue; } // folder Sampah kosong teksnya bervariasi; tidak boleh menggagalkan cek
+      if (!ready) return { ok: false, hasil: {}, detail: `daftar ${folder} tidak termuat` };
+      await page.waitForTimeout(3000);
+      rowsByFolder[folder] = await page.evaluate(() => [...document.querySelectorAll('[role=option]')].map((e) => e.innerText.replace(/\s+/g, ' ').slice(0, 200)));
+    }
+    const { sentitems, ...incoming } = rowsByFolder; // balasan hanya dari Kotak Masuk dan Sampah; Item Terkirim dipakai membuktikan surat kita benar-benar terkirim
+    return { ok: true, hasil: matchReplies(items, incoming), terkirim: matchReplies(items, { sentitems }), detail: '', rows: rowsByFolder };
+  } catch (e) { return { ok: false, hasil: {}, detail: String(e.message).split('\n')[0].slice(0, 200) }; }
+  finally { await b?.close?.().catch(() => {}); releaseBrowser('outlook-web', 'outlook-web'); }
+}
+
 async function main() {
   const [cmd] = process.argv.slice(2); const out = (o) => process.stdout.write(JSON.stringify(o, null, 1) + '\n');
   if (cmd === 'status') return out({ profil: hasProfile() });

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pickEmailCandidates, shouldStart, intake, emailTask } from '../scripts/marketing/email-lane.mjs';
+import { dueFollowUps } from '../scripts/marketing/email-core.mjs';
 
 const db = [
   { nama: 'Klinik A', kategori: 'klinik', kota: 'Tangerang', website: 'https://a.id', kontak: { email: ['Info@A.id'] }, diambil: '2026-11-18' },
@@ -11,7 +12,7 @@ const db = [
   { nama: 'D', website: 'https://d.id', kontak: { email: ['noreply@d.id'] } },
   { nama: 'E', website: 'https://e.id', kontak: { email: ['logo@2x.png'] } },
 ];
-const body = 'Halo, kami melihat situs klinik Anda belum nyaman dibuka di ponsel sehingga calon pasien mudah pergi. '.repeat(2) + 'Boleh kami kirim saran singkat? Kalau tidak berkenan, balas STOP.';
+const body = 'Saya Farrel dari Mega Class Digital. Situs klinik Anda belum nyaman dibuka di ponsel, jadi calon pasien mudah pergi. Kami membuat website custom dan sistem booking online yang cepat di ponsel. Kalau tertarik, balas email ini atau chat WhatsApp saya.';
 const draft = (to) => ({ to, subject: 'Situs klinik di ponsel', body, temuan: 'situs tidak mobile friendly di halaman utama', nama: 'Klinik A' });
 
 describe('email-lane', () => {
@@ -33,6 +34,26 @@ describe('email-lane', () => {
   it('emailTask memuat kandidat dan berkas keluaran', () => {
     const t = emailTask({ draftPath: 'X/draft.json', candidates: pickEmailCandidates(db, [], [], 2) });
     expect(t.description).toMatch(/info@a\.id/); expect(t.description).toMatch(/X\/draft\.json/);
+    expect(t.description).toMatch(/Mega Class Digital/); expect(t.description).toMatch(/GAYA TULIS/); expect(t.description).not.toMatch(/WAJIB mengandung kata "STOP"/);
+  });
+  it('follow up: jatuh tempo hanya bila terbukti terkirim, kotak surat dicek sesudahnya, belum balas/WhatsApp', () => {
+    const t0 = Date.parse('2026-11-18T08:00:00Z'); const D = 86400000;
+    const q = [{ to: 'a@x.id', status: 'terkirim', sentAt: new Date(t0).toISOString(), verifiedAt: 'v', subject: 'S' }, { to: 'b@x.id', status: 'terkirim', sentAt: new Date(t0).toISOString(), subject: 'S' }, { to: 'c@x.id', status: 'terkirim', sentAt: new Date(t0).toISOString(), verifiedAt: 'v', replied: true, subject: 'S' }, { to: 'd@x.id', status: 'terkirim', sentAt: new Date(t0).toISOString(), verifiedAt: 'v', subject: 'S' }];
+    const base = { nowMs: t0 + 4 * D, mailboxCheckedAtMs: t0 + 3.5 * D, contacts: { 'd@x.id': { whatsapp: true } } };
+    expect(dueFollowUps(q, base).map((x) => x.to)).toEqual(['a@x.id']); // b belum terbukti, c membalas, d WhatsApp
+    expect(dueFollowUps(q, { ...base, nowMs: t0 + 2 * D }).length).toBe(0); // belum jatuh tempo
+    expect(dueFollowUps(q, { ...base, mailboxCheckedAtMs: t0 + 1 * D }).length).toBe(0); // kotak surat belum dicek sesudah jatuh tempo
+    expect(dueFollowUps([...q, { to: 'a@x.id', tahap: 2, status: 'siap' }], base).length).toBe(0); // sudah ada tahap 2
+  });
+  it('intake tahap 2: alamat yang sudah dihubungi boleh, subjek wajib beda, tanpa temuan', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elane2-')); const f = path.join(dir, 'd.json');
+    fs.writeFileSync(path.join(dir, 'queue.jsonl'), JSON.stringify({ to: 'info@a.id', subject: 'Situs klinik di ponsel', body, temuan: 'situs tidak mobile friendly', nama: 'Klinik A', status: 'terkirim', sentAt: 'x', verifiedAt: 'v' }) + '\n');
+    const fu = 'Saya Farrel dari Mega Class Digital. Kemarin saya menulis soal situs klinik Anda di ponsel. Kami bisa membuat website custom dan booking online yang ringan. Kalau berkenan, balas email ini atau chat WhatsApp saya.';
+    fs.writeFileSync(f, JSON.stringify({ drafts: [{ to: 'info@a.id', subject: 'Situs klinik di ponsel', body: fu }] }));
+    const same = intake({ draftFile: f, emailDir: dir, suppressionFile: path.join(dir, 'none.json'), allowed: ['info@a.id'], tahap: 2 }); expect(same.rejected[0].alasan).toMatch(/beda/);
+    fs.writeFileSync(f, JSON.stringify({ drafts: [{ to: 'info@a.id', subject: 'Menyambung soal situs klinik', body: fu }] }));
+    const ok = intake({ draftFile: f, emailDir: dir, suppressionFile: path.join(dir, 'none.json'), allowed: ['info@a.id'], tahap: 2 }); expect(ok.accepted).toHaveLength(1); expect(ok.accepted[0]).toMatchObject({ tahap: 2, temuan: 'situs tidak mobile friendly', nama: 'Klinik A' });
+    expect(intake({ draftFile: f, emailDir: dir, suppressionFile: path.join(dir, 'none.json'), allowed: ['info@a.id'], tahap: 2 }).accepted).toHaveLength(0); // tahap 2 tidak ganda
   });
   it('intake: hanya kandidat + lolos validasi masuk antrean', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elane-')); const f = path.join(dir, 'd.json');

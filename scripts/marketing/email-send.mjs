@@ -8,7 +8,7 @@
 // Aturan adaptif dan batas ada di email-core.mjs (pemanasan, slot acak tiap hari, batas turun otomatis bila ada tanda diblokir).
 import fs from 'node:fs';
 import path from 'node:path';
-import { hasProfile, sendViaOutlookWeb } from './outlook-web.mjs';
+import { hasProfile, sendViaOutlookWeb, checkRepliesViaOutlookWeb } from './outlook-web.mjs';
 import { applyOutcome, canSendEmailNow, composeBody, dayOf, effectiveCap, planSlots, validateEmailDraft } from './email-core.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -84,6 +84,24 @@ async function main() {
     if (st.slotsDay !== day || ((st.slots ?? []).length === 0 && cap > sentToday)) { st.slots = planSlots({ nowMs: now, n: Math.max(0, cap - sentToday) }); st.slotsDay = day; wr(STATE, st); } }
   const decision = canSendEmailNow({ nowMs: now, startDate: st.startDate, settings, state: st.health, sentToday, lastSentAtMs: st.lastSentAtMs, slots: st.slots });
   if (cmd === 'status') return out({ masuk: fs.existsSync(TOKEN), mulai: st.startDate, antrean: queue.filter((q) => q.status === 'siap').length, terkirimHariIni: sentToday, batasHariIni: effectiveCap({ startDate: st.startDate, nowMs: now, settings, state: st.health }), slotHariIni: st.slots.map((t) => new Date(t + 420 * 60000).toISOString().slice(11, 16) + ' WIB'), kesehatan: st.health, keputusan: decision });
+  if (cmd === 'mark') { // owner/kode menandai: mark <alamat> replied|whatsapp  (hubungi lewat WhatsApp = tidak perlu follow up)
+    const kind = process.argv[4]; if (!/^[^\s@]+@[^\s@]+$/.test(arg ?? '') || !['replied', 'whatsapp'].includes(kind)) return out({ galat: 'pakai: mark <alamat> replied|whatsapp' });
+    const c = rd(F('contacts.json'), {}); c[arg.toLowerCase()] = { ...(c[arg.toLowerCase()] ?? {}), [kind]: true, at: new Date().toISOString() }; wr(F('contacts.json'), c); return out({ ok: true });
+  }
+  if (cmd === 'reconcile') { // baca Item Terkirim + Kotak Masuk + Sampah: tandai terbukti terkirim (verifiedAt) dan balasan; dasar follow up dan laporan admin
+    const sent = queue.filter((q) => q.status === 'terkirim'); if (!sent.length) return out({ ok: true, catatan: 'belum ada email terkirim untuk dicek' });
+    const r = await checkRepliesViaOutlookWeb(sent); if (!r.ok) { st.mailboxError = r.detail; wr(STATE, st); return out({ ok: false, detail: r.detail }); }
+    const stamp = new Date(now).toISOString(); let verified = 0; let replies = 0; const c = rd(F('contacts.json'), {});
+    const next = queue.map((q) => {
+      if (q.status !== 'terkirim') return q; const o = { ...q };
+      if (r.terkirim?.[q.to]?.balas && !o.verifiedAt) { o.verifiedAt = stamp; verified++; }
+      if ((r.hasil?.[q.to]?.balas || c[q.to]?.replied) && !o.replied) { o.replied = true; o.replyNote = c[q.to]?.replied ? 'ditandai manual' : (r.hasil[q.to].baris?.[0] ?? '').slice(0, 160); replies++; }
+      if (c[q.to]?.whatsapp && !o.replied) { o.replied = true; o.replyNote = 'menghubungi lewat WhatsApp'; replies++; }
+      return o;
+    });
+    fs.writeFileSync(QUEUE, next.map((q) => JSON.stringify(q)).join('\n') + '\n'); st.mailboxCheckedAtMs = now; st.mailboxError = null; wr(STATE, st);
+    return out({ ok: true, dicek: sent.length, terbukti: verified, balasanBaru: replies });
+  }
   if (cmd === 'enqueue') {
     const d = rd(path.resolve(arg ?? ''), null); if (!d) return out({ galat: 'berkas draf tidak terbaca' });
     const supp = rd(SUPP, []).map(String); const existing = queue.map((q) => q.to);

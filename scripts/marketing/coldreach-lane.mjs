@@ -4,7 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendEntry } from './coldreach-core.mjs';
-import { readyCount, researchTask, validateDraft } from './prospects-core.mjs';
+import { readyCount, researchTask, validateDraft, needRewrite, rewriteTask, applyRewrites } from './prospects-core.mjs';
+const hourOk = (now) => new Date(now.getTime() + 420 * 60000).getUTCHours() >= 5;
 import { pickCandidates, readDb } from './db-feed.mjs';
 
 export const LANE = Object.freeze({ minReady: 20, need: 5, maxRunsPerDay: 2, timeoutMin: 30, minFreeMB: 650 });
@@ -36,9 +37,15 @@ export function intake({ draftFile, dir, now = Date.now() }) {
 export async function tickLane({ j, company, dir, log, freeMemMB, now = new Date(), state = {} }) {
   fs.mkdirSync(dir, { recursive: true });
   const st = { ...state }; const day = now.toISOString().slice(0, 10);
-  if (st.day !== day) { st.day = day; st.runsToday = 0; }
+  if (st.day !== day) { st.day = day; st.runsToday = 0; st.rewriteRuns = 0; }
   if (st.issueId) {
     const iss = await j(`/issues/${st.issueId}`).catch(() => null);
+    if (iss && iss.status === 'done' && st.mode === 'rewrite') {
+      const pf = path.join(dir, 'prospects.jsonl'); const r = applyRewrites(rl(pf), rd(st.draft, null));
+      if (r.accepted.length) fs.writeFileSync(pf, r.prospects.map((p) => JSON.stringify(p)).join('\n') + '\n');
+      log(`tulis ulang pesan WA selesai: ${r.accepted.length} diterima, ${r.rejected.length} ditolak${r.rejected.length ? ' (' + r.rejected.slice(0, 3).map((x) => `${x.id}: ${x.alasan}`).join('; ') + ')' : ''}`);
+      return { ...st, issueId: null, draft: null, mode: null };
+    }
     if (iss && iss.status === 'done') {
       const r = intake({ draftFile: st.draft, dir, now: now.getTime() });
       log(`riset prospek selesai: ${r.accepted.length} diterima, ${r.rejected.length} ditolak${r.rejected.length ? ' (' + r.rejected.slice(0, 3).map((x) => `${x.nama}: ${x.alasan}`).join('; ') + ')' : ''}`);
@@ -52,7 +59,19 @@ export async function tickLane({ j, company, dir, log, freeMemMB, now = new Date
     }
     return st;
   }
-  const ready = readyCount(rl(path.join(dir, 'prospects.jsonl')), rd(path.join(dir, 'suppression.json'), []));
+  const allP = rl(path.join(dir, 'prospects.jsonl'));
+  const redo = needRewrite(allP, 6); // pesan lama yang tidak lolos aturan baru ditulis ulang lebih dulu
+  if (redo.length && (st.rewriteRuns ?? 0) < 6 && hourOk(now) && freeMemMB >= LANE.minFreeMB) {
+    const agents = await j(`/companies/${company}/agents`); const ag = agents.find((a) => a.name === 'Prospek Maps dan WhatsApp');
+    if (ag) {
+      const draft = path.join(dir, `rewrite-${day}-${(st.rewriteRuns ?? 0) + 1}.json`); const t = rewriteTask({ draftPath: draft, items: redo });
+      const cur = await j(`/agents/${ag.id}`); if (['paused', 'error'].includes(cur.status)) await j(`/agents/${ag.id}/resume`, { method: 'POST', body: {} });
+      const iss = await j(`/companies/${company}/issues`, { method: 'POST', body: { ...t, assigneeAgentId: ag.id, status: 'todo', priority: 'low' } });
+      log(`tulis ulang pesan WA dibuat: ${redo.length} pesan tidak lolos aturan baru`);
+      return { ...st, issueId: iss.id, at: now.toISOString(), draft, mode: 'rewrite', rewriteRuns: (st.rewriteRuns ?? 0) + 1 };
+    }
+  }
+  const ready = readyCount(allP, rd(path.join(dir, 'suppression.json'), []));
   const d = shouldStart({ st, ready, freeMemMB, hourWib: new Date(now.getTime() + 420 * 60000).getUTCHours(), runsToday: st.runsToday ?? 0 });
   if (!d.go) return st;
   const agents = await j(`/companies/${company}/agents`); const ag = agents.find((a) => a.name === 'Prospek Maps dan WhatsApp'); if (!ag) { log('agen Prospek Maps dan WhatsApp tidak ada'); return st; }

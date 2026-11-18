@@ -1,3 +1,4 @@
+import { FILLERS, fixPunctuation } from './humanize.mjs';
 // email-core.mjs — logika MURNI pengiriman email cold (dites). Tidak mengirim apa pun.
 // Prinsip: batas harian naik bertahap (pemanasan), waktu kirim diacak tiap hari, dan batas TURUN otomatis bila ada tanda diblokir/ditahan (adaptif).
 // Pengaturan owner dari admin (outreach-settings.json) hanya boleh menurunkan batas atau mematikan, tidak pernah menaikkan di atas tangga pemanasan.
@@ -69,23 +70,53 @@ export function canSendEmailNow(ctx, cfg = EMAIL_CFG) {
 }
 
 const SPAM = /\b(gratis!{0,3}|100% ?(?:aman|garansi)|dijamin|klik di sini|act now|bonus|diskon besar|buruan|segera!|promo)\b/i;
-/** Murni: validasi draf email. Mengembalikan { ok, alasan }. */
-export function validateEmailDraft(d, { suppression = [], existing = [] } = {}) {
+export const BRAND = 'Mega Class Digital';
+/** Perbaikan mekanis anti AI-slop untuk teks email (tanda baca khas AI, emoji, kutip lengkung). Dipanggil sebelum validasi. */
+export function cleanEmailText(s) {
+  return fixPunctuation(String(s ?? '')).replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/…/g, '.').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^[ \t]*[-*•]\s+/gm, '').replace(/ {2,}/g, ' ').trim();
+}
+/**
+ * Murni: validasi draf email. tahap 1 = email pertama, tahap 2 = tindak lanjut. Mengembalikan { ok, alasan }.
+ * Tanpa baris "balas STOP" (keputusan owner 18 Nov: terlihat seperti AI); gantinya: tindak lanjut hanya bila belum ada balasan/WhatsApp.
+ */
+export function validateEmailDraft(d, { suppression = [], existing = [], tahap = 1 } = {}) {
   const to = String(d?.to ?? '').trim().toLowerCase(); const subject = String(d?.subject ?? '').trim(); const body = String(d?.body ?? '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) return { ok: false, alasan: 'alamat tujuan tidak valid' };
   if (suppression.includes(to)) return { ok: false, alasan: 'ada di daftar tolak' };
-  if (existing.includes(to)) return { ok: false, alasan: 'sudah pernah dihubungi' };
+  if (tahap === 1 && existing.includes(to)) return { ok: false, alasan: 'sudah pernah dihubungi' };
   if (subject.length < 8 || subject.length > 70) return { ok: false, alasan: 'subjek harus 8-70 karakter' };
-  if (body.length < 200 || body.length > 900) return { ok: false, alasan: 'isi harus 200-900 karakter' };
-  if (/https?:\/\//i.test(body)) return { ok: false, alasan: 'isi tidak boleh memuat tautan (risiko spam)' };
+  const [lo, hi] = tahap === 2 ? [100, 700] : [200, 900];
+  if (body.length < lo || body.length > hi) return { ok: false, alasan: `isi harus ${lo}-${hi} karakter` };
+  if (/https?:\/\//i.test(body)) return { ok: false, alasan: 'isi tidak boleh memuat tautan (tautan hanya di tanda tangan yang ditambah kode)' };
   if (SPAM.test(subject + ' ' + body)) return { ok: false, alasan: 'memuat kata pemicu spam' };
   if (/^(re|fwd?):/i.test(subject)) return { ok: false, alasan: 'subjek tidak boleh berpura-pura balasan' };
-  if (!/\bstop\b/i.test(body)) return { ok: false, alasan: 'wajib memuat jalan keluar ("balas STOP")' };
-  if (!(d?.temuan && String(d.temuan).trim().length >= 20)) return { ok: false, alasan: 'temuan spesifik wajib (min 20 karakter)' };
+  if (/[—–…“”‘’!]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(subject + ' ' + body)) return { ok: false, alasan: 'tanda baca khas AI (tanda seru, em dash, elipsis, kutip lengkung, emoji)' };
+  const low = (subject + ' ' + body).toLowerCase(); const filler = FILLERS.find((f) => low.includes(f)); if (filler) return { ok: false, alasan: `kata pengisi khas AI: "${filler}"` };
+  if (!/mega class digital/i.test(body)) return { ok: false, alasan: 'isi wajib menyebut Mega Class Digital' };
+  if (!/(website|situs|landing page|booking|sistem|aplikasi|seo|toko online|pemesanan)/i.test(body)) return { ok: false, alasan: 'isi wajib menyebut apa yang ditawarkan (website, booking, sistem, SEO, dst)' };
+  if (!/(balas|whatsapp|chat)/i.test(body)) return { ok: false, alasan: 'isi wajib memuat ajakan jelas (balas email atau chat WhatsApp)' };
+  if (tahap === 1 && !(d?.temuan && String(d.temuan).trim().length >= 20)) return { ok: false, alasan: 'temuan spesifik wajib (min 20 karakter)' };
   return { ok: true, alasan: null };
 }
-/** Murni: badan akhir = isi + tanda tangan owner + identitas. Selalu teks biasa. */
+export const FOLLOWUP_AFTER_DAYS = 3;
+/**
+ * Murni: item tahap 1 yang jatuh tempo follow up. Syarat: sudah terkirim >= N hari, terbukti ada di kotak surat (verifiedAt), belum ada tahap 2,
+ * kotak surat sudah dicek setelah hari jatuh tempo (mailboxCheckedAtMs) dan tidak ada balasan, dan tidak ditandai membalas/menghubungi lewat WhatsApp.
+ * contacts = { "<alamat>": { replied?, whatsapp? } }.
+ */
+export function dueFollowUps(queue, { nowMs, contacts = {}, mailboxCheckedAtMs = 0, afterDays = FOLLOWUP_AFTER_DAYS } = {}) {
+  const has2 = new Set(queue.filter((q) => (q.tahap ?? 1) === 2).map((q) => q.to));
+  return queue.filter((q) => {
+    if ((q.tahap ?? 1) !== 1 || q.status !== 'terkirim' || !q.sentAt || !q.verifiedAt || q.replied || has2.has(q.to)) return false;
+    const c = contacts[q.to] ?? {}; if (c.replied || c.whatsapp) return false;
+    const due = Date.parse(q.sentAt) + afterDays * 86400000;
+    return nowMs >= due && mailboxCheckedAtMs >= due; // kotak surat harus dicek SESUDAH jatuh tempo, supaya balasan terbaru terlihat
+  });
+}
+/** Murni: badan akhir = isi + tanda tangan (nama, Mega Class Digital, website, WhatsApp owner). Teks biasa, tanpa baris STOP. */
 export function composeBody(body, settings = {}) {
-  const ttd = String(settings.tanda_tangan ?? '').trim() || String(settings.email_nama ?? '').trim();
-  return `${String(body).trim()}\n\n${ttd}`.trim() + '\n\nKalau tidak berkenan menerima email ini, balas dengan kata STOP dan kami tidak akan menghubungi lagi.';
+  const nama = String(settings.tanda_tangan ?? '').trim().split('\n')[0].trim() || 'Farrel';
+  const wa = String(settings.wa_nomor ?? '').replace(/\D/g, '').replace(/^0/, '62');
+  const ttd = [nama, BRAND, 'https://megaclassdigital.com', wa ? `WhatsApp: https://wa.me/${wa}` : null].filter(Boolean).join('\n');
+  return `${String(body).trim()}\n\n${ttd}`;
 }

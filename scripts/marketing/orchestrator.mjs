@@ -83,6 +83,17 @@ async function tick() {
       if (o.terkirim) log('email terkirim (1)'); else if (/^cek-harian/.test(o.kode ?? '')) log(`email ${o.kode}${o.detail ? ': ' + String(o.detail).slice(0, 120) : ''}`); else if (o.hasil && o.hasil !== 'ok') log(`email gagal: ${o.hasil} ${String(o.detail ?? '').slice(0, 120)}`);
     }
   } catch (e) { log('pengirim email galat: ' + e.message); }
+  // Cek kotak surat Outlook (KODE): bukti surat ada di Item Terkirim + deteksi balasan; dasar status "terbukti" di admin dan follow up. Tiap 3 jam, hanya bila ada email terkirim yang belum dibalas dan RAM longgar.
+  try {
+    const qf = path.join(DIR, 'email', 'queue.jsonl'); const hourWib = new Date(now.getTime() + 420 * 60e3).getUTCHours();
+    const pending = fs.existsSync(qf) && fs.readFileSync(qf, 'utf8').split('\n').filter(Boolean).some((l) => { try { const q = JSON.parse(l); return q.status === 'terkirim' && !q.replied && now.getTime() - Date.parse(q.sentAt) < 14 * 86400e3; } catch { return false; } });
+    if (pending && hourWib >= 6 && hourWib < 21 && os.freemem() / 1048576 >= 900 && (!st.lastReconcileMs || now.getTime() - st.lastReconcileMs > 3 * 3600e3)) {
+      st.lastReconcileMs = now.getTime(); save(st);
+      const r = spawnSync(process.execPath, ['scripts/marketing/email-send.mjs', 'reconcile'], { cwd: ROOT, encoding: 'utf8', timeout: 400_000 });
+      let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
+      log(o.ok ? `cek kotak surat: ${o.dicek ?? 0} dicek, ${o.terbukti ?? 0} terbukti terkirim, ${o.balasanBaru ?? 0} balasan baru` : `cek kotak surat gagal: ${String(o.detail ?? r.stderr ?? '').slice(0, 120)}`);
+    }
+  } catch (e) { log('cek kotak surat galat: ' + e.message); }
   // Sinkron ke admin situs (perusahaan baru, laporan, dan pengaturan outreach dari admin): tiap 10 menit, KODE, tanpa LLM.
   try {
     if (!st.lastSyncMs || now.getTime() - st.lastSyncMs > 10 * 60e3) {

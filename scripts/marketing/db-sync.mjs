@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
-import { buildOutreachReport } from './outreach-report.mjs';
+import { buildOutreachRows } from './outreach-rows.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DB = path.join(ROOT, 'workspace/marketing/database'); const STATE = path.join(DB, 'sync-state.json');
@@ -27,8 +27,7 @@ export function collectReports() {
   const gsc = rd(path.join(ROOT, 'workspace/marketing/seo/gsc-latest.json'), null); if (gsc?.ok) R.push({ kind: 'gsc', title: 'Google Search Console (28 hari)', body_md: '', data: gsc });
   const seoDir = path.join(ROOT, 'workspace/marketing/seo'); const au = fs.existsSync(seoDir) ? fs.readdirSync(seoDir).filter((f) => /^audit-.*\.md$/.test(f)).sort().pop() : null;
   if (au) R.push({ kind: 'audit-seo', title: `Audit SEO ${au.replace(/^audit-|\.md$/g, '')}`, body_md: txt(path.join(seoDir, au)), data: {} });
-  // Laporan cold reach dibuat KODE dari berkas lokal (status, rencana kirim email, antrean, riwayat, WhatsApp, database). Isi berubah -> baris laporan baru.
-  try { R.push({ kind: 'coldreach', title: `Cold reach ${new Date(Date.now() + 420 * 60000).toISOString().slice(0, 10)}`, body_md: buildOutreachReport(ROOT), data: {} }); } catch { /* laporan lain tetap terkirim */ }
+  // Cold reach tidak lagi laporan markdown: daftar email/WhatsApp ada di tabel marketing_outreach (lihat main).
   return R;
 }
 
@@ -48,6 +47,13 @@ async function main() {
   if (set.data) { fs.mkdirSync(DB, { recursive: true }); fs.writeFileSync(path.join(ROOT, 'workspace/marketing/outreach-settings.json'), JSON.stringify({ ...set.data, syncedAt: new Date().toISOString() }, null, 1)); }
   if (fresh.length) { const r = await s.from('marketing_companies').insert(fresh); if (r.error) throw new Error('perusahaan: ' + r.error.message); st.sent = [...sent, ...fresh.map((x) => x.key)]; }
   for (const rep of reports) { const r = await s.from('marketing_reports').insert(rep); if (r.error) throw new Error(`laporan ${rep.kind}: ` + r.error.message); st.reports[rep.kind] = hash(rep.body_md + JSON.stringify(rep.data)); }
-  fs.writeFileSync(STATE, JSON.stringify(st, null, 1)); console.log('terkirim.');
+  // Daftar outreach (email + WhatsApp): hanya baris yang berubah sejak sinkron terakhir di-upsert menurut key.
+  st.outreach = st.outreach ?? {}; const orows = buildOutreachRows(ROOT).filter((r) => st.outreach[r.key] !== hash(JSON.stringify(r)));
+  for (let i = 0; i < orows.length; i += 50) {
+    const part = orows.slice(i, i + 50).map((r) => ({ ...r, created_at: r.created_at ?? undefined, updated_at: new Date().toISOString() }));
+    const r = await s.from('marketing_outreach').upsert(part, { onConflict: 'key' }); if (r.error) throw new Error('outreach: ' + r.error.message);
+    for (const x of orows.slice(i, i + 50)) st.outreach[x.key] = hash(JSON.stringify(x));
+  }
+  fs.writeFileSync(STATE, JSON.stringify(st, null, 1)); console.log(`terkirim. baris outreach diperbarui: ${orows.length}`);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) main().catch((e) => { console.error('db-sync galat: ' + e.message); process.exit(1); });
