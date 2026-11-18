@@ -41,7 +41,7 @@ export async function sendViaOutlookWeb({ to, subject, body }) {
     if (LOCK_RE.test(text)) return { outcome: 'block', detail: 'Outlook menampilkan pembatasan/verifikasi akun' };
     if (!(await send.count())) return { outcome: 'error', detail: 'tombol Kirim tidak muncul dalam 100 dtk (halaman lambat atau tampilan berubah)' };
     // Penerima dan subjek terisi dari tautan, tetapi ISI tidak: kode mengetik isi sendiri ke kolom isi, lalu memeriksanya sebelum Kirim.
-    const bodyBox = page.locator('div[role="textbox"][contenteditable="true"]').first();
+    const bodyBox = page.locator('div[contenteditable="true"]').first(); // satu-satunya kolom yang bisa diedit di jendela tulis (tanpa role=textbox)
     if (!(await bodyBox.count())) return { outcome: 'error', detail: 'kolom isi pesan tidak ditemukan' };
     await bodyBox.click({ timeout: 10000 }); await page.keyboard.press('Control+End');
     const lines = String(body).split('\n'); for (let i = 0; i < lines.length; i++) { if (lines[i]) await page.keyboard.insertText(lines[i]); if (i < lines.length - 1) await page.keyboard.press('Enter'); }
@@ -52,7 +52,8 @@ export async function sendViaOutlookWeb({ to, subject, body }) {
     if (!toChip) return { outcome: 'error', detail: 'penerima tidak terisi di jendela tulis; tidak dikirim' };
     await send.click({ timeout: 10000 });
     // Berhasil bila jendela tulis menutup (tombol Kirim hilang); kalau muncul dialog pembatasan, itu blokir.
-    const gone = await send.waitFor({ state: 'detached', timeout: 25000 }).then(() => true).catch(() => false);
+    // Terkirim bila kolom isi lenyap atau halaman pindah dari jendela tulis (tombol "Kirim" bisa ada di tampilan lain, jadi bukan itu penandanya).
+    const gone = await page.waitForFunction(() => !document.querySelector('div[contenteditable="true"]') || !location.href.includes('deeplink/compose'), null, { timeout: 30000 }).then(() => true).catch(() => false);
     const after = await page.evaluate(() => document.body?.innerText ?? '').catch(() => '');
     if (LOCK_RE.test(after)) return { outcome: 'block', detail: 'Outlook menampilkan pembatasan setelah kirim' };
     return gone ? { outcome: 'ok', detail: '' } : { outcome: 'error', detail: 'jendela tulis tidak menutup; status kirim tidak pasti, diperiksa manual' };
