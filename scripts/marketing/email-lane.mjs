@@ -46,12 +46,13 @@ export function intake({ draftFile, emailDir, suppressionFile, allowed = [], now
   const ok = new Set(allowed.map((e) => e.toLowerCase())); const accepted = []; const rejected = [];
   for (const d of (rd(draftFile, null)?.drafts ?? [])) {
     const to = String(d?.to ?? '').trim().toLowerCase();
-    if (ok.size && !ok.has(to)) { rejected.push({ to, alasan: 'bukan kandidat dari database' }); continue; }
+    if (ok.size && !ok.has(to)) { rejected.push({ to, subject: d?.subject, alasan: 'bukan kandidat dari database' }); continue; }
     const v = validateEmailDraft(d, { suppression: supp, existing: [...existing, ...accepted.map((a) => a.to)] });
-    if (!v.ok) { rejected.push({ to, alasan: v.alasan }); continue; }
+    if (!v.ok) { rejected.push({ to, subject: d?.subject, alasan: v.alasan }); continue; }
     const item = { to, subject: String(d.subject).trim(), body: String(d.body).trim(), temuan: d.temuan, nama: d.nama ?? null, status: 'siap', addedAt: new Date(now).toISOString() };
     fs.appendFileSync(queueFile, JSON.stringify(item) + '\n'); accepted.push(item);
   }
+  for (const r of rejected) fs.appendFileSync(path.join(emailDir, 'rejects.jsonl'), JSON.stringify({ at: new Date(now).toISOString(), to: r.to, subject: r.subject ?? null, alasan: r.alasan }) + '\n'); // dibaca laporan admin: draf yang ditolak kode
   return { accepted, rejected };
 }
 

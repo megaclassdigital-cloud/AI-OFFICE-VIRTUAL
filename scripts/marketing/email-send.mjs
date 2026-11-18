@@ -122,18 +122,22 @@ async function main() {
     return out({ terkirim: false, kode: 'cek-harian-ok', via, catatan: 'cek harian terkirim; email prospek menyusul di jadwal berikutnya' });
   }
   let outcome = 'error'; let detail = ''; let via = 'outlook';
+  // Catat setiap percobaan di item antrean (dibaca laporan admin: terkirim / belum / error beserta alasannya).
+  const saveItem = () => fs.writeFileSync(QUEUE, queue.map((q) => JSON.stringify(q.to === item.to ? item : q)).join('\n') + '\n');
+  const noteTry = (hasil, d) => { item.lastTry = { at: new Date(now).toISOString(), hasil, detail: String(d ?? '').slice(0, 200) }; item.tries = (item.tries ?? 0) + 1; saveItem(); };
+  const fail = (o) => { noteTry(o.hasil, o.detail); return out(o); };
   const transport = env().EMAIL_TRANSPORT || (fs.existsSync(TOKEN) ? 'graph' : hasProfile() ? 'web' : 'smtp'); // web = Outlook web (SMTP basic auth ditutup Microsoft)
   if (transport === 'web') {
     const r = await sendViaOutlookWeb({ to: item.to, subject: item.subject, body: composeBody(item.body, settings) }); outcome = r.outcome; detail = r.detail;
     if (outcome !== 'ok' && outcome !== 'bounce') { // Outlook tidak bisa kirim (login habis, galat tampilan, atau pembatasan): cadangan Gmail bila disetel di .env
       const g = await sendSmtp(item, settings, true);
       if (g.outcome === 'ok') { outcome = 'ok'; detail = ''; via = 'gmail'; }
-      else if (outcome === 'auth') return out({ terkirim: false, hasil: 'auth', detail: r.detail + ' | gmail: ' + g.detail, kesehatan: st.health });
-      else if (outcome === 'error') return out({ terkirim: false, hasil: 'error', detail: detail + ' | gmail: ' + g.detail, kesehatan: st.health }); // tidak pasti: tidak menandai terkirim dan tidak menghukum batas
+      else if (outcome === 'auth') return fail({ terkirim: false, hasil: 'auth', detail: r.detail + ' | gmail: ' + g.detail, kesehatan: st.health });
+      else if (outcome === 'error') return fail({ terkirim: false, hasil: 'error', detail: detail + ' | gmail: ' + g.detail, kesehatan: st.health }); // tidak pasti: tidak menandai terkirim dan tidak menghukum batas
     }
   } else if (transport === 'smtp') { // jalur SMTP (app password)
     const r = await sendSmtp(item, settings); outcome = r.outcome; detail = r.detail;
-    if (outcome === 'auth') return out({ terkirim: false, hasil: 'auth', detail: 'SMTP menolak login (app password salah atau jalur ditutup Microsoft); tidak dihitung sebagai blokir', kesehatan: st.health });
+    if (outcome === 'auth') return fail({ terkirim: false, hasil: 'auth', detail: 'SMTP menolak login (app password salah atau jalur ditutup Microsoft); tidak dihitung sebagai blokir', kesehatan: st.health });
   } else try {
     const tok = await accessToken();
     const res = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(30000),
@@ -141,7 +145,9 @@ async function main() {
     detail = res.ok ? '' : (await res.text()).slice(0, 300); outcome = classify(res.status, detail);
   } catch (e) { detail = String(e.message).slice(0, 200); }
   st.health = applyOutcome(st.health, outcome, now);
-  if (outcome === 'ok' || outcome === 'bounce') { item.status = outcome === 'ok' ? 'terkirim' : 'gagal-alamat'; fs.writeFileSync(QUEUE, queue.map((q) => JSON.stringify(q.to === item.to ? item : q)).join('\n') + '\n'); }
+  if (outcome === 'ok' || outcome === 'bounce') item.status = outcome === 'ok' ? 'terkirim' : 'gagal-alamat';
+  if (outcome === 'ok') { item.sentAt = new Date(now).toISOString(); item.via = via; }
+  noteTry(outcome, detail); // simpan status + percobaan terakhir untuk semua hasil
   if (outcome === 'ok') { st.lastSentAtMs = now; fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date(now).toISOString(), type: 'sent', to: item.to, via }) + '\n'); }
   wr(STATE, st); return out({ terkirim: outcome === 'ok', hasil: outcome, detail: outcome === 'ok' ? undefined : detail, kesehatan: st.health });
 }
