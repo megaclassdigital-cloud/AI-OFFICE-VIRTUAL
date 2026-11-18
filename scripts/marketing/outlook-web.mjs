@@ -11,7 +11,7 @@ import { openChromeProfile, SOCIAL_PROFILE_ROOT } from '../autopost/social-login
 import { acquireBrowser, releaseBrowser } from '../autopost/browser-lock.mjs';
 
 export const PROFILE = { dir: path.join(SOCIAL_PROFILE_ROOT, 'outlook-mail'), port: 9370 };
-const COMPOSE = (to, subject, body) => `https://outlook.live.com/mail/0/deeplink/compose?to=${encodeURIComponent(to)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+const COMPOSE = (to, subject, body) => `https://outlook.live.com/mail/0/deeplink/compose?to=${encodeURIComponent(to)}&subject=${encodeURIComponent(subject)}`; // isi diketik kode (parameter body diabaikan Outlook)
 const LOCK_RE = /akun Anda telah dikunci|account has been locked|unusual activity|aktivitas tidak biasa|temporarily restricted|dibatasi sementara|verify your identity|verifikasi identitas|sending limit|batas pengiriman|too many messages|terlalu banyak pesan/i;
 export const hasProfile = () => fs.existsSync(PROFILE.dir);
 const hasSession = (cookies) => cookies.some((c) => /(live|outlook|office|microsoftonline)\.com$/.test(String(c.domain).replace(/^\./, '')) && /^(ESTSAUTH|ESTSAUTHPERSISTENT|RPSSecAuth|MSPAuth|MSPProf|X-OWA-CANARY)/i.test(c.name));
@@ -34,14 +34,22 @@ export async function sendViaOutlookWeb({ to, subject, body }) {
     const { page } = b;
     await page.goto(COMPOSE(to, subject, body), { waitUntil: 'domcontentloaded', timeout: 60000 });
     if (/login\.(live|microsoftonline)\.com/.test(page.url())) return { outcome: 'auth', detail: 'sesi Outlook habis; owner login ulang' };
-    const send = page.getByRole('button', { name: /^(Kirim|Send)$/i }).first();
-    await send.waitFor({ state: 'visible', timeout: 45000 }).catch(() => {});
+    // Halaman tulis-pesan lambat (sering 15-30 dtk, lebih lambat di jendela di luar layar): tunggu tombol Kirim sampai 100 dtk.
+    const send = page.locator('button[aria-label="Kirim"], button[aria-label="Send"], button:has-text("Kirim"), button:has-text("Send")').first();
+    await send.waitFor({ state: 'visible', timeout: 100000 }).catch(() => {});
     const text = await page.evaluate(() => document.body?.innerText ?? '').catch(() => '');
     if (LOCK_RE.test(text)) return { outcome: 'block', detail: 'Outlook menampilkan pembatasan/verifikasi akun' };
-    if (!(await send.count())) return { outcome: 'error', detail: 'tombol Kirim tidak ditemukan (tampilan Outlook berubah?)' };
-    // Pastikan isi benar-benar terisi sebelum menekan Kirim (tautan tulis-pesan kadang mengabaikan isi).
-    const filled = await page.evaluate(() => { const e = document.querySelector('[aria-label*="Isi pesan"], [aria-label*="Message body"], div[role="textbox"][contenteditable="true"]'); return (e?.innerText ?? '').trim().length; }).catch(() => 0);
-    if (filled < 20) return { outcome: 'error', detail: 'isi pesan tidak terisi di jendela tulis; tidak dikirim' };
+    if (!(await send.count())) return { outcome: 'error', detail: 'tombol Kirim tidak muncul dalam 100 dtk (halaman lambat atau tampilan berubah)' };
+    // Penerima dan subjek terisi dari tautan, tetapi ISI tidak: kode mengetik isi sendiri ke kolom isi, lalu memeriksanya sebelum Kirim.
+    const bodyBox = page.locator('div[role="textbox"][contenteditable="true"]').first();
+    if (!(await bodyBox.count())) return { outcome: 'error', detail: 'kolom isi pesan tidak ditemukan' };
+    await bodyBox.click({ timeout: 10000 }); await page.keyboard.press('Control+End');
+    const lines = String(body).split('\n'); for (let i = 0; i < lines.length; i++) { if (lines[i]) await page.keyboard.insertText(lines[i]); if (i < lines.length - 1) await page.keyboard.press('Enter'); }
+    await page.waitForTimeout(800);
+    const typed = await bodyBox.evaluate((e) => (e.innerText ?? '').trim()).catch(() => '');
+    if (typed.length < Math.min(20, String(body).trim().length)) return { outcome: 'error', detail: 'isi pesan tidak terisi di jendela tulis; tidak dikirim' };
+    const toChip = await page.evaluate((addr) => (document.body?.innerText ?? '').toLowerCase().includes(addr.toLowerCase()), to).catch(() => false);
+    if (!toChip) return { outcome: 'error', detail: 'penerima tidak terisi di jendela tulis; tidak dikirim' };
     await send.click({ timeout: 10000 });
     // Berhasil bila jendela tulis menutup (tombol Kirim hilang); kalau muncul dialog pembatasan, itu blokir.
     const gone = await send.waitFor({ state: 'detached', timeout: 25000 }).then(() => true).catch(() => false);
