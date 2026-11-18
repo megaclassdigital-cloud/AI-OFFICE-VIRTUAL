@@ -3,6 +3,7 @@
 // yang terpisah dari browser posting. Hanya membaca. Jam aktif 07:00-23:00 WIB, tiap 2 jam, hanya bila RAM cukup. Sesi belum login = dilaporkan, bukan galat.
 //   node scripts/megaclass/engage-watch.mjs --watch | --once
 import os from 'node:os';
+import { checkTurn } from '../turn.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeHeartbeat, acquireLock, releaseLock } from '../heartbeat.mjs';
@@ -29,7 +30,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     try {
       try { const { writeStreak } = await import('./streak.mjs'); writeStreak(); } catch { /* laporan konsistensi opsional */ }
       if (Date.now() - last < INTERVAL_MS && watch) return;
-      if (!activeHour(Date.now())) return; if (os.freemem() / 1048576 < MIN_FREE_MB) { log('RAM tipis: pembacaan ditunda'); return; }
+      if (!activeHour(Date.now())) return; if (os.freemem() / 1048576 < MIN_FREE_MB) { log('RAM tipis: pembacaan ditunda'); return; } { const t = checkTurn('mega'); if (!t.allow && t.code === 'ram-prioritas') { log('ditahan pengatur RAM: ' + t.reason); return; } }
       last = Date.now(); const r = await round(); log('ronde engagement: ' + JSON.stringify(r).slice(0, 400));
       writeHeartbeat(ROOT, 'megaclass-engage', { ok: true, at: Date.now() });
     } catch (e) { log('galat: ' + String(e.message).split('\n')[0]); }

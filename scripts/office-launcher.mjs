@@ -80,6 +80,8 @@ const DEFS = [
   { key: 'autopost', label: 'Admin Publikasi', needsPaperclip: false, deferBoot: true, match: 'scripts/autopost/worker.mjs', args: ['scripts/autopost/worker.mjs', '--watch'] },
   // OB (Office Boy): kode tanpa LLM, membersihkan temp/cache yang tidak terpakai tiap hari (dan saat disk C: menipis). Laporan: workspace/agent/ob/status.json.
   { key: 'ob', label: 'OB (kebersihan)', needsPaperclip: false, deferBoot: true, match: 'scripts/ob/ob.mjs', args: ['scripts/ob/ob.mjs', '--watch'] },
+  // Pengatur RAM lintas divisi (kode tanpa LLM): menentukan divisi mana yang boleh memulai tugas menurut RAM bebas dan prioritas.
+  { key: 'ram-governor', label: 'Pengatur RAM', needsPaperclip: false, match: 'scripts/ram-governor.mjs', args: ['scripts/ram-governor.mjs', '--watch'] },
   ...(megaAutostart() ? [
     { key: 'mega-orchestrator', label: 'Orkestrator Mega Class', needsPaperclip: true, match: 'scripts/megaclass/orchestrator.mjs', args: ['scripts/megaclass/orchestrator.mjs', '--watch'] },
     // Model cadangan Mega (sama seperti EdukasiAI, tetapi rantai divisions/megaclassdigital/agent-models.json dan state terpisah).

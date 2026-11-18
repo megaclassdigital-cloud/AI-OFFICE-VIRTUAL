@@ -16,7 +16,7 @@ import { extractContacts } from './browse.mjs';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DIR = path.join(ROOT, 'workspace/marketing/database'); const DB = path.join(DIR, 'perusahaan.jsonl'); const CSV = path.join(DIR, 'perusahaan.csv'); const USAGE = path.join(DIR, 'usage.json');
 const PROFILE = { dir: path.join(SOCIAL_PROFILE_ROOT, 'marketing-browse'), port: 9360 };
-export const DAILY_PLACES = 60;
+export const DAILY_PLACES = 90;
 const BLOCK_RE = /unusual traffic|lalu lintas yang tidak biasa|not a robot|bukan robot|recaptcha|\/sorry\/|captcha/i;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const jitter = (a, b) => sleep(a + Math.random() * (b - a));
 const wibDay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
@@ -85,7 +85,7 @@ async function fetchText(url) {
 export async function enrichSite(website) {
   let origin; try { origin = new URL(website).origin; } catch { return null; }
   let text = ''; let hrefs = [];
-  for (const p of ['', '/kontak', '/contact', '/tentang', '/about', '/tentang-kami', '/hubungi-kami']) {
+  for (const p of ['', '/kontak', '/contact', '/contact-us', '/kontak-kami', '/hubungi-kami', '/hubungi', '/tentang', '/tentang-kami', '/about', '/about-us']) {
     const r = await fetchText(origin + p); text += ' ' + r.text; hrefs.push(...r.hrefs.map((h) => { try { return new URL(h, origin + '/').href; } catch { return ''; } }).filter(Boolean));
     if (p === '' && !r.text) break;
   }
@@ -127,6 +127,9 @@ async function main() {
   const [cmd, ...rest] = process.argv.slice(2); fs.mkdirSync(DIR, { recursive: true });
   if (cmd === 'status') { const u = readUsage(); return out({ total: readDb().length, hari: u.day, tempatHariIni: u.places, jatah: DAILY_PLACES }); }
   if (cmd === 'export') { fs.writeFileSync(CSV, '﻿' + toCsv(readDb())); return out({ csv: path.relative(ROOT, CSV), baris: readDb().length }); }
+  if (cmd === 'enrich') { // isi ulang kontak baris yang punya situs tetapi belum beralamat email (jalur HTTP biasa, tanpa browser)
+    const rows = readDb(); let filled = 0; for (const r of rows) { if (!r.website || r.kontak?.email?.length || r.enrichedAt) continue; const site = await enrichSite(r.website).catch(() => null); r.enrichedAt = new Date().toISOString(); if (site?.kontak.email.length) { r.kontak.email = site.kontak.email; filled++; } for (const k of ['telepon', 'whatsapp']) r.kontak[k] = [...new Set([...(r.kontak[k] ?? []), ...(site?.kontak[k] ?? [])])]; }
+    fs.writeFileSync(DB, rows.map((r) => JSON.stringify(r)).join('\n') + '\n'); fs.writeFileSync(CSV, '﻿' + toCsv(rows)); return out({ baris: rows.length, emailBaru: filled }); }
   if (cmd !== 'search' || !rest[0]) return out({ galat: 'pakai: search "<kueri>" [--max N] | export | status' });
   const mi = rest.indexOf('--max'); const max = mi > -1 ? Number(rest[mi + 1]) || 10 : 10; const query = rest[0]; const kota = (query.match(/\bdi\s+(.+)$/i) ?? [])[1] ?? null; const kategori = kota ? query.replace(/\s+di\s+.+$/i, '') : query;
   const lock = acquireBrowser('maps-scrape', Date.now(), 'maps-scrape'); if (lock === false) return out({ galat: 'browser sedang dipakai proses lain; coba lagi nanti' });

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decideTurn } from './turn-core.mjs';
+import { gate } from './ram-governor-core.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readJ = (f, d = null) => { try { return JSON.parse(readFileSync(f, 'utf8').replace(/^﻿/, '')); } catch { return d; } };
@@ -21,6 +22,8 @@ export function divisionBusy({ root = ROOT, megaDir = process.env.AAO_MEGACLASS_
 }
 
 export function checkTurn(me, { root = ROOT, nowMs = Date.now(), megaDir } = {}) {
+  // Pengatur RAM berprioritas (marketing > mega > edukasiai) menggantikan giliran bergantian selama prosesnya hidup (berkas segar).
+  try { const g = gate(readJ(path.join(root, 'workspace', 'ram-governor.json'), null), me, nowMs); if (g.known) return g.allow ? { allow: true, code: 'ram-lega' } : { allow: false, code: g.code, reason: g.reason }; } catch { /* kembali ke aturan lama */ }
   try { return decideTurn({ me, busy: divisionBusy({ root, megaDir }), shared: readJ(SHARED(root), {}) ?? {}, nowMs, freeMemMB: os.freemem() / 1048576, concurrentMinFreeMB: Number(process.env.AAO_CONCURRENT_MIN_FREE_MB) || undefined }); } catch { return { allow: true }; }
 }
 function update(root, fn) {

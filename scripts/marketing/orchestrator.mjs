@@ -10,6 +10,7 @@ import { decideNext, TASKS, applyResult, applyPush, TOPIK_RE, DRAF_RE, VERIF_RE,
 import { readGuidelines, saveReply } from './guidelines.mjs';
 import { writeReport as writeColdReport } from './coldreach-report.mjs';
 import { dayKey } from './coldreach-core.mjs';
+import { tickEmailLane } from './email-lane.mjs';
 import { tickLane, KOTA, KATEGORI } from './coldreach-lane.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -65,7 +66,7 @@ async function tick() {
   try {
     const wibHour = new Date(now.getTime() + 420 * 60000).getUTCHours(); const today = dayKey(now.getTime(), 420);
     if (st.mapsDay !== today) { st.mapsDay = today; st.mapsToday = 0; st.mapsBlocked = false; }
-    if (wibHour >= 7 && wibHour < 23 && !st.mapsBlocked && (st.mapsToday ?? 0) < 2 && (!st.mapsLastMs || now.getTime() - st.mapsLastMs > 3 * 3600e3) && os.freemem() / 1048576 >= 700) {
+    if (wibHour >= 7 && wibHour < 23 && !st.mapsBlocked && (st.mapsToday ?? 0) < 3 && (!st.mapsLastMs || now.getTime() - st.mapsLastMs > 2 * 3600e3) && os.freemem() / 1048576 >= 700) {
       const n = st.mapsRuns ?? 0; const kueri = `${KATEGORI[n % KATEGORI.length]} di ${KOTA[Math.floor(n / KATEGORI.length) % KOTA.length]}`;
       st.mapsRuns = n + 1; st.mapsToday = (st.mapsToday ?? 0) + 1; st.mapsLastMs = now.getTime(); save(st);
       const r = spawnSync(process.execPath, ['scripts/marketing/maps-scrape.mjs', 'search', kueri, '--max', '15'], { cwd: ROOT, encoding: 'utf8', timeout: 600_000 });
@@ -96,6 +97,12 @@ async function tick() {
     const lane = await tickLane({ j, company: COMPANY, dir: path.join(DIR, 'coldreach'), log, freeMemMB: os.freemem() / 1048576, now, state: st.coldreach ?? {} });
     if (JSON.stringify(lane) !== JSON.stringify(st.coldreach ?? {})) { st.coldreach = lane; save(st); }
   } catch (e) { log('jalur cold reach galat: ' + e.message); }
+  // Jalur draf cold email (agen menulis, kode memvalidasi dan mengantrekan); hanya jalan bila email diaktifkan di pengaturan admin.
+  try {
+    let settings = null; try { settings = JSON.parse(fs.readFileSync(path.join(ROOT, 'workspace/marketing/outreach-settings.json'), 'utf8')); } catch { /* belum tersinkron */ }
+    const el = await tickEmailLane({ j, company: COMPANY, root: ROOT, log, freeMemMB: os.freemem() / 1048576, now, state: st.emailLane ?? {}, settings });
+    if (JSON.stringify(el) !== JSON.stringify(st.emailLane ?? {})) { st.emailLane = el; save(st); }
+  } catch (e) { log('jalur draf email galat: ' + e.message); }
   if (st.current) {
     const iss = await j(`/issues/${st.current.issueId}`);
     if (!['done', 'cancelled', 'blocked'].includes(iss.status)) {
