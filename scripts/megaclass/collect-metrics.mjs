@@ -26,8 +26,8 @@ export async function collectTikTok(page) {
 
 export async function collectInstagram(page, maxPosts = 8) {
   await page.goto('https://www.instagram.com/', { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(5000);
-  const profile = await page.evaluate(() => { const a = [...document.querySelectorAll('a[role=link]')].find((x) => /^\s*Profile\s*$/i.test(x.innerText)); return a ? a.getAttribute('href') : null; });
-  if (!profile) return { ok: false, reason: 'tautan Profile tidak ditemukan di Instagram (belum masuk atau antarmuka berubah)' };
+  const profile0 = await page.evaluate(() => { const a = [...document.querySelectorAll('a[role=link]')].find((x) => /^\s*Profile\s*$/i.test(x.innerText)); return a ? a.getAttribute('href') : null; });
+  const profile = profile0 ?? '/megaclassdigital/'; // antarmuka IG berubah (tautan Profile tak terbaca): pakai akun Mega yang sudah diketahui
   await page.goto(`https://www.instagram.com${profile}`, { waitUntil: 'domcontentloaded' }); await page.waitForTimeout(5000);
   const links = (await page.evaluate(() => [...new Set([...document.querySelectorAll('a[href*="/p/"],a[href*="/reel/"]')].map((a) => a.getAttribute('href')))])).slice(0, maxPosts);
   if (!links.length) return { ok: false, reason: 'belum ada posting di profil Instagram' };

@@ -72,7 +72,7 @@ export async function collectComments({ platforms = ['tiktok', 'instagram'], dry
         const st = sessionState(platform, await s.ctx.cookies());
         if (!st.loggedIn) { result.platforms[platform] = { status: 'perlu_manual', reason: `sesi tidak masuk (${st.reason})` }; continue; }
         let igProfile = IG_PROFILE;
-        if (mega && platform === 'instagram') { await s.page.waitForTimeout(4000); const href = await s.page.evaluate(() => (document.querySelector('a[href^="/"] img[alt*="profile picture" i]')?.closest('a') ?? [...document.querySelectorAll('a[role="link"]')].find((a) => /^Profile$/i.test(a.innerText.trim())))?.getAttribute('href') ?? null).catch(() => null); if (!href || href === '/') { result.platforms[platform] = { status: 'perlu_manual', reason: 'profil Instagram Mega tidak terbaca dari beranda' }; continue; } igProfile = `https://www.instagram.com${href}`; }
+        if (mega && platform === 'instagram') { await s.page.waitForTimeout(4000); const href = await s.page.evaluate(() => (document.querySelector('a[href^="/"] img[alt*="profile picture" i]')?.closest('a') ?? [...document.querySelectorAll('a[role="link"]')].find((a) => /^Profile$/i.test(a.innerText.trim())))?.getAttribute('href') ?? null).catch(() => null); igProfile = `https://www.instagram.com${!href || href === '/' ? '/megaclassdigital/' : href}`; }
         const r = platform === 'tiktok' ? await readTikTok(s.page) : await readInstagram(s.page, maxPosts, igProfile);
         if (!r.ok) { result.platforms[platform] = { status: 'perlu_manual', reason: r.reason }; continue; }
         const rows = toCommentRows({ platform, raw: r.raw, index, nowMs, ...(mega ? { ownNicks: [], ownRe: /mega.?class/i } : {}) });
