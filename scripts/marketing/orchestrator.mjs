@@ -78,9 +78,9 @@ async function tick() {
   // Pengirim email Outlook (KODE): hanya jalan bila sudah login OAuth; aturan adaptif, jendela, dan tombol admin ditegakkan di email-send.mjs. Maksimal satu email per tick.
   try {
     if (fs.existsSync(path.join(DIR, 'email', 'token.json')) || fs.existsSync(path.join(DIR, 'email', 'state.json'))) {
-      const r = spawnSync(process.execPath, ['scripts/marketing/email-send.mjs', 'send-due'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
+      const r = spawnSync(process.execPath, ['scripts/marketing/email-send.mjs', 'send-due'], { cwd: ROOT, encoding: 'utf8', timeout: 420_000 }); // Outlook web bisa 3 menit (halaman lambat + verifikasi Item Terkirim); timeout pendek memotong di tengah dan meninggalkan Draf
       let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
-      if (o.terkirim) log('email terkirim (1)'); else if (o.hasil && o.hasil !== 'ok') log(`email gagal: ${o.hasil} ${String(o.detail ?? '').slice(0, 120)}`);
+      if (o.terkirim) log('email terkirim (1)'); else if (/^cek-harian/.test(o.kode ?? '')) log(`email ${o.kode}${o.detail ? ': ' + String(o.detail).slice(0, 120) : ''}`); else if (o.hasil && o.hasil !== 'ok') log(`email gagal: ${o.hasil} ${String(o.detail ?? '').slice(0, 120)}`);
     }
   } catch (e) { log('pengirim email galat: ' + e.message); }
   // Sinkron ke admin situs (perusahaan baru, laporan, dan pengaturan outreach dari admin): tiap 10 menit, KODE, tanpa LLM.

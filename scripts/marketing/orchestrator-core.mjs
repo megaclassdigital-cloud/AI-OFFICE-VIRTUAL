@@ -8,7 +8,7 @@ export const DRAF_RE = /DRAF:[*_`]*\s*(\S+)/i;
 export const VERIF_RE = /VERIFIKASI:[*_`]*\s*(SELESAI|GAGAL)/i;
 export const GUIDE_RE = /^[\s*#>_`-]*ARAHAN\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*:\s*(LARANGAN|ARAHAN)\s*\|\s*scope\s*=\s*(semua|artikel|coldreach)\s*\|\s*RINGKAS\s*:\s*(.{3,500})$/gim;
 export const MIN_FREE_MB = 650; // satu run agen CLI butuh sekitar 350 MB; 900 terlalu ketat di mesin 8 GB yang juga dipakai owner
-export const MAX_ARTICLES_PER_DAY = 2;
+export const MAX_ARTICLES_PER_DAY = 6;
 
 export const isoWeek = (d) => {
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));

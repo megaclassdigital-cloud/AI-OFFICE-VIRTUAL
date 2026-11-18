@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
+import { buildOutreachReport } from './outreach-report.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DB = path.join(ROOT, 'workspace/marketing/database'); const STATE = path.join(DB, 'sync-state.json');
@@ -26,8 +27,8 @@ export function collectReports() {
   const gsc = rd(path.join(ROOT, 'workspace/marketing/seo/gsc-latest.json'), null); if (gsc?.ok) R.push({ kind: 'gsc', title: 'Google Search Console (28 hari)', body_md: '', data: gsc });
   const seoDir = path.join(ROOT, 'workspace/marketing/seo'); const au = fs.existsSync(seoDir) ? fs.readdirSync(seoDir).filter((f) => /^audit-.*\.md$/.test(f)).sort().pop() : null;
   if (au) R.push({ kind: 'audit-seo', title: `Audit SEO ${au.replace(/^audit-|\.md$/g, '')}`, body_md: txt(path.join(seoDir, au)), data: {} });
-  const repDir = path.join(ROOT, 'reports/marketing'); const cr = fs.existsSync(repDir) ? fs.readdirSync(repDir).filter((f) => /^laporan-malam-.*\.md$/.test(f)).sort().pop() : null;
-  if (cr) R.push({ kind: 'coldreach', title: `Laporan cold reach ${cr.replace(/^laporan-malam-|\.md$/g, '')}`, body_md: txt(path.join(repDir, cr)), data: {} });
+  // Laporan cold reach dibuat KODE dari berkas lokal (status, rencana kirim email, antrean, riwayat, WhatsApp, database). Isi berubah -> baris laporan baru.
+  try { R.push({ kind: 'coldreach', title: `Cold reach ${new Date(Date.now() + 420 * 60000).toISOString().slice(0, 10)}`, body_md: buildOutreachReport(ROOT), data: {} }); } catch { /* laporan lain tetap terkirim */ }
   return R;
 }
 

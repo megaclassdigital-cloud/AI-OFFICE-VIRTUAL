@@ -80,7 +80,8 @@ async function main() {
   }
   const queue = rl(QUEUE); const ledger = rl(LEDGER); const day = dayOf(now);
   const sentToday = ledger.filter((e) => e.type === 'sent' && dayOf(Date.parse(e.at)) === day).length;
-  if (st.slotsDay !== day) { const cap = effectiveCap({ startDate: st.startDate, nowMs: now, settings, state: st.health }); st.slots = planSlots({ nowMs: now, n: cap }); st.slotsDay = day; wr(STATE, st); }
+  { const cap = effectiveCap({ startDate: st.startDate, nowMs: now, settings, state: st.health }); // rencana ulang bila hari baru ATAU batas naik (mis. email baru diaktifkan/dimulai) sementara slot hari ini masih kosong/kurang
+    if (st.slotsDay !== day || ((st.slots ?? []).length === 0 && cap > sentToday)) { st.slots = planSlots({ nowMs: now, n: Math.max(0, cap - sentToday) }); st.slotsDay = day; wr(STATE, st); } }
   const decision = canSendEmailNow({ nowMs: now, startDate: st.startDate, settings, state: st.health, sentToday, lastSentAtMs: st.lastSentAtMs, slots: st.slots });
   if (cmd === 'status') return out({ masuk: fs.existsSync(TOKEN), mulai: st.startDate, antrean: queue.filter((q) => q.status === 'siap').length, terkirimHariIni: sentToday, batasHariIni: effectiveCap({ startDate: st.startDate, nowMs: now, settings, state: st.health }), slotHariIni: st.slots.map((t) => new Date(t + 420 * 60000).toISOString().slice(11, 16) + ' WIB'), kesehatan: st.health, keputusan: decision });
   if (cmd === 'enqueue') {

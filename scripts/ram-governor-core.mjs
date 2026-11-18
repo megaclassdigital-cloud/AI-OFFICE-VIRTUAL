@@ -4,9 +4,9 @@
 // oleh pengatur ini (gerbang RAM-nya sendiri tetap berlaku). "Ditahan" = tidak boleh MEMULAI tugas baru; pekerjaan yang sudah berjalan selesai sendiri.
 export const PRIORITY = Object.freeze(['marketing', 'mega', 'edukasiai']);
 export const GOV = Object.freeze({
-  allMB: 1100,       // free >= ini: ketiganya boleh (tiga run agen ~400 MB + sisa untuk owner)
-  twoMB: 800,        // free >= ini: marketing + mega; di bawahnya hanya marketing
-  hysteresisMB: 150, // naik tingkat (membuka divisi lagi) butuh free >= ambang + ini
+  allMB: 900,        // free >= ini: ketiganya boleh (tiga run agen ~400 MB + sisa untuk owner)
+  twoMB: 700,        // free >= ini: marketing + mega; di bawahnya hanya marketing
+  hysteresisMB: 100, // naik tingkat (membuka divisi lagi) butuh free >= ambang + ini
   dwellMs: 60_000,   // jarak minimal sebelum membuka divisi lagi (naik)
   dropDwellMs: 20_000, // jarak minimal antar penahanan berturut-turut (turun satu tingkat per langkah)
   staleMs: 120_000,  // berkas pengatur lebih tua dari ini dianggap mati (pembaca kembali ke aturan lama)
