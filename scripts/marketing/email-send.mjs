@@ -50,12 +50,13 @@ export function classifySmtp(code, text = '') {
   if (code === 550 || code === 554 || /5\.7\.|spam|blocked|suspend|reputation|policy|quota/i.test(t)) return 'block';
   return 'error';
 }
-async function sendSmtp(item, settings) {
-  const e = env(); if (!e.OUTLOOK_SMTP_USER || !e.OUTLOOK_SMTP_PASS) throw Object.assign(new Error('OUTLOOK_SMTP_USER/OUTLOOK_SMTP_PASS belum ada di .env'), { outcome: 'auth' });
+async function sendSmtp(item, settings, gmail = false) {
+  const e = env(); const U = gmail ? e.GMAIL_SMTP_USER : e.OUTLOOK_SMTP_USER; const P = gmail ? e.GMAIL_SMTP_PASS : e.OUTLOOK_SMTP_PASS;
+  if (!U || !P) return { outcome: 'auth', detail: (gmail ? 'GMAIL_SMTP_USER/GMAIL_SMTP_PASS' : 'OUTLOOK_SMTP_USER/OUTLOOK_SMTP_PASS') + ' belum ada di .env' };
   const nodemailer = (await import('nodemailer')).default;
-  const tx = nodemailer.createTransport({ host: e.SMTP_HOST || 'smtp-mail.outlook.com', port: Number(e.SMTP_PORT) || 587, secure: false, requireTLS: true, auth: { user: e.OUTLOOK_SMTP_USER, pass: e.OUTLOOK_SMTP_PASS }, connectionTimeout: 20000, greetingTimeout: 20000, socketTimeout: 30000 });
+  const tx = nodemailer.createTransport({ host: gmail ? 'smtp.gmail.com' : (e.SMTP_HOST || 'smtp-mail.outlook.com'), port: gmail ? 587 : (Number(e.SMTP_PORT) || 587), secure: false, requireTLS: true, auth: { user: U, pass: P }, connectionTimeout: 20000, greetingTimeout: 20000, socketTimeout: 30000 });
   try {
-    await tx.sendMail({ from: settings?.email_nama ? `"${String(settings.email_nama).replace(/"/g, '')}" <${e.OUTLOOK_SMTP_USER}>` : e.OUTLOOK_SMTP_USER, to: item.to, subject: item.subject, text: composeBody(item.body, settings) });
+    await tx.sendMail({ from: settings?.email_nama ? `"${String(settings.email_nama).replace(/"/g, '')}" <${U}>` : U, to: item.to, subject: item.subject, text: composeBody(item.body, settings) });
     return { outcome: 'ok', detail: '' };
   } catch (err) { return { outcome: classifySmtp(err.responseCode, `${err.response ?? ''} ${err.message ?? ''}`), detail: String(err.message ?? '').slice(0, 200) }; }
 }
@@ -106,12 +107,16 @@ async function main() {
   if (cmd !== 'send-due') return out({ galat: 'pakai: login | smtp-test | status | enqueue <draf.json> | send-due' });
   if (!decision.allow) return out({ terkirim: false, kode: decision.code, alasan: decision.reason });
   const item = queue.find((q) => q.status === 'siap'); if (!item) return out({ terkirim: false, kode: 'antrean-kosong' });
-  let outcome = 'error'; let detail = '';
+  let outcome = 'error'; let detail = ''; let via = 'outlook';
   const transport = env().EMAIL_TRANSPORT || (fs.existsSync(TOKEN) ? 'graph' : hasProfile() ? 'web' : 'smtp'); // web = Outlook web (SMTP basic auth ditutup Microsoft)
   if (transport === 'web') {
     const r = await sendViaOutlookWeb({ to: item.to, subject: item.subject, body: composeBody(item.body, settings) }); outcome = r.outcome; detail = r.detail;
-    if (outcome === 'auth') return out({ terkirim: false, hasil: 'auth', detail: r.detail, kesehatan: st.health });
-    if (outcome === 'error') return out({ terkirim: false, hasil: 'error', detail, kesehatan: st.health }); // tidak pasti: tidak menandai terkirim dan tidak menghukum batas
+    if (outcome !== 'ok' && outcome !== 'bounce') { // Outlook tidak bisa kirim (login habis, galat tampilan, atau pembatasan): cadangan Gmail bila disetel di .env
+      const g = await sendSmtp(item, settings, true);
+      if (g.outcome === 'ok') { outcome = 'ok'; detail = ''; via = 'gmail'; }
+      else if (outcome === 'auth') return out({ terkirim: false, hasil: 'auth', detail: r.detail + ' | gmail: ' + g.detail, kesehatan: st.health });
+      else if (outcome === 'error') return out({ terkirim: false, hasil: 'error', detail: detail + ' | gmail: ' + g.detail, kesehatan: st.health }); // tidak pasti: tidak menandai terkirim dan tidak menghukum batas
+    }
   } else if (transport === 'smtp') { // jalur SMTP (app password)
     const r = await sendSmtp(item, settings); outcome = r.outcome; detail = r.detail;
     if (outcome === 'auth') return out({ terkirim: false, hasil: 'auth', detail: 'SMTP menolak login (app password salah atau jalur ditutup Microsoft); tidak dihitung sebagai blokir', kesehatan: st.health });
@@ -123,7 +128,7 @@ async function main() {
   } catch (e) { detail = String(e.message).slice(0, 200); }
   st.health = applyOutcome(st.health, outcome, now);
   if (outcome === 'ok' || outcome === 'bounce') { item.status = outcome === 'ok' ? 'terkirim' : 'gagal-alamat'; fs.writeFileSync(QUEUE, queue.map((q) => JSON.stringify(q.to === item.to ? item : q)).join('\n') + '\n'); }
-  if (outcome === 'ok') { st.lastSentAtMs = now; fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date(now).toISOString(), type: 'sent', to: item.to }) + '\n'); }
+  if (outcome === 'ok') { st.lastSentAtMs = now; fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date(now).toISOString(), type: 'sent', to: item.to, via }) + '\n'); }
   wr(STATE, st); return out({ terkirim: outcome === 'ok', hasil: outcome, detail: outcome === 'ok' ? undefined : detail, kesehatan: st.health });
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) main().catch((e) => { out({ galat: String(e.message).split('\n')[0] }); process.exit(1); });

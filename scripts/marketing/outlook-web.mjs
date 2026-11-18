@@ -41,22 +41,34 @@ export async function sendViaOutlookWeb({ to, subject, body }) {
     if (LOCK_RE.test(text)) return { outcome: 'block', detail: 'Outlook menampilkan pembatasan/verifikasi akun' };
     if (!(await send.count())) return { outcome: 'error', detail: 'tombol Kirim tidak muncul dalam 100 dtk (halaman lambat atau tampilan berubah)' };
     // Penerima dan subjek terisi dari tautan, tetapi ISI tidak: kode mengetik isi sendiri ke kolom isi, lalu memeriksanya sebelum Kirim.
-    const bodyBox = page.locator('div[contenteditable="true"]').first(); // satu-satunya kolom yang bisa diedit di jendela tulis (tanpa role=textbox)
-    if (!(await bodyBox.count())) return { outcome: 'error', detail: 'kolom isi pesan tidak ditemukan' };
+    // Kolom "Kepada" juga contenteditable (uji 18 Nov: isi masuk ke Kepada). Kolom isi = yang tertinggi di antara semuanya.
+    // Editor isi dimuat belakangan dari tombol Kirim: tunggu sampai ada kolom edit tinggi (maks 60 dtk).
+    await page.waitForFunction(() => [...document.querySelectorAll('div[contenteditable="true"]')].some((e) => e.getBoundingClientRect().height >= 60), null, { timeout: 60000 }).catch(() => {});
+    const idx = await page.evaluate(() => { const els = [...document.querySelectorAll('div[contenteditable="true"]')]; let best = -1, h = 0; els.forEach((e, i) => { const r = e.getBoundingClientRect(); if (r.height > h) { h = r.height; best = i; } }); return h >= 60 ? best : -1; }).catch(() => -1);
+    if (idx < 0) return { outcome: 'error', detail: 'kolom isi pesan tidak ditemukan' };
+    const bodyBox = page.locator('div[contenteditable="true"]').nth(idx);
     await bodyBox.click({ timeout: 10000 }); await page.keyboard.press('Control+End');
     const lines = String(body).split('\n'); for (let i = 0; i < lines.length; i++) { if (lines[i]) await page.keyboard.insertText(lines[i]); if (i < lines.length - 1) await page.keyboard.press('Enter'); }
     await page.waitForTimeout(800);
     const typed = await bodyBox.evaluate((e) => (e.innerText ?? '').trim()).catch(() => '');
     if (typed.length < Math.min(20, String(body).trim().length)) return { outcome: 'error', detail: 'isi pesan tidak terisi di jendela tulis; tidak dikirim' };
     const toChip = await page.evaluate((addr) => (document.body?.innerText ?? '').toLowerCase().includes(addr.toLowerCase()), to).catch(() => false);
+    const toInvalid = await page.evaluate(() => /Tidak ditemukan hasil|didn't find|invalid/i.test(document.querySelector('[role=listbox]')?.innerText ?? '')).catch(() => false);
+    if (toInvalid) return { outcome: 'error', detail: 'kolom penerima menampilkan galat; tidak dikirim' };
     if (!toChip) return { outcome: 'error', detail: 'penerima tidak terisi di jendela tulis; tidak dikirim' };
     await send.click({ timeout: 10000 });
     // Berhasil bila jendela tulis menutup (tombol Kirim hilang); kalau muncul dialog pembatasan, itu blokir.
     // Terkirim bila kolom isi lenyap atau halaman pindah dari jendela tulis (tombol "Kirim" bisa ada di tampilan lain, jadi bukan itu penandanya).
-    const gone = await page.waitForFunction(() => !document.querySelector('div[contenteditable="true"]') || !location.href.includes('deeplink/compose'), null, { timeout: 30000 }).then(() => true).catch(() => false);
+    // Jendela tulis hilang BELUM berarti terkirim (uji 18 Nov: pesan berakhir di Draf karena browser ditutup terlalu cepat). Bukti = pesan muncul di Item Terkirim.
+    await page.waitForTimeout(8000);
     const after = await page.evaluate(() => document.body?.innerText ?? '').catch(() => '');
     if (LOCK_RE.test(after)) return { outcome: 'block', detail: 'Outlook menampilkan pembatasan setelah kirim' };
-    return gone ? { outcome: 'ok', detail: '' } : { outcome: 'error', detail: 'jendela tulis tidak menutup; status kirim tidak pasti, diperiksa manual' };
+    if (process.env.OUTLOOK_DEBUG) await page.screenshot({ path: process.env.OUTLOOK_DEBUG }).catch(() => {});
+    await page.goto('https://outlook.live.com/mail/0/sentitems', { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+    const subj = String(subject).slice(0, 40);
+    const inSent = await page.waitForFunction((s) => (document.body?.innerText ?? '').includes(s), subj, { timeout: 45000 }).then(() => true).catch(() => false);
+    if (inSent) return { outcome: 'ok', detail: '' };
+    return { outcome: 'error', detail: 'pesan tidak terlihat di Item Terkirim (kemungkinan tersimpan di Draf); tidak dihitung terkirim' };
   } catch (e) { return { outcome: 'error', detail: String(e.message).split('\n')[0].slice(0, 200) }; }
   finally { await b?.close?.().catch(() => {}); releaseBrowser('outlook-web', 'outlook-web'); }
 }
