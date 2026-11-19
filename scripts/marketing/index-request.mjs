@@ -73,7 +73,7 @@ async function runBatch(targets) {
   if (!acquireBrowser('gsc-index')) return out({ galat: 'browser Mega sedang dipakai proses lain; coba lagi nanti' });
   const state = loadState(); const results = []; let b;
   try {
-    b = await openChromeProfile({ dir: profileDirFor('tiktok', 'megaclass'), port: portFor('tiktok', 'megaclass'), url: 'about:blank', headless: false, offscreen: true });
+    b = await openChromeProfile({ dir: profileDirFor('tiktok', 'megaclass'), port: portFor('tiktok', 'megaclass'), url: 'about:blank', headless: false, offscreen: false });
     for (const t of targets) {
       const r = await requestOne(b, t.loc).catch((e) => ({ ok: false, note: String(e.message).split('\n')[0].slice(0, 120) }));
       const prev = state.requests[t.loc];

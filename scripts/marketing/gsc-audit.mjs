@@ -53,6 +53,13 @@ export function parseCrawl(t) {
 }
 export function parseCwv(t) { const b = body(t); const none = (b.match(/tidak memadai|not enough usage data/gi) ?? []).length; return { devicesWithoutData: none, hasData: none < 2 }; }
 export const parseClean = (t) => /Tidak ada masalah terdeteksi|No issues detected/i.test(body(t));
+/** Murni: daftar pesan dari panel Pesan: judul, tanggal, kategori (urutan baris: judul / tanggal / titik / kategori). */
+export function parseInbox(t) {
+  const L = String(t).split(/\r?\n/).map((x) => x.trim()).filter(Boolean); const i0 = L.findIndex((x) => /belum dibaca|unread/i.test(x)); if (i0 < 0) return [];
+  const out = [];
+  for (let i = i0 + 1; i < L.length - 3; i++) if (/^\d{1,2} \w{3,4} \d{4}$/.test(L[i + 1]) && L[i + 2] === '•') { out.push({ title: L[i], date: L[i + 1], type: L[i + 3] }); i += 3; }
+  return out;
+}
 export function parseMessages(t) { const m = /(?:Pesan|Messages)\s*\n?\s*(\d+)/i.exec(String(t)); return { unread: m ? Number(m[1]) : null }; }
 
 /** Murni: buang teks tombol bantu GSC yang ikut terbaca bersama isi sel ("Salin URL ke papan klip", "Periksa URL", ...). */
@@ -84,6 +91,17 @@ export function analyze(snap, prev = null, facts = {}) {
   if (snap.cwv && !snap.cwv.hasData) add('rendah', 'Kecepatan', 'Data Core Web Vitals belum tersedia (trafik terlalu kecil).', 'Ukur dengan PageSpeed Insights (data lab) untuk beranda dan 2 artikel; perbaiki bila skor mobile < 75.');
   if (snap.crawl?.avgResponseMs > 600) add('sedang', 'Kecepatan', `Waktu respons server rata-rata ${snap.crawl.avgResponseMs} md.`, 'Periksa cache ISR dan query database halaman yang lambat.');
   if (snap.messages?.unread > 0) add('sedang', 'Pesan', `${snap.messages.unread} pesan Search Console belum dibaca.`, 'Baca isinya (dapat berisi peringatan penyempurnaan atau masalah).');
+  // Riwayat pesan Google = sejarah situs: lonjakan klik lama vs sekarang, validasi yang gagal, masalah yang pernah "diperbaiki" lalu kambuh.
+  const inbox = snap.inbox?.list ?? [];
+  if (inbox.length) {
+    const peak = inbox.map((m) => ({ m, n: Number(/memperoleh (\d+) klik/i.exec(m.title)?.[1]) })).find((x) => x.n);
+    const now = snap.performance?.totals?.clicks;
+    if (peak && Number.isFinite(now) && now < peak.n / 3) add('tinggi', 'Tren traffic', `Google pernah mengabari ${peak.n} klik/28 hari (${peak.m.date}); sekarang hanya ${now}. Traffic organik runtuh sekitar ${Math.round((1 - now / peak.n) * 100)}%.`, 'Cari penyebabnya: halaman yang dulu terindeks kini keluar? (cek daftar tidak terindeks), perubahan massal sejak Juli (migrasi bahasa, redirect, judul), atau kueri lama yang kehilangan posisi. Bandingkan kueri/halaman Juli lewat ekspor GSC.');
+    const failed = inbox.filter((m) => /gagal/i.test(m.title));
+    if (failed.length) add('tinggi', 'Validasi', `Google melaporkan perbaikan GAGAL (${failed[0].date}): "${failed[0].title}".`, 'Buka isi pesan untuk melihat URL penyebab; perbaiki akarnya (mutu/duplikat/tautan), baru minta validasi ulang.');
+    const recur = inbox.filter((m) => /berhasil diperbaiki/i.test(m.title)).length && inbox.filter((m) => /memvalidasi/i.test(m.title)).length >= 2;
+    if (recur) add('sedang', 'Pola berulang', 'Masalah pengindeksan pernah dinyatakan beres (Jul) lalu muncul dan divalidasi lagi (Jun, Nov): akar masalah belum tuntas, hanya gejalanya yang hilang sesaat.', 'Jangan hanya minta validasi; naikkan mutu dan sinyal halaman terdampak.');
+  }
   // Performa
   const perf = snap.performance ?? {};
   const t = perf.totals ?? {};
@@ -135,7 +153,7 @@ async function collect() {
   const open = async (p, wait = 7000) => { await b.page.goto(SC + p, { waitUntil: 'domcontentloaded', timeout: 45000 }); await b.page.waitForTimeout(wait); const u = b.page.url(); if (/accounts\.google\.com/.test(u)) throw new Error('sesi Google tidak valid; owner jalankan: node scripts/marketing/gsc.mjs login'); return text(); };
   const tryStep = async (name, fn) => { try { await fn(); } catch (e) { (snap.galat ??= {})[name] = String(e.message).split('\n')[0].slice(0, 140); if (/sesi Google/.test(e.message)) throw e; } };
   try {
-    b = await openChromeProfile({ dir: profileDirFor('tiktok', 'megaclass'), port: portFor('tiktok', 'megaclass'), url: 'about:blank', headless: false, offscreen: true });
+    b = await openChromeProfile({ dir: profileDirFor('tiktok', 'megaclass'), port: portFor('tiktok', 'megaclass'), url: 'about:blank', headless: false, offscreen: false });
     await b.page.setViewportSize({ width: 1400, height: 1000 }).catch(() => {});
     await tryStep('indexing', async () => {
       snap.indexing = parseIndexing(await open(`index?resource_id=${R}`));
@@ -155,6 +173,15 @@ async function collect() {
     await tryStep('manual', async () => { snap.manual = parseClean(await open(`manual-actions?resource_id=${R}`)); });
     await tryStep('security', async () => { snap.security = parseClean(await open(`security-issues?resource_id=${R}`)); });
     await tryStep('messages', async () => { snap.messages = parseMessages(await open(`?resource_id=${R}`)); });
+    await tryStep('inbox', async () => {
+      // Kotak pesan adalah panel yang dibuka tombol "Pesan" di ringkasan properti; daftar dibaca, lalu beberapa pesan terbaru dibuka isinya (hanya membaca).
+      await open(`?resource_id=${R}`, 6000);
+      const btn = b.page.getByRole('button', { name: /pesan|messages/i }).first();
+      if (!(await btn.count())) throw new Error('tombol Pesan tidak ditemukan');
+      await btn.click({ timeout: 8000 }); await b.page.waitForTimeout(4000);
+      const list = parseInbox(await text());
+      snap.inbox = { list };
+    });
     await tryStep('performance', async () => {
       const url = `${SC}performance/search-analytics?resource_id=${R}&num_of_days=28`; await open(`performance/search-analytics?resource_id=${R}&num_of_days=28`, 7000);
       const perf = { periode: '28 hari', totals: parseTotals(await text()) };

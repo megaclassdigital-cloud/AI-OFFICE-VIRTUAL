@@ -130,6 +130,8 @@ async function tick() {
       const r = withActivity(ROOT, 'SEO Specialist', 'Mengaudit Search Console (semua aspek)', () => spawnSync(process.execPath, ['scripts/marketing/gsc-audit.mjs', 'run'], { cwd: ROOT, encoding: 'utf8', timeout: 900_000 }));
       if (r.status !== 0) log('audit GSC gagal: ' + String(r.stderr || r.stdout || '').trim().split('\n')[0].slice(0, 160));
       else log('audit GSC: ' + String(r.stdout || '').replace(/\s+/g, ' ').slice(0, 160));
+      // Fakta HTML halaman yang ditolak indeks (kode, tanpa LLM) untuk dianalisis agen pada tugas site-audit.
+      if (r.status === 0) spawnSync(process.execPath, ['scripts/marketing/page-diagnosis.mjs'], { cwd: ROOT, encoding: 'utf8', timeout: 240_000 });
     }
   } catch (e) { log('audit GSC galat: ' + e.message); }
   // Laporan XLSX+PDF ke WhatsApp tujuan yang diatur admin (harian pada jam yang diatur, atau tombol "Kirim sekarang"): tiap 10 menit, hanya bila jatuh tempo dan RAM cukup.

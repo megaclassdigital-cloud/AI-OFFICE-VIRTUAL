@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseIndexing, parseSitemaps, parseLinks, parseCrawl, parseCwv, parseClean, cleanItem, analyze, renderReport } from '../scripts/marketing/gsc-audit.mjs';
+import { parseIndexing, parseSitemaps, parseLinks, parseCrawl, parseCwv, parseClean, cleanItem, parseInbox, analyze, renderReport } from '../scripts/marketing/gsc-audit.mjs';
 
 const MENU = 'help_outline\nBantuan\nSekilas\nPrivasiPersyaratan\n';
 const INDEX = MENU + 'Pengindeksan halaman\n\nEKSPOR\nSemua halaman yang diketahui\n\nTidak diindeks\n7\n1 alasan\n\n\nTerindeks\n10\n\nTayangan\nHalaman\n\nPenyebab halaman tidak diindeks\nHalaman yang tidak diindeks tidak dapat ditayangkan di Google\n\nAlasan\nSumber\n\nValidasi\nTren\nHalaman\nDi-crawl - saat ini tidak diindeks\tSistem Google\n\nGagal\n7\nBaris per halaman\n';
@@ -20,6 +20,15 @@ describe('parser GSC (teks nyata antarmuka Indonesia)', () => {
     expect(parseCwv(MENU + 'Mobile\nData penggunaan dalam 90 hari terakhir tidak memadai\nDesktop\nData penggunaan dalam 90 hari terakhir tidak memadai\n').hasData).toBe(false);
     expect(parseClean(MENU + 'Tindakan manual\ncheck_circle\nTidak ada masalah terdeteksi')).toBe(true);
     expect(parseClean(MENU + 'Tindakan manual\nAda masalah')).toBe(false);
+  });
+});
+
+describe('kotak pesan', () => {
+  const T = ['Pesan','https://x/','','Semua jenis','10 dari 10 belum dibaca','Beberapa perbaikan untuk masalah Pengindeksan halaman gagal untuk situs https://x/','19 Nov 2026','•','Pengindeksan halaman','Selamat, Anda telah memperoleh 20 klik dalam 28 hari!','7 Jul 2026','•','Performa'].join('\n');
+  it('membaca daftar dan menghasilkan temuan tren + validasi gagal', () => {
+    const list = parseInbox(T); expect(list).toHaveLength(2); expect(list[1]).toEqual({ title: 'Selamat, Anda telah memperoleh 20 klik dalam 28 hari!', date: '7 Jul 2026', type: 'Performa' });
+    const snap = { at: '2026-11-19T00:00:00Z', manual: true, security: true, performance: { totals: { clicks: 2, impressions: 12, position: 11 } }, inbox: { list } };
+    const f = analyze(snap, null, {}); expect(f.find((x) => x.area === 'Tren traffic').finding).toMatch(/20 klik.*sekarang hanya 2/); expect(f.find((x) => x.area === 'Validasi').severity).toBe('tinggi');
   });
 });
 
