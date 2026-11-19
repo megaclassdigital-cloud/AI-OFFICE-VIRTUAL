@@ -60,8 +60,8 @@ export async function tickLane({ j, company, dir, log, freeMemMB, now = new Date
     return st;
   }
   const allP = rl(path.join(dir, 'prospects.jsonl'));
-  const redo = needRewrite(allP, 6); // pesan lama yang tidak lolos aturan baru ditulis ulang lebih dulu
-  if (redo.length && (st.rewriteRuns ?? 0) < 6 && hourOk(now) && freeMemMB >= LANE.minFreeMB) {
+  const redo = needRewrite(allP, 7); // pesan lama yang tidak lolos aturan baru ditulis ulang lebih dulu
+  if (redo.length && (st.rewriteRuns ?? 0) < 10 && hourOk(now) && freeMemMB >= LANE.minFreeMB) {
     const agents = await j(`/companies/${company}/agents`); const ag = agents.find((a) => a.name === 'Prospek Maps dan WhatsApp');
     if (ag) {
       const draft = path.join(dir, `rewrite-${day}-${(st.rewriteRuns ?? 0) + 1}.json`); const t = rewriteTask({ draftPath: draft, items: redo });

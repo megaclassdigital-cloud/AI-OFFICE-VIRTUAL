@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateWaMessage, needRewrite, applyRewrites, rewriteTask } from '../scripts/marketing/prospects-core.mjs';
+import { validateWaMessage, needRewrite, applyRewrites, rewriteTask, cleanWaText } from '../scripts/marketing/prospects-core.mjs';
 
 const ctx = { nama: 'Klinik Kulit Sehat', temuan: 'situs tidak nyaman dibuka di ponsel dan belum ada booking online' };
 const bagus = 'Siang Pak, saya Farrel dari Mega Class Digital. Saya cek Klinik Kulit Sehat di ponsel, halamannya lambat dibuka dan belum ada booking online. Sekarang pasien yang mau janji temu dijawab lewat WhatsApp satu per satu ya?';
@@ -40,10 +40,19 @@ describe('tulis ulang pesan lama', () => {
   it('applyRewrites menerima yang lolos, menolak yang tidak, menyimpan pesan lama', () => {
     const r = applyRewrites([lama, baru], { rewrites: [{ id: 'p1', pesanPertama: bagus }, { id: 'p2', pesanPertama: 'Halo! 😊' }, { id: 'zzz', pesanPertama: bagus }] });
     expect(r.accepted).toEqual(['p1']); expect(r.rejected.map((x) => x.id)).toEqual(['p2', 'zzz']);
-    expect(r.prospects[0]).toMatchObject({ pesanPertama: bagus, pesanLama: lama.pesanPertama }); expect(r.prospects[1].pesanPertama).toBe(baru.pesanPertama);
+    expect(r.prospects[0]).toMatchObject({ pesanPertama: cleanWaText(bagus), pesanLama: lama.pesanPertama }); expect(r.prospects[0].pesanPertama).toMatch(/^Selamat siang Bapak\/Ibu, saya Farrel dari Mega Class Digital/); expect(r.prospects[1].pesanPertama).toBe(baru.pesanPertama);
   });
   it('rewriteTask memuat id, temuan, aturan, dan berkas keluaran', () => {
     const t = rewriteTask({ draftPath: 'X/r.json', items: needRewrite([lama]) });
     expect(t.description).toMatch(/id p1/); expect(t.description).toMatch(/X\/r\.json/); expect(t.description).toMatch(/Mega Class Digital/); expect(t.description).toMatch(/ATURAN KERAS/);
+  });
+});
+
+describe('cleanWaText', () => {
+  it('menyeragamkan salam tanpa menebak gender dan membersihkan tanda baca AI', () => {
+    expect(cleanWaText('Siang Pak, saya Farrel dari Mega Class Digital.')).toBe('Selamat siang Bapak/Ibu, saya Farrel dari Mega Class Digital.');
+    expect(cleanWaText('Pak, saya Farrel dari Mega Class Digital.')).toMatch(/^Selamat siang Bapak\/Ibu, saya Farrel/);
+    expect(cleanWaText('Halo! Farrel dari Mega Class Digital — cek situs Anda!')).toBe('Selamat siang Bapak/Ibu, saya Farrel dari Mega Class Digital, cek situs Anda.');
+    expect(cleanWaText('Selamat sore Bu, saya Farrel.')).toBe('Selamat siang Bapak/Ibu, saya Farrel.');
   });
 });

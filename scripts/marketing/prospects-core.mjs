@@ -3,6 +3,22 @@
 import crypto from 'node:crypto';
 import { SERVILE_RE, FLATTERY_RE, JARGON_RE } from './humanize.mjs';
 
+const GREET_RE = /^(selamat (pagi|siang|sore|malam)|pagi|siang|sore|malam|permisi|pak|bu|bapak|ibu)[ ,]/i;
+/**
+ * Perbaikan MEKANIS pesan WA sebelum validasi (agen sering lupa): emoji, tanda seru, tanda pisah panjang, kutip lengkung, elipsis, dan salam pembuka.
+ * Isi (nada, tawaran, pertanyaan) tidak disentuh; yang bermasalah dari sisi isi tetap ditolak validator.
+ */
+export function cleanWaText(s) {
+  let t = String(s ?? '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/\s*[—–]\s*/g, ', ').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/…/g, '.').replace(/!+/g, '.')
+    .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\.{2,}/g, '.').replace(/,\s*,/g, ',').replace(/[ \t]+/g, ' ').trim();
+  t = t.replace(/^(halo|hai|hi)[\s,.]*/i, '');
+  // Seragamkan salam: tanpa menebak gender ("Pak"/"Bu" saja diganti "Bapak/Ibu"); waktu salam final diatur saat kirim (greetNow).
+  t = t.replace(/^(selamat\s+)?(pagi|siang|sore|malam)?[\s,]*(pak|bu|bapak|ibu)(\s*\/\s*(bu|ibu|pak|bapak))?[\s,]+/i, '').replace(/^(selamat\s+)?(pagi|siang|sore|malam)[\s,]+/i, '');
+  if (t) t = /^(saya\s+)?farrel/i.test(t) ? 'Selamat siang Bapak/Ibu, saya ' + t.replace(/^(saya\s+)?/i, '') : 'Selamat siang Bapak/Ibu, ' + t;
+  return t;
+}
+
 /** Normalisasi nomor Indonesia ke format 62xxxxxxxxxx; null bila bukan nomor seluler yang masuk akal. */
 export function normalizeWa(raw) {
   let d = String(raw ?? '').replace(/[^\d+]/g, '');
@@ -51,7 +67,7 @@ export function validateDraft(draft, { suppression = [], existing = [] } = {}) {
     if (seen.has(wa)) { bad('duplikat nomor'); continue; }
     if (!/^https:\/\/[^\s]+\.[^\s]+/.test(String(p.sumberUrl ?? ''))) { bad('sumberUrl wajib https dan sah'); continue; }
     const temuan = String(p.temuan ?? '').trim(); if (temuan.length < 20) { bad('temuan terlalu pendek (wajib spesifik, min 20 karakter)'); continue; }
-    const pesan = String(p.pesanPertama ?? '').trim();
+    const pesan = cleanWaText(p.pesanPertama);
     const why = validateWaMessage(pesan, { nama, temuan, others: [...existing.map((x) => x.pesanPertama), ...accepted.map((x) => x.pesanPertama)] }); if (why) { bad(why); continue; }
     seen.add(wa);
     accepted.push({ id: prospectId(wa), nama, kategori: String(p.kategori ?? '').slice(0, 60), kota: String(p.kota ?? '').slice(0, 60), wa, website: /^https?:\/\//.test(p.website ?? '') ? p.website : null, temuan: temuan.slice(0, 300), sumberUrl: p.sumberUrl, pesanPertama: pesan, source: String(p.source ?? 'web').slice(0, 20), status: 'siap' });
@@ -85,7 +101,7 @@ export const WA_MESSAGE_RULES = [
   'SUSUNAN: mulai dengan salam waktu dan sapaan hormat ("Siang Pak", "Selamat pagi Bu"; "Halo" dan nama pengirim di awal dilarang), lalu (1) siapa kamu dalam satu klausa: "Saya Farrel dari Mega Class Digital" (kami membuat website dan sistem booking untuk usaha lokal; sebut hanya bila muat); (2) SATU pengamatan spesifik dan netral yang benar-benar kamu lihat (dari kolom temuan), dinyatakan sebagai fakta, mis. "info layanan Subur Oto di Google cuma satu halaman dan belum ada contoh hasil kerja"; (3) SATU pertanyaan pendek tentang situasi MEREKA yang pemiliknya tahu jawabannya tanpa berpikir, mis. "Sekarang yang tanya harga cat ulang dijawab lewat WhatsApp satu per satu ya?" atau "Siapa yang pegang website-nya sekarang?". Pertanyaan itu pembuka percakapan, bukan penawaran.',
   'CONTOH ARAH YANG BENAR (jangan disalin, tulis ulang untuk tiap target): "Siang Pak, saya Farrel dari Mega Class Digital. Saya cek Subur Oto di Google, info layanannya masih satu halaman dan belum ada contoh hasil kerja. Sekarang yang tanya harga cat ulang dijawab lewat WhatsApp satu per satu ya?"',
   'CONTOH YANG SALAH (inilah pesan lama kita): "Halo! Website kalian keren banget... Mau saya bantu bikin booking online? Balas STOP kalau tidak berkenan" (memuji dulu, menawarkan bantuan seperti bot, minta izin, emoji, jalan keluar STOP terbaca siaran massal).',
-  'ATURAN KERAS: tepat SATU tanda tanya; tanpa pujian pembuka ("keren", "bagus banget"); tanpa "mau saya bantu", "boleh saya kirim", "salam kenal", "perkenalkan"; tanpa jargon (conversion, online presence, optimalkan, solusi); tanpa emoji, tanda seru, em dash, kutip lengkung, tautan, "balas STOP"; tanpa janji hasil atau angka yang tidak ada di temuan. Sapa dengan "Pak/Bu" atau nama usaha, nada mengikuti jenis usaha (klinik lebih formal, bengkel dan kafe lebih santai). Tiap pesan HARUS berbeda pembuka, urutan, dan penutup dari pesan lain di daftar.',
+  'ATURAN KERAS: tepat SATU tanda tanya; tanpa pujian pembuka ("keren", "bagus banget"); tanpa "mau saya bantu", "boleh saya kirim", "salam kenal", "perkenalkan"; tanpa jargon (conversion, online presence, optimalkan, solusi); tanpa emoji, tanda seru, em dash, kutip lengkung, tautan, "balas STOP"; tanpa janji hasil atau angka yang tidak ada di temuan. AWALI setiap pesan PERSIS dengan "Selamat siang Bapak/Ibu," lalu lanjut ("Halo" dan nama pengirim di awal akan ditolak). Sapaan "Bapak/Ibu" atau nama usaha, nada mengikuti jenis usaha (klinik lebih formal, bengkel dan kafe lebih santai). Tiap pesan HARUS berbeda pembuka, urutan, dan penutup dari pesan lain di daftar.',
 ].join('\n');
 
 /** Tugas tulis ulang pesan lama yang tidak lolos aturan baru. items = [{id,nama,kategori,kota,temuan,website,pesanLama}] */
@@ -115,7 +131,7 @@ export function applyRewrites(prospects, draft) {
   const next = prospects.map((p) => ({ ...p }));
   for (const r of list) {
     const idx = next.findIndex((p) => p.id === r?.id); if (idx < 0 || !by.has(r.id)) { rejected.push({ id: r?.id, alasan: 'id tidak dikenal' }); continue; }
-    const p = next[idx]; const msg = String(r.pesanPertama ?? '').trim();
+    const p = next[idx]; const msg = cleanWaText(r.pesanPertama);
     const why = validateWaMessage(msg, { nama: p.nama, temuan: p.temuan, others: next.filter((x, j) => j !== idx).map((x) => x.pesanPertama) });
     if (why) { rejected.push({ id: p.id, alasan: why }); continue; }
     next[idx] = { ...p, pesanLama: p.pesanPertama, pesanPertama: msg }; accepted.push(p.id);
