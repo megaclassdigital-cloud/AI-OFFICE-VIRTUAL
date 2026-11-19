@@ -1,13 +1,11 @@
 #!/usr/bin/env node
-// wa-send.mjs — kirim WhatsApp cold reach lewat sesi WhatsApp tertaut milik JARVIS (Hermes, `hermes send`). Tanpa login QR sendiri.
+// wa-send.mjs — kirim WhatsApp cold reach lewat sesi WhatsApp tertaut milik JARVIS (jembatan Hermes, HTTP /send). Tanpa login QR sendiri.
 //   node scripts/marketing/wa-send.mjs status            -> gerbang, jumlah siap, jembatan JARVIS
 //   node scripts/marketing/wa-send.mjs test <nomor>      -> kirim SATU pesan uji ke nomor owner sendiri (di luar antrean dan batas)
 //   node scripts/marketing/wa-send.mjs send-due          -> kirim satu prospek siap bila gerbang terbuka (startDate wajib terisi = tombol "mulai" dari owner)
 // Aturan: pesan harus lolos validateWaMessage; salam waktu mengikuti jam WIB saat kirim; hanya dicatat 'sent' bila Hermes mengembalikan kode sukses.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { canSendNow, appendEntry, readEntries, dayKey } from './coldreach-core.mjs';
 import { validateWaMessage, normalizeWa } from './prospects-core.mjs';
@@ -25,12 +23,17 @@ export function greetNow(msg, nowMs = Date.now()) {
   return String(msg).replace(/^Selamat (pagi|siang|sore|malam)\b/i, `Selamat ${g}`);
 }
 
-export const hermesExe = () => process.env.HERMES_EXE || path.join(process.env.LOCALAPPDATA || os.homedir(), 'hermes', 'bin', 'hermes.exe');
-export function hermesSend(phone, message) {
-  return new Promise((resolve) => execFile(hermesExe(), ['send', '--to', `whatsapp:${phone}`, message, '--quiet'], { windowsHide: true, timeout: 90000 },
-    (error, stdout, stderr) => resolve(error ? { ok: false, detail: String(stderr || error.message).trim().slice(0, 300) } : { ok: true, receipt: String(stdout || '').trim().slice(0, 200) })));
+const BRIDGE = () => `http://127.0.0.1:${Number(process.env.WHATSAPP_BRIDGE_PORT || 3000)}`;
+/** Kirim lewat jembatan WhatsApp JARVIS/Hermes (POST /send); jalur yang sama dengan laporan JARVIS ke owner. Sukses hanya bila success===true. */
+export async function hermesSend(phone, message) {
+  try {
+    const res = await fetch(BRIDGE() + '/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(45000), body: JSON.stringify({ chatId: phone + '@s.whatsapp.net', message }) });
+    const b = await res.json().catch(() => ({}));
+    if (!res.ok || b.success !== true) return { ok: false, detail: String(b.error || 'HTTP ' + res.status).slice(0, 300) };
+    return { ok: true, receipt: String(b.messageId || b.messageIds?.at?.(-1) || '').slice(0, 200) };
+  } catch (e) { return { ok: false, detail: String(e.message).slice(0, 300) }; }
 }
-const bridge = () => fetch(`http://127.0.0.1:${Number(process.env.WHATSAPP_BRIDGE_PORT || 3000)}/health`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json()).catch(() => null);
+const bridge = () => fetch(BRIDGE() + '/health', { signal: AbortSignal.timeout(4000) }).then((r) => r.json()).catch(() => null);
 
 const cfg = () => rd(path.join(ROOT, 'divisions', 'marketing', 'coldreach.json'), {});
 const settings = () => rd(path.join(ROOT, 'workspace', 'marketing', 'outreach-settings.json'), null);
