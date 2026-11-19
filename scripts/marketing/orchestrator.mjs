@@ -117,9 +117,10 @@ async function tick() {
   try {
     if ((!st.lastIndexMs || now.getTime() - st.lastIndexMs > 6 * 3600e3) && os.freemem() / 1048576 > 700) {
       st.lastIndexMs = now.getTime(); save(st);
-      const r = withActivity(ROOT, 'SEO Specialist', 'Mengajukan indexing ke Search Console', () => spawnSync(process.execPath, ['scripts/marketing/index-request.mjs', 'run'], { cwd: ROOT, encoding: 'utf8', timeout: 600_000 }));
+      const r = withActivity(ROOT, 'SEO Specialist', 'Mengajukan indexing ke Search Console', () => spawnSync(process.execPath, ['scripts/marketing/index-request.mjs', 'run', '--max', '4'], { cwd: ROOT, encoding: 'utf8', timeout: 1_200_000 })); // tiap URL ~2,5 menit; 4 per tick agar orkestrator tidak tertahan lama
       const n = (String(r.stdout || '').match(/"ok": true/g) ?? []).length;
       if (n) log(`indexing: ${n} URL diajukan ke Search Console`);
+      else if (r.error?.code === 'ETIMEDOUT') log('indexing: dipotong batas waktu (hasil per URL tetap tercatat di index-requests.json)');
       else if (r.status !== 0) log('indexing gagal: ' + String(r.stderr || r.stdout || '').trim().split('\n')[0].slice(0, 160));
     }
   } catch (e) { log('indexing galat: ' + e.message); }
