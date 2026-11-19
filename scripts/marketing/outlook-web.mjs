@@ -16,6 +16,20 @@ const LOCK_RE = /akun Anda telah dikunci|account has been locked|unusual activit
 export const hasProfile = () => fs.existsSync(PROFILE.dir);
 const hasSession = (cookies) => cookies.some((c) => /(live|outlook|office|microsoftonline)\.com$/.test(String(c.domain).replace(/^\./, '')) && /^(ESTSAUTH|ESTSAUTHPERSISTENT|RPSSecAuth|MSPAuth|MSPProf|X-OWA-CANARY)/i.test(c.name));
 
+const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+/** Murni: apakah ada baris Item Terkirim untuk {to, subject} yang dikirim dalam `withinMin` menit terakhir (jam tampilan = WIB). */
+export function hasRecentSentRow(rows, { to, subject, nowMs, withinMin = 30 }) {
+  const norm = (t) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ');
+  const subj = norm(subject).slice(0, 40); const addr = norm(to);
+  const wib = new Date(nowMs + 7 * 3600e3); const today = HARI[wib.getUTCDay()]; const nowMin = wib.getUTCHours() * 60 + wib.getUTCMinutes();
+  return rows.some((r) => {
+    const n = norm(r); if (!n.includes(addr) || !n.includes(subj)) return false;
+    const m = String(r).match(/\b(?:(Min|Sen|Sel|Rab|Kam|Jum|Sab)\s+)?(\d{1,2})[.:](\d{2})\b/); if (!m) return false;
+    if (m[1] && m[1] !== today) return false;
+    const diff = nowMin - (Number(m[2]) * 60 + Number(m[3])); return diff >= -5 && diff <= withinMin;
+  });
+}
+
 async function closeExisting() {
   try {
     const v = await fetch(`http://127.0.0.1:${PROFILE.port}/json/version`, { signal: AbortSignal.timeout(2500) }).then((r) => r.json()); if (!v?.webSocketDebuggerUrl) return;
@@ -65,10 +79,15 @@ export async function sendViaOutlookWeb({ to, subject, body }) {
     if (LOCK_RE.test(after)) return { outcome: 'block', detail: 'Outlook menampilkan pembatasan setelah kirim' };
     if (process.env.OUTLOOK_DEBUG) await page.screenshot({ path: process.env.OUTLOOK_DEBUG }).catch(() => {});
     await page.goto('https://outlook.live.com/mail/0/sentitems', { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
-    const subj = String(subject).slice(0, 40);
-    const inSent = await page.waitForFunction((s) => (document.body?.innerText ?? '').includes(s), subj, { timeout: 45000 }).then(() => true).catch(() => false);
+    // Bukti = BARIS surat yang memuat subjek, alamat penerima, DAN waktu kirim baru saja (baris lama bersubjek sama tidak boleh dihitung; bug 19 Nov).
+    const t0 = Date.now(); let inSent = false;
+    while (!inSent && Date.now() - t0 < 60000) {
+      const rows = await page.evaluate(() => [...document.querySelectorAll('[role="option"], [data-convid]')].map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 15)).catch(() => []);
+      inSent = hasRecentSentRow(rows, { to, subject, nowMs: Date.now() });
+      if (!inSent) await page.waitForTimeout(3000);
+    }
     if (inSent) return { outcome: 'ok', detail: '' };
-    return { outcome: 'error', detail: 'pesan tidak terlihat di Item Terkirim (kemungkinan tersimpan di Draf); tidak dihitung terkirim' };
+    return { outcome: 'error', detail: 'tidak ada baris baru di Item Terkirim untuk subjek dan penerima ini (tidak terkirim atau tersimpan di Draf); tidak dihitung terkirim' };
   } catch (e) { return { outcome: 'error', detail: String(e.message).split('\n')[0].slice(0, 200) }; }
   finally { await b?.close?.().catch(() => {}); releaseBrowser('outlook-web', 'outlook-web'); }
 }

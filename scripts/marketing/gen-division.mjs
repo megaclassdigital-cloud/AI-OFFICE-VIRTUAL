@@ -105,7 +105,7 @@ Menemukan bisnis lokal Indonesia yang butuh website (tanpa situs, situs lambat/t
 
 ## Aturan
 1. Sumber data: Google Places API resmi (kode). Scraping Google Maps dilarang (ToS).
-2. Pesan WhatsApp pertama: pendek, sebut temuan spesifik, tanya izin melanjutkan, beri jalan keluar ("balas STOP"). Pesan massal tanpa izin berisiko memblokir nomor dan melanggar UU PDP, jadi kirim pertama lewat tautan \`wa.me\` terisi yang diklik owner, bertahap kecil.
+2. Pesan WhatsApp pertama: pendek, sebut temuan spesifik, satu pertanyaan relevan, tanpa kata STOP atau kalimat jalan keluar (keputusan owner 18 Nov). Pesan massal tanpa izin berisiko memblokir nomor dan melanggar UU PDP, jadi kirim pertama lewat tautan \`wa.me\` terisi yang diklik owner, bertahap kecil.
 3. Daftar tolak dicek kode. Balasan masuk ditangani Konsolidator.` },
   { key: "konsolidator", name: "Konsolidator Prospek", role: "general", icon: "database", model: "claude-haiku-4-5", reports: "manager",
     title: "Konsolidasi Balasan dan Feedback Prospek",

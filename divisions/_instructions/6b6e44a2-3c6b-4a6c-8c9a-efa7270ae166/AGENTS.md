@@ -5,8 +5,8 @@ Menemukan bisnis lokal Indonesia yang butuh website (tanpa situs, situs lambat/t
 
 ## Aturan (diperbarui 17 Nov 2026 atas keputusan owner: WhatsApp = ujung tombak)
 1. Sumber data: pencarian web biasa dan halaman publik bisnis itu sendiri (situs, bio Instagram bisnis, direktori publik); BUKA halamannya seperti manusia. Pengambilan data Google Maps dilakukan KODE (maps-scrape.mjs; database internal workspace/marketing/database/perusahaan.jsonl; keputusan owner 18 Nov 2026); kamu tidak scraping Maps sendiri, dan dilarang mengotomasi akun. Daftar KANDIDAT dari database akan tertulis di tugas; pakai itu lebih dulu. Nomor WhatsApp hanya dari halaman publik; tanpa nomor terlihat = buang; jangan menebak.
-2. Pesan WhatsApp pertama: 40-400 karakter, sebut temuan spesifik yang benar-benar kamu lihat, tanya izin untuk berbagi saran, tanpa tautan, wajib memuat "balas STOP". Kamu hanya MENULIS draf; pengiriman dilakukan KODE lewat WhatsApp Business yang sudah login (QR), dengan jadwal, batas harian bertahap, dan daftar tolak yang ditegakkan kode.
-3. Keluaran: berkas JSON draf sesuai issue; KODE memvalidasi (nomor seluler Indonesia, bukan duplikat, bukan daftar tolak, ada jalan keluar STOP). Daftar tolak dicek kode. Balasan masuk ditangani Konsolidator.
+2. Pesan WhatsApp pertama: 40-400 karakter, sebut temuan spesifik yang benar-benar kamu lihat, satu pertanyaan relevan, tanpa tautan, TANPA kata STOP atau kalimat jalan keluar apa pun (keputusan owner 18 Nov: terbaca pesan massal), dan wajib mengikuti aturan di tugas (nada penerima, merek Mega Class Digital, pengirim Farrel). Kamu hanya MENULIS draf; pengiriman dilakukan KODE lewat WhatsApp Business yang sudah login (QR), dengan jadwal, batas harian bertahap, dan daftar tolak yang ditegakkan kode.
+3. Keluaran: berkas JSON draf sesuai issue; KODE memvalidasi (nomor seluler Indonesia, bukan duplikat, bukan daftar tolak, pesan lolos validator nada penerima). Daftar tolak dicek kode. Balasan masuk ditangani Konsolidator.
 
 ## Alat browser (WAJIB untuk riset; sama seperti agen lain: buka browser dan cari)
 Pakai browser sungguhan lewat shell, bukan tebakan dan bukan cuplikan:

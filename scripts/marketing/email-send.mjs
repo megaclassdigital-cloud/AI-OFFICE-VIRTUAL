@@ -114,7 +114,7 @@ async function main() {
   }
   if (cmd === 'web-test') { // kirim SATU email uji ke alamat yang owner berikan (alamat sendiri); di luar antrean dan batas
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(arg ?? '')) return out({ galat: 'pakai: web-test <alamat-email-anda>' });
-    const r = await sendViaOutlookWeb({ to: arg, subject: 'Uji pengirim Mega Class', body: 'Ini email uji dari sistem Mega Class Digital. Abaikan saja.' }); return out(r);
+    const r = await sendViaOutlookWeb({ to: arg, subject: `Uji pengirim Mega Class ${new Date(Date.now() + 7 * 3600e3).toISOString().slice(11, 16).replace(':', '')}`, body: 'Ini email uji dari sistem Mega Class Digital. Abaikan saja.' }); return out(r);
   }
   if (cmd === 'smtp-test') { // HANYA verifikasi login SMTP (tanpa mengirim); sukses = kampanye email dimulai hari ini
     const e = env(); if (!e.OUTLOOK_SMTP_USER || !e.OUTLOOK_SMTP_PASS) return out({ galat: 'isi OUTLOOK_SMTP_USER dan OUTLOOK_SMTP_PASS (app password) di .env dulu' });
