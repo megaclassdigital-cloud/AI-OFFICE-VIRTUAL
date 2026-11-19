@@ -36,6 +36,7 @@ export function buildSheets({ companies = [], outreach = [], nowMs = Date.now() 
   const email = outreach.filter((r) => r.channel === 'email'); const wa = outreach.filter((r) => r.channel === 'whatsapp');
   const cnt = (rows, st) => rows.filter((r) => r.status === st).length;
   const sorted = [...companies].sort((a, b) => String(b.diambil_at ?? '').localeCompare(String(a.diambil_at ?? '')));
+  const today = dateWib(new Date(nowMs).toISOString()); const newToday = sorted.filter((c) => dateWib(c.diambil_at) === today);
   const days = [...new Set(sorted.map((c) => dateWib(c.diambil_at)).filter(Boolean))];
   const first = days.length ? dateId(days[days.length - 1]) : '-'; const last = days.length ? dateId(days[0]) : '-';
   const summary = {
@@ -44,10 +45,10 @@ export function buildSheets({ companies = [], outreach = [], nowMs = Date.now() 
       ['LAPORAN', 'Marketing Mega Class Digital: database perusahaan hasil pengumpulan agen Marketing (Google Maps dan situs perusahaan) dan daftar cold reach email serta WhatsApp.'],
       ['Dibuat', ts(nowMs) + ' WIB'],
       ['Database dihasilkan', `${first} sampai ${last} (${days.length} hari pengumpulan). Rincian per tanggal ada di lembar "Per Tanggal"; tanggal ambil tiap perusahaan ada di kolom "Diambil" lembar "Perusahaan".`],
-      ['Perusahaan di database', companies.length], ['Punya WhatsApp', companies.filter((c) => c.whatsapp?.length).length], ['Punya email', companies.filter((c) => c.email?.length).length], ['Punya website', companies.filter((c) => c.website).length],
+      ['Perusahaan baru hari ini (' + dateId(dateWib(new Date(nowMs).toISOString())) + ')', newToday.length], ['Perusahaan di database (total)', companies.length], ['Punya WhatsApp', companies.filter((c) => c.whatsapp?.length).length], ['Punya email', companies.filter((c) => c.email?.length).length], ['Punya website', companies.filter((c) => c.website).length],
       ['Email: terkirim', cnt(email, 'terkirim') + cnt(email, 'dibalas')], ['Email: menunggu jadwal', cnt(email, 'siap') + cnt(email, 'terjadwal')], ['Email: dibalas', cnt(email, 'dibalas')], ['Email: error atau alamat gagal', cnt(email, 'error') + cnt(email, 'alamat_gagal')],
       ['WhatsApp: terkirim', cnt(wa, 'terkirim') + cnt(wa, 'dibalas')], ['WhatsApp: menunggu', cnt(wa, 'siap')], ['WhatsApp: dibalas', cnt(wa, 'dibalas')],
-      ['Isi lembar', 'Per Tanggal = jumlah perusahaan yang dihasilkan tiap hari. Perusahaan = daftar lengkap, terbaru di atas. Email dan WhatsApp = pesan cold reach beserta waktu draf terbit, jadwal, dan terkirim.'],
+      ['Isi lembar', 'Baru Hari Ini = hanya perusahaan yang dihasilkan pada tanggal laporan ini (laporan harian). Per Tanggal = jumlah perusahaan yang dihasilkan tiap hari. Perusahaan = daftar lengkap, terbaru di atas. Email dan WhatsApp = pesan cold reach beserta waktu draf terbit, jadwal, dan terkirim.'],
     ],
   };
   const perDay = {
@@ -55,18 +56,25 @@ export function buildSheets({ companies = [], outreach = [], nowMs = Date.now() 
     rows: days.map((d) => { const g = sorted.filter((c) => dateWib(c.diambil_at) === d); const k = {}; for (const c of g) if (c.kota) k[c.kota] = (k[c.kota] ?? 0) + 1; const top = Object.entries(k).sort((a, b) => b[1] - a[1])[0];
       return [dateId(d), g.length, g.filter((c) => c.whatsapp?.length).length, g.filter((c) => c.email?.length).length, g.filter((c) => c.website).length, top ? `${top[0]} (${top[1]})` : '']; }),
   };
-  const comp = {
-    name: 'Perusahaan', head: ['Nama', 'Diambil (tanggal database dihasilkan)', 'Badan usaha', 'Personil', 'Kategori', 'Kota', 'Alamat', 'Link Maps', 'Website', 'Telepon', 'WhatsApp', 'Email', 'Sosial'],
-    rows: sorted.map((c) => [c.nama, ts(c.diambil_at), (c.badan_usaha ?? []).join('; '), (c.personil ?? []).map((p) => `${p.nama} (${p.jabatan})`).join('; '), c.kategori, c.kota, c.alamat, c.maps_url, c.website,
-      (c.telepon ?? []).join('; '), (c.whatsapp ?? []).join('; '), (c.email ?? []).join('; '), (c.sosial ?? []).join('; ')]),
+  const row = (c) => [c.nama, ts(c.diambil_at), (c.badan_usaha ?? []).join('; '), (c.personil ?? []).map((p) => `${p.nama} (${p.jabatan})`).join('; '), c.kategori, c.kota, c.alamat, c.maps_url, c.website,
+    (c.telepon ?? []).join('; '), (c.whatsapp ?? []).join('; '), (c.email ?? []).join('; '), (c.sosial ?? []).join('; ')];
+  const HEAD = ['Nama', 'Diambil (tanggal database dihasilkan)', 'Badan usaha', 'Personil', 'Kategori', 'Kota', 'Alamat', 'Link Maps', 'Website', 'Telepon', 'WhatsApp', 'Email', 'Sosial'];
+  const fresh = {
+    name: 'Baru Hari Ini', head: HEAD,
+    rows: newToday.length ? newToday.map(row) : [['(Tidak ada perusahaan baru pada ' + dateId(today) + ')', ...HEAD.slice(1).map(() => '')]],
     pdf: [0, 1, 4, 5, 10, 11, 8],
+  };
+  const comp = {
+    name: 'Perusahaan', head: ['Status', 'Nama', 'Diambil (tanggal database dihasilkan)', 'Badan usaha', 'Personil', 'Kategori', 'Kota', 'Alamat', 'Link Maps', 'Website', 'Telepon', 'WhatsApp', 'Email', 'Sosial'],
+    rows: sorted.map((c) => [dateWib(c.diambil_at) === today ? 'BARU' : 'Lama', ...row(c)]),
+    pdf: [0, 1, 2, 5, 6, 11, 12, 9],
   };
   const chan = (name, rows, isMail) => ({
     name, head: ['Nama', 'Tujuan', 'Tahap', 'Status', 'Draft terbit', 'Jadwal', 'Terkirim', ...(isMail ? ['Subjek'] : []), 'Isi pesan', 'Dasar pesan'],
     rows: rows.map((r) => [r.nama, isMail ? r.tujuan : show(r.tujuan), r.tahap === 2 ? 'follow up' : 'pertama', STATUS_ID[r.status] ?? r.status, ts(r.created_at), ts(r.scheduled_at), ts(r.sent_at), ...(isMail ? [r.subject] : []), r.body, r.temuan]),
     pdf: [0, 1, 3, 4, 6, isMail ? 7 : 7],
   });
-  return [summary, perDay, comp, chan('Email', email, true), chan('WhatsApp', wa, false)];
+  return [summary, fresh, perDay, comp, chan('Email', email, true), chan('WhatsApp', wa, false)];
 }
 
 export function loadSheets(nowMs = Date.now()) {
@@ -163,7 +171,7 @@ export async function buildFiles(formats, nowMs = Date.now()) {
   if (formats.includes('xlsx')) { const f = path.join(OUT, `laporan-marketing-${stamp}.xlsx`); fs.writeFileSync(f, toXlsx(sheets)); files.push(f); }
   if (formats.includes('pdf')) { const f = path.join(OUT, `laporan-marketing-${stamp}.pdf`); await toPdf(toHtml(sheets), f); files.push(f); }
   const s = sheets[0].rows; const num = (label) => s.find((r) => r[0] === label)?.[1] ?? 0;
-  const caption = `Laporan Marketing Mega Class Digital, ${ts(nowMs)} WIB. ${num('Perusahaan di database')} perusahaan di database, email terkirim ${num('Email: terkirim')}, WhatsApp terkirim ${num('WhatsApp: terkirim')}, balasan ${num('Email: dibalas') + num('WhatsApp: dibalas')}.`;
+  const caption = `Laporan Marketing Mega Class Digital, ${ts(nowMs)} WIB. ${s.find((r) => /^Perusahaan baru hari ini/.test(r[0]))?.[1] ?? 0} perusahaan baru hari ini dari ${num('Perusahaan di database (total)')} di database, email terkirim ${num('Email: terkirim')}, WhatsApp terkirim ${num('WhatsApp: terkirim')}, balasan ${num('Email: dibalas') + num('WhatsApp: dibalas')}.`;
   return { files, caption };
 }
 

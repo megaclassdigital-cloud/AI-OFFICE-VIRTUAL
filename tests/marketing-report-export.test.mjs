@@ -43,15 +43,26 @@ describe('lembar dan berkas', () => {
   const outreach = [{ channel: 'email', tujuan: 'a@b.id', nama: 'PT Contoh', status: 'terkirim', subject: 'Halo', body: 'Isi\nbaris dua', tahap: 1, sent_at: '2026-11-18T03:00:00Z' }, { channel: 'whatsapp', tujuan: '6281234567890', nama: 'PT Contoh', status: 'siap', body: 'Selamat siang', tahap: 1 }];
   const sheets = buildSheets({ companies, outreach, nowMs: NOW });
   it('empat lembar dengan ringkasan benar', () => {
-    expect(sheets.map((s) => s.name)).toEqual(['Ringkasan', 'Per Tanggal', 'Perusahaan', 'Email', 'WhatsApp']);
+    expect(sheets.map((s) => s.name)).toEqual(['Ringkasan', 'Baru Hari Ini', 'Per Tanggal', 'Perusahaan', 'Email', 'WhatsApp']);
     expect(sheets[0].rows.find((r) => r[0] === 'Email: terkirim')[1]).toBe(1);
-    expect(sheets[4].rows[0][1]).toBe('081234567890');
-    expect(sheets[1].rows[0][1]).toBe(1); expect(sheets[1].head[0]).toMatch(/dihasilkan/);
-    expect(sheets[2].rows[0][1]).toMatch(/2026/);
+    expect(sheets[5].rows[0][1]).toBe('081234567890');
+    expect(sheets[2].rows[0][1]).toBe(1); expect(sheets[2].head[0]).toMatch(/dihasilkan/);
+    expect(sheets[3].rows[0][0]).toBe('Lama'); expect(sheets[3].rows[0][2]).toMatch(/2026/);
+    expect(sheets[1].rows[0][0]).toMatch(/Tidak ada perusahaan baru/);
   });
   it('XLSX berupa zip dengan bagian wajib; PDF html meloloskan karakter khusus', () => {
     const z = toXlsx(sheets); expect(z.subarray(0, 2).toString()).toBe('PK');
-    const text = z.toString('latin1'); for (const n of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/worksheets/sheet5.xml']) expect(text).toContain(n);
+    const text = z.toString('latin1'); for (const n of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/worksheets/sheet6.xml']) expect(text).toContain(n);
     const html = toHtml(sheets); expect(html).toContain('PT Contoh &lt;A&gt;'); expect(html).not.toContain('<A>');
+  });
+});
+
+describe('laporan harian: data baru dipisah', () => {
+  it('perusahaan yang diambil di tanggal laporan masuk Baru Hari Ini dan ditandai BARU', () => {
+    const c = [{ nama: 'Baru Jaya', diambil_at: '2026-11-19T01:00:00Z', whatsapp: [], email: [] }, { nama: 'Lama Abadi', diambil_at: '2026-11-17T01:00:00Z', whatsapp: [], email: [] }];
+    const sh = buildSheets({ companies: c, outreach: [], nowMs: NOW });
+    expect(sh[1].rows.map((r) => r[0])).toEqual(['Baru Jaya']);
+    expect(sh[3].rows.map((r) => [r[0], r[1]])).toEqual([['BARU', 'Baru Jaya'], ['Lama', 'Lama Abadi']]);
+    expect(sh[0].rows.find((r) => /baru hari ini/i.test(r[0]))[1]).toBe(1);
   });
 });

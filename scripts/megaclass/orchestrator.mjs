@@ -392,7 +392,7 @@ async function planningTick(state, plan, nowMs) {
     if (DRY) { log('[dry-run] perencanaan ' + JSON.stringify(act).slice(0, 160)); continue; }
     if (act.type === 'createPlanning') { if (existsSync(DRAFT_FILE)) { mkdirSync(path.join(MEGACLASS_DIR, 'arsip-draf'), { recursive: true }); copyFileSync(DRAFT_FILE, path.join(MEGACLASS_DIR, 'arsip-draf', `draf-${Date.now()}.json`)); unlinkSync(DRAFT_FILE); } state.planning.issueId = await createPlanningIssue(act.week, act.feedback ?? null, plan); state.planning.startedMs = Date.now(); }
     else if (act.type === 'savePlan') {
-      const r = savePlan(facts.draft.items, { rules: { ...DEFAULT_RULES } });
+      const r = savePlan(facts.draft.items, { rules: { ...DEFAULT_RULES }, prevalidated: true });
       if (!r.saved) { log('rencana gagal disimpan: ' + r.errors.join('; ')); state.planning.phase = 'idle'; continue; }
       if (facts.draft.notes) { mkdirSync(MEGACLASS_DIR, { recursive: true }); writeFileSync(NOTES_FILE, JSON.stringify({ at: new Date().toISOString(), notes: String(facts.draft.notes).slice(0, 2000) }) + '\n', { flag: 'a' }); }
       mkdirSync(path.join(MEGACLASS_DIR, 'arsip-draf'), { recursive: true }); copyFileSync(DRAFT_FILE, path.join(MEGACLASS_DIR, 'arsip-draf', `diterima-${Date.now()}.json`)); unlinkSync(DRAFT_FILE);

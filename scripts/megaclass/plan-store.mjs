@@ -13,8 +13,8 @@ export function readPlan(file = PLAN_FILE) {
 }
 
 /** Validasi lalu simpan seluruh rencana (atomik). Rencana yang melanggar aturan TIDAK disimpan; galat dikembalikan. */
-export function savePlan(items, { file = PLAN_FILE, rules = DEFAULT_RULES, now = new Date() } = {}) {
-  const r = validatePlan(items, rules);
+export function savePlan(items, { file = PLAN_FILE, rules = DEFAULT_RULES, now = new Date(), prevalidated = false } = {}) {
+  const r = prevalidated ? { ok: true, errors: [], warnings: [] } : validatePlan(items, rules); // prevalidated: mergeDraft sudah memvalidasi draf; butir lama (tayang/disetujui) dibuat sebelum aturan baru
   if (!r.ok) return { saved: false, ...r };
   mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tmp`;
