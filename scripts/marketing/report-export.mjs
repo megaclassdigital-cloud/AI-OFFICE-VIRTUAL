@@ -32,7 +32,7 @@ const dateWib = (v) => (v ? new Date(Date.parse(v) + 7 * 3600e3).toISOString().s
 const dateId = (iso) => (iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString('id-ID', { timeZone: 'UTC', dateStyle: 'medium' }) : '');
 
 /** Murni: lembar laporan dari baris perusahaan (bentuk tabel marketing_companies) dan baris outreach. pdf = kolom ringkas untuk PDF. */
-export function buildSheets({ companies = [], outreach = [], nowMs = Date.now() }) {
+export function buildSheets({ companies = [], outreach = [], nowMs = Date.now(), kpis = [] }) {
   const email = outreach.filter((r) => r.channel === 'email'); const wa = outreach.filter((r) => r.channel === 'whatsapp');
   const cnt = (rows, st) => rows.filter((r) => r.status === st).length;
   const sorted = [...companies].sort((a, b) => String(b.diambil_at ?? '').localeCompare(String(a.diambil_at ?? '')));
@@ -45,6 +45,7 @@ export function buildSheets({ companies = [], outreach = [], nowMs = Date.now() 
       ['LAPORAN', 'Marketing Mega Class Digital: database perusahaan hasil pengumpulan agen Marketing (Google Maps dan situs perusahaan) dan daftar cold reach email serta WhatsApp.'],
       ['Dibuat', ts(nowMs) + ' WIB'],
       ['Database dihasilkan', `${first} sampai ${last} (${days.length} hari pengumpulan). Rincian per tanggal ada di lembar "Per Tanggal"; tanggal ambil tiap perusahaan ada di kolom "Diambil" lembar "Perusahaan".`],
+      ...kpis.map((k) => ['KPI: ' + k.label + ' (' + k.period + ', ' + k.periodLabel + ')', `${k.value ?? 'belum terbaca'} dari target ${k.target} (${k.status}); target naik ke ${k.nextTarget} bila tercapai ${k.raiseAfter}x berturut-turut (sekarang ${k.streak})`]),
       ['Perusahaan baru hari ini (' + dateId(dateWib(new Date(nowMs).toISOString())) + ')', newToday.length], ['Perusahaan di database (total)', companies.length], ['Punya WhatsApp', companies.filter((c) => c.whatsapp?.length).length], ['Punya email', companies.filter((c) => c.email?.length).length], ['Punya website', companies.filter((c) => c.website).length],
       ['Email: terkirim', cnt(email, 'terkirim') + cnt(email, 'dibalas')], ['Email: menunggu jadwal', cnt(email, 'siap') + cnt(email, 'terjadwal')], ['Email: dibalas', cnt(email, 'dibalas')], ['Email: error atau alamat gagal', cnt(email, 'error') + cnt(email, 'alamat_gagal')],
       ['WhatsApp: terkirim', cnt(wa, 'terkirim') + cnt(wa, 'dibalas')], ['WhatsApp: menunggu', cnt(wa, 'siap')], ['WhatsApp: dibalas', cnt(wa, 'dibalas')],
@@ -80,7 +81,8 @@ export function buildSheets({ companies = [], outreach = [], nowMs = Date.now() 
 export function loadSheets(nowMs = Date.now()) {
   const companies = rl(path.join(ROOT, 'workspace/marketing/database/perusahaan.jsonl')).map(toRow);
   const outreach = buildOutreachRows(ROOT, nowMs);
-  return buildSheets({ companies, outreach, nowMs });
+  const kpis = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'workspace/marketing/kpi/kpi-latest.json'), 'utf8')).kpis ?? []; } catch { return []; } })();
+  return buildSheets({ companies, outreach, nowMs, kpis });
 }
 
 // ---------- XLSX (zip + XML sendiri) ----------
@@ -171,7 +173,7 @@ export async function buildFiles(formats, nowMs = Date.now()) {
   if (formats.includes('xlsx')) { const f = path.join(OUT, `laporan-marketing-${stamp}.xlsx`); fs.writeFileSync(f, toXlsx(sheets)); files.push(f); }
   if (formats.includes('pdf')) { const f = path.join(OUT, `laporan-marketing-${stamp}.pdf`); await toPdf(toHtml(sheets), f); files.push(f); }
   const s = sheets[0].rows; const num = (label) => s.find((r) => r[0] === label)?.[1] ?? 0;
-  const caption = `Laporan Marketing Mega Class Digital, ${ts(nowMs)} WIB. ${s.find((r) => /^Perusahaan baru hari ini/.test(r[0]))?.[1] ?? 0} perusahaan baru hari ini dari ${num('Perusahaan di database (total)')} di database, email terkirim ${num('Email: terkirim')}, WhatsApp terkirim ${num('WhatsApp: terkirim')}, balasan ${num('Email: dibalas') + num('WhatsApp: dibalas')}.`;
+  const caption = `Laporan Marketing Mega Class Digital, ${ts(nowMs)} WIB. ${s.find((r) => /^Perusahaan baru hari ini/.test(r[0]))?.[1] ?? 0} perusahaan baru hari ini dari ${num('Perusahaan di database (total)')} di database, email terkirim ${num('Email: terkirim')}, WhatsApp terkirim ${num('WhatsApp: terkirim')}, balasan ${num('Email: dibalas') + num('WhatsApp: dibalas')}.${(() => { const k = s.find((r) => /^KPI: Lead/.test(r[0])); return k ? ' ' + k[0].replace(/ \(.*$/, '').replace('KPI: ', 'KPI ') + ' ' + k[1].split(' (')[0] + '.' : ''; })()}`;
   return { files, caption };
 }
 

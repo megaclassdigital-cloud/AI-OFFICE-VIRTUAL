@@ -95,8 +95,8 @@ async function main() {
     const next = queue.map((q) => {
       if (q.status !== 'terkirim') return q; const o = { ...q };
       if (r.terkirim?.[q.to]?.balas && !o.verifiedAt) { o.verifiedAt = stamp; verified++; }
-      if ((r.hasil?.[q.to]?.balas || c[q.to]?.replied) && !o.replied) { o.replied = true; o.replyNote = c[q.to]?.replied ? 'ditandai manual' : (r.hasil[q.to].baris?.[0] ?? '').slice(0, 160); replies++; }
-      if (c[q.to]?.whatsapp && !o.replied) { o.replied = true; o.replyNote = 'menghubungi lewat WhatsApp'; replies++; }
+      if ((r.hasil?.[q.to]?.balas || c[q.to]?.replied) && !o.replied) { o.replied = true; o.repliedAt = stamp; o.replyNote = c[q.to]?.replied ? 'ditandai manual' : (r.hasil[q.to].baris?.[0] ?? '').slice(0, 160); replies++; }
+      if (c[q.to]?.whatsapp && !o.replied) { o.replied = true; o.repliedAt = stamp; o.replyNote = 'menghubungi lewat WhatsApp'; replies++; }
       return o;
     });
     fs.writeFileSync(QUEUE, next.map((q) => JSON.stringify(q)).join('\n') + '\n'); st.mailboxCheckedAtMs = now; st.mailboxError = null; wr(STATE, st);

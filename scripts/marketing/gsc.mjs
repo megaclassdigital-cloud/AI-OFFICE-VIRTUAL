@@ -64,7 +64,7 @@ async function main() {
   }
   if (cmd !== 'fetch') return out({ galat: 'pakai: login | fetch | status' });
   if (!acquireBrowser('gsc')) return out({ galat: 'browser Mega sedang dipakai proses lain; coba lagi nanti' });
-  let b; const at = new Date().toISOString(); const save = (o) => { fs.writeFileSync(LATEST, JSON.stringify(o, null, 1)); if (o.ok) fs.appendFileSync(HISTORY, JSON.stringify({ at: o.at, ...o.totals }) + '\n'); out(o); };
+  let b; const at = new Date().toISOString(); const save = (o) => { fs.writeFileSync(LATEST, JSON.stringify(o, null, 1)); if (o.ok) fs.appendFileSync(HISTORY, JSON.stringify({ at: o.at, ...o.totals, clicks7: o.totals7?.clicks ?? null, impressions7: o.totals7?.impressions ?? null }) + '\n'); out(o); };
   try {
     b = await openChromeProfile({ dir: PROFILE.dir, port: PROFILE.port, url: 'about:blank', headless: false, offscreen: true });
     if (!hasGoogleSession(await b.ctx.cookies())) return save({ at, ok: false, note: 'belum login Google; owner jalankan: node scripts/marketing/gsc.mjs login' });
@@ -77,7 +77,10 @@ async function main() {
       const queries = parseRows(await b.page.evaluate(() => [...document.querySelectorAll('table tr')].map((r) => [...r.querySelectorAll('td,th')].map((c) => c.innerText).join('\t')).join('\n')));
       let pages = [];
       const tab = b.page.getByRole('tab', { name: /^(Pages|Halaman)$/i }).first(); if (await tab.count()) { await tab.click().catch(() => {}); await b.page.waitForTimeout(3500); pages = parseRows(await b.page.evaluate(() => [...document.querySelectorAll('table tr')].map((r) => [...r.querySelectorAll('td,th')].map((c) => c.innerText).join('\t')).join('\n'))).filter((r) => /^https?:/.test(r.item)); }
-      return save({ at, ok: true, property: res, periode: '28 hari', totals, queries, pages });
+      // Angka 7 hari (sesi sama) untuk KPI mingguan: gagal baca tidak menggagalkan pembacaan 28 hari.
+      let totals7 = null;
+      try { await b.page.goto(perfUrl(res).replace('num_of_days=28', 'num_of_days=7'), { waitUntil: 'domcontentloaded', timeout: 45000 }); await b.page.waitForTimeout(6000); const t7 = parseTotals(await b.page.evaluate(() => document.body?.innerText ?? '')); if (t7.clicks != null || t7.impressions != null) totals7 = t7; } catch { /* 7 hari opsional */ }
+      return save({ at, ok: true, property: res, periode: '28 hari', totals, totals7, queries, pages });
     }
     return save({ at, ok: false, note: 'akun ini tidak punya akses ke properti megaclassdigital.com di Search Console (atau halaman tak terbaca)' });
   } catch (e) { return save({ at, ok: false, note: String(e.message).split('\n')[0].slice(0, 200) }); }

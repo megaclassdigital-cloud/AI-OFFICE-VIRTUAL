@@ -27,6 +27,7 @@ export function collectReports() {
   const gsc = rd(path.join(ROOT, 'workspace/marketing/seo/gsc-latest.json'), null); if (gsc?.ok) R.push({ kind: 'gsc', title: 'Google Search Console (28 hari)', body_md: '', data: gsc });
   const seoDir = path.join(ROOT, 'workspace/marketing/seo'); const au = fs.existsSync(seoDir) ? fs.readdirSync(seoDir).filter((f) => /^audit-.*\.md$/.test(f)).sort().pop() : null;
   if (au) R.push({ kind: 'audit-seo', title: `Audit SEO ${au.replace(/^audit-|\.md$/g, '')}`, body_md: txt(path.join(seoDir, au)), data: {} });
+  const kpi = rd(path.join(ROOT, 'workspace/marketing/kpi/kpi-latest.json'), null); if (kpi?.kpis) { const { at: _at, ...stable } = kpi; R.push({ kind: 'kpi', title: 'KPI Marketing ' + kpi.asOfDay, body_md: '', data: stable }); } // tanpa 'at' agar sidik jari hanya berubah bila angka berubah
   // Cold reach tidak lagi laporan markdown: daftar email/WhatsApp ada di tabel marketing_outreach (lihat main).
   return R;
 }

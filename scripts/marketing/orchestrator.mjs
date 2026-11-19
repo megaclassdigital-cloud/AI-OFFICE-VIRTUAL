@@ -104,6 +104,15 @@ async function tick() {
       else if (/baru: [1-9]|laporan berubah: [a-z]/.test(r.stdout)) log('sinkron admin: ' + r.stdout.trim().split('\n')[0]);
     }
   } catch (e) { log('sinkron admin galat: ' + e.message); }
+  // KPI lead dan traffic (target naik otomatis): tiap 30 menit, KODE tanpa LLM; hasilnya ikut dikirim ke admin situs oleh db-sync.
+  try {
+    if (!st.lastKpiMs || now.getTime() - st.lastKpiMs > 30 * 60e3) {
+      st.lastKpiMs = now.getTime(); save(st);
+      const r = withActivity(ROOT, 'Leads Analyst', 'Menghitung KPI lead dan traffic', () => spawnSync(process.execPath, ['scripts/marketing/kpi.mjs', 'tick'], { cwd: ROOT, encoding: 'utf8', timeout: 90_000 }));
+      if (r.status !== 0) log('KPI gagal: ' + String(r.stderr || '').trim().split('\n')[0].slice(0, 160));
+      else if (/"raises": \[\s*\{/.test(r.stdout || '') && !st.kpiRaiseLogged) { st.kpiRaiseLogged = true; save(st); log('KPI: ada target yang naik otomatis (lihat tab KPI di admin)'); }
+    }
+  } catch (e) { log('KPI galat: ' + e.message); }
   // Laporan XLSX+PDF ke WhatsApp tujuan yang diatur admin (harian pada jam yang diatur, atau tombol "Kirim sekarang"): tiap 10 menit, hanya bila jatuh tempo dan RAM cukup.
   try {
     if ((!st.lastReportMs || now.getTime() - st.lastReportMs > 10 * 60e3) && os.freemem() / 1048576 > 600) {
