@@ -12,7 +12,7 @@ const db = [
   { nama: 'D', website: 'https://d.id', kontak: { email: ['noreply@d.id'] } },
   { nama: 'E', website: 'https://e.id', kontak: { email: ['logo@2x.png'] } },
 ];
-const body = 'Saya Farrel dari Mega Class Digital. Situs klinik Anda belum nyaman dibuka di ponsel, jadi calon pasien mudah pergi. Kami membuat website custom dan sistem booking online yang cepat di ponsel. Kalau tertarik, balas email ini atau chat WhatsApp saya.';
+const body = 'Di situs Klinik A, pasien yang mau booking harus chat WhatsApp dulu, tidak ada pilihan tanggal dan jam. Akibatnya yang mencari jadwal malam hari sering berhenti di situ. Saya Farrel dari Mega Class Digital, kami membuat website custom dan sistem booking online untuk klinik dan usaha lokal. Siapa yang sekarang mengurus website Klinik A?';
 const draft = (to) => ({ to, subject: 'Situs klinik di ponsel', body, temuan: 'situs tidak mobile friendly di halaman utama', nama: 'Klinik A' });
 
 describe('email-lane', () => {
@@ -48,7 +48,7 @@ describe('email-lane', () => {
   it('intake tahap 2: alamat yang sudah dihubungi boleh, subjek wajib beda, tanpa temuan', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elane2-')); const f = path.join(dir, 'd.json');
     fs.writeFileSync(path.join(dir, 'queue.jsonl'), JSON.stringify({ to: 'info@a.id', subject: 'Situs klinik di ponsel', body, temuan: 'situs tidak mobile friendly', nama: 'Klinik A', status: 'terkirim', sentAt: 'x', verifiedAt: 'v' }) + '\n');
-    const fu = 'Saya Farrel dari Mega Class Digital. Kemarin saya menulis soal situs klinik Anda di ponsel. Kami bisa membuat website custom dan booking online yang ringan. Kalau berkenan, balas email ini atau chat WhatsApp saya.';
+    const fu = 'Satu hal lagi di situs Klinik A: halaman layanannya tidak menampilkan harga, jadi calon pasien harus bertanya dulu. Kami di Mega Class Digital biasa membuat halaman layanan dan booking custom yang langsung menampilkan harga dan jadwal. Apakah pemilik klinik yang memegang keputusan soal website?';
     fs.writeFileSync(f, JSON.stringify({ drafts: [{ to: 'info@a.id', subject: 'Situs klinik di ponsel', body: fu }] }));
     const same = intake({ draftFile: f, emailDir: dir, suppressionFile: path.join(dir, 'none.json'), allowed: ['info@a.id'], tahap: 2 }); expect(same.rejected[0].alasan).toMatch(/beda/);
     fs.writeFileSync(f, JSON.stringify({ drafts: [{ to: 'info@a.id', subject: 'Menyambung soal situs klinik', body: fu }] }));

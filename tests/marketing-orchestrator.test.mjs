@@ -14,7 +14,7 @@ test('ada topik: tulis artikel', () => {
   assert.equal(d.task, 'write-article');
   assert.equal(d.agent, 'Copywriter Artikel');
 });
-test('kuota harian: menunggu', () => assert.equal(decideNext({ weeklyPlan: isoWeek(now), siteAuditWeek: isoWeek(now), day: '2026-11-17', articlesToday: 2 }, ok).code, 'kuota'));
+test('kuota harian: menunggu', () => assert.equal(decideNext({ weeklyPlan: isoWeek(now), siteAuditWeek: isoWeek(now), day: '2026-11-17', articlesToday: 6 }, ok).code, 'kuota'));
 test('penanda TOPIK dibaca kode', () => assert.equal(applyResult({}, 'research-topic', { now }, 'TOPIK: Biaya website UMKM 2026\nalasan').pendingTopic, 'Biaya website UMKM 2026'));
 test('tanpa penanda TOPIK: tidak ada topik', () => assert.equal(applyResult({}, 'research-topic', { now }, 'saya bingung').pendingTopic, null));
 test('draf tanpa penanda tidak dihitung berhasil', () => {

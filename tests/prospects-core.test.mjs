@@ -6,7 +6,7 @@ import { consolidate, normalizeWa, pickNext, readyCount, validateDraft } from '.
 import { intake, shouldStart } from '../scripts/marketing/coldreach-lane.mjs';
 
 const ok = (o = {}) => ({ nama: 'Klinik Cantik Sari', kategori: 'klinik', kota: 'Tangerang', whatsapp: '0812-3456-7890', website: null, temuan: 'Belum punya website, hanya Instagram dengan link kosong.', sumberUrl: 'https://instagram.com/kliniksari', source: 'web',
-  pesanPertama: 'Selamat siang, saya Farrel dari Mega Class Digital. Saya lihat Klinik Cantik Sari belum punya website sendiri, hanya Instagram. Boleh saya kirim contoh halaman klinik yang ringan dibuka di ponsel?', ...o });
+  pesanPertama: 'Siang Bu, saya Farrel dari Mega Class Digital. Klinik Cantik Sari sejauh ini hanya punya Instagram dan belum ada website sendiri. Sekarang pasien baru menemukan jadwal praktiknya dari mana ya?', ...o });
 
 describe('prospek: nomor dan validasi', () => {
   it('menormalkan nomor Indonesia', () => {
@@ -15,7 +15,7 @@ describe('prospek: nomor dan validasi', () => {
   });
   it('menerima draf sah dan menolak yang cacat dengan alasan', () => {
     const r = validateDraft({ prospects: [ok(), ok({ nama: 'Bengkel B', whatsapp: '021555' }), ok({ whatsapp: '081299998888', pesanPertama: 'Halo Kak, mau tawarkan website murah untuk bisnis Kakak ya, cek https://x.co sekarang juga.' }), ok({ whatsapp: '081277776666', temuan: 'bagus' })] });
-    expect(r.accepted).toHaveLength(1); expect(r.accepted[0].wa).toBe('6281234567890'); expect(r.rejected.map((x) => x.alasan).join('|')).toMatch(/nomor WhatsApp tidak valid.*(tautan|60-320).*temuan terlalu pendek/s);
+    expect(r.accepted).toHaveLength(1); expect(r.accepted[0].wa).toBe('6281234567890'); expect(r.rejected.map((x) => x.alasan).join('|')).toMatch(/nomor WhatsApp tidak valid.*temuan terlalu pendek/s);
   });
   it('menolak duplikat dan nomor di daftar tolak', () => {
     const e = [{ wa: '6281234567890' }];

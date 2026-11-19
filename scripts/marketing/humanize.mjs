@@ -85,6 +85,13 @@ export function humanize(md) {
 }
 
 // Aturan penulisan yang disisipkan ke tugas penulis dan verifikator (pencegahan lebih murah daripada perbaikan).
+/**
+ * Pola yang membuat pesan outreach terbaca seperti chatbot/penjual massal (dievaluasi dari sisi penerima, 19 Nov 2026):
+ * menawarkan bantuan tanpa alasan, minta izin berlebihan, memuji dulu, dan jargon pemasaran. Dipakai validator email dan WhatsApp.
+ */
+export const SERVILE_RE = /(mau (saya|kami|aku) bantu|boleh (saya|kami|aku) (bantu|kirim|tawarkan|share|bagikan|jelaskan|tunjukkan|perlihatkan|berikan|sampaikan)|ada yang bisa (saya|kami) bantu|izin(kan)? (saya|kami)|apakah (anda|bapak|ibu|kakak) (berminat|tertarik)|kalau (berminat|tertarik)|semoga email ini|mohon maaf (mengganggu|atas gangguan)|perkenalkan,? nama saya|salam kenal|saya (ingin|mau) menawarkan|kami menawarkan|(saya|kami) bisa (bantu|bikin|buat|perbaiki|tambah|siapkan|setup)|(bisa|boleh) (saya|kami) (bantu|setup|buatkan|bikinkan)|tertarik (coba|untuk)|siap dimulai|mau (lihat|coba|dicoba|saya))/i;
+export const FLATTERY_RE = /(keren|bagus banget|mantap|luar biasa|impresif|salut|kagum|sangat menarik|rapi banget|profesional banget)/i;
+export const JARGON_RE = /(conversion|konversi|online presence|optimalkan|optimasi bisnis|tingkatkan (omzet|penjualan|bisnis)|solusi (digital|terbaik|terpadu)|go digital|branding|engagement|brand awareness|leverage|growth)/i;
 export const ANTI_SLOP_RULES = [
   'GAYA TULIS (anti AI-slop, wajib):',
   '- Jangan pakai em dash (—) atau en dash (–) sebagai jeda kalimat; pakai titik atau koma. Rentang angka: "1-2 minggu", "Rp 1 juta sampai Rp 5 juta".',

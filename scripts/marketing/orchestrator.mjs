@@ -11,6 +11,7 @@ import { readGuidelines, saveReply } from './guidelines.mjs';
 import { writeReport as writeColdReport } from './coldreach-report.mjs';
 import { dayKey } from './coldreach-core.mjs';
 import { tickEmailLane } from './email-lane.mjs';
+import { withActivity } from './activity.mjs';
 import { tickLane, KOTA, KATEGORI } from './coldreach-lane.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -57,7 +58,7 @@ async function tick() {
     const wibHour = new Date(now.getTime() + 420 * 60000).getUTCHours(); const today = dayKey(now.getTime(), 420);
     if (wibHour >= 7 && st.lastGsc !== today && os.freemem() / 1048576 >= 700) {
       st.lastGsc = today; save(st);
-      const r = spawnSync(process.execPath, ['scripts/marketing/gsc.mjs', 'fetch'], { cwd: ROOT, encoding: 'utf8', timeout: 150_000 });
+      const r = withActivity(ROOT, 'Leads Analyst', 'Membaca Google Search Console', () => spawnSync(process.execPath, ['scripts/marketing/gsc.mjs', 'fetch'], { cwd: ROOT, encoding: 'utf8', timeout: 150_000 }));
       let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
       log(o.ok ? `GSC dibaca: ${o.totals?.clicks ?? '?'} klik, ${o.totals?.impressions ?? '?'} tayangan (28 hari)` : `GSC belum terbaca: ${o.note ?? o.galat ?? 'tidak ada keluaran'}`);
     }
@@ -69,7 +70,7 @@ async function tick() {
     if (wibHour >= 7 && wibHour < 23 && !st.mapsBlocked && (st.mapsToday ?? 0) < 3 && (!st.mapsLastMs || now.getTime() - st.mapsLastMs > 2 * 3600e3) && os.freemem() / 1048576 >= 700) {
       const n = st.mapsRuns ?? 0; const kueri = `${KATEGORI[n % KATEGORI.length]} di ${KOTA[Math.floor(n / KATEGORI.length) % KOTA.length]}`;
       st.mapsRuns = n + 1; st.mapsToday = (st.mapsToday ?? 0) + 1; st.mapsLastMs = now.getTime(); save(st);
-      const r = spawnSync(process.execPath, ['scripts/marketing/maps-scrape.mjs', 'search', kueri, '--max', '15'], { cwd: ROOT, encoding: 'utf8', timeout: 600_000 });
+      const r = withActivity(ROOT, 'Konsolidator Prospek', `Mengumpulkan database Maps: ${kueri}`, () => spawnSync(process.execPath, ['scripts/marketing/maps-scrape.mjs', 'search', kueri, '--max', '15'], { cwd: ROOT, encoding: 'utf8', timeout: 600_000 }));
       let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
       if (o.diblokir) { st.mapsBlocked = true; save(st); }
       log(`database Maps "${kueri}": ${o.tersimpan ?? '?'} tersimpan${o.diblokir ? ' (DIBLOKIR, berhenti hari ini)' : ''}${o.catatan ? ' - ' + o.catatan : ''}${o.galat ? ' - ' + o.galat : ''}`);
@@ -78,7 +79,7 @@ async function tick() {
   // Pengirim email Outlook (KODE): hanya jalan bila sudah login OAuth; aturan adaptif, jendela, dan tombol admin ditegakkan di email-send.mjs. Maksimal satu email per tick.
   try {
     if (fs.existsSync(path.join(DIR, 'email', 'token.json')) || fs.existsSync(path.join(DIR, 'email', 'state.json'))) {
-      const r = spawnSync(process.execPath, ['scripts/marketing/email-send.mjs', 'send-due'], { cwd: ROOT, encoding: 'utf8', timeout: 420_000 }); // Outlook web bisa 3 menit (halaman lambat + verifikasi Item Terkirim); timeout pendek memotong di tengah dan meninggalkan Draf
+      const r = withActivity(ROOT, 'Prospek Email Luar Negeri', 'Memeriksa jadwal dan mengirim email', () => spawnSync(process.execPath, ['scripts/marketing/email-send.mjs', 'send-due'], { cwd: ROOT, encoding: 'utf8', timeout: 420_000 })); // Outlook web bisa 3 menit (halaman lambat + verifikasi Item Terkirim); timeout pendek memotong di tengah dan meninggalkan Draf
       let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
       if (o.terkirim) log('email terkirim (1)'); else if (/^cek-harian/.test(o.kode ?? '')) log(`email ${o.kode}${o.detail ? ': ' + String(o.detail).slice(0, 120) : ''}`); else if (o.hasil && o.hasil !== 'ok') log(`email gagal: ${o.hasil} ${String(o.detail ?? '').slice(0, 120)}`);
     }
@@ -89,7 +90,7 @@ async function tick() {
     const pending = fs.existsSync(qf) && fs.readFileSync(qf, 'utf8').split('\n').filter(Boolean).some((l) => { try { const q = JSON.parse(l); return q.status === 'terkirim' && !q.replied && now.getTime() - Date.parse(q.sentAt) < 14 * 86400e3; } catch { return false; } });
     if (pending && hourWib >= 6 && hourWib < 21 && os.freemem() / 1048576 >= 900 && (!st.lastReconcileMs || now.getTime() - st.lastReconcileMs > 3 * 3600e3)) {
       st.lastReconcileMs = now.getTime(); save(st);
-      const r = spawnSync(process.execPath, ['scripts/marketing/email-send.mjs', 'reconcile'], { cwd: ROOT, encoding: 'utf8', timeout: 400_000 });
+      const r = withActivity(ROOT, 'Prospek Email Luar Negeri', 'Memeriksa kotak surat Outlook', () => spawnSync(process.execPath, ['scripts/marketing/email-send.mjs', 'reconcile'], { cwd: ROOT, encoding: 'utf8', timeout: 400_000 }));
       let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
       log(o.ok ? `cek kotak surat: ${o.dicek ?? 0} dicek, ${o.terbukti ?? 0} terbukti terkirim, ${o.balasanBaru ?? 0} balasan baru` : `cek kotak surat gagal: ${String(o.detail ?? r.stderr ?? '').slice(0, 120)}`);
     }
@@ -98,7 +99,7 @@ async function tick() {
   try {
     if (!st.lastSyncMs || now.getTime() - st.lastSyncMs > 10 * 60e3) {
       st.lastSyncMs = now.getTime(); save(st);
-      const r = spawnSync(process.execPath, ['scripts/marketing/db-sync.mjs'], { cwd: ROOT, encoding: 'utf8', timeout: 90_000 });
+      const r = withActivity(ROOT, 'Marketing Manager', 'Menyinkronkan laporan ke admin situs', () => spawnSync(process.execPath, ['scripts/marketing/db-sync.mjs'], { cwd: ROOT, encoding: 'utf8', timeout: 90_000 }));
       if (r.status !== 0) log('sinkron admin gagal: ' + String(r.stderr || r.stdout || '').trim().split('\n')[0].slice(0, 160));
       else if (/baru: [1-9]|laporan berubah: [a-z]/.test(r.stdout)) log('sinkron admin: ' + r.stdout.trim().split('\n')[0]);
     }

@@ -26,6 +26,18 @@ export function pickEmailCandidates(db, queue = [], suppression = [], n = 4) {
   return out;
 }
 
+/**
+ * Aturan email dingin dari sudut PENERIMA (pemilik usaha lokal yang tidak kenal pengirim). Draf lama gagal karena: terlalu panjang, memuji dulu, klaim umum
+ * ("banyak calon pasien...", "tingkatkan conversion"), menawarkan bantuan, dan tanpa pertanyaan nyata yang bisa dijawab satu kalimat.
+ */
+export const EMAIL_RULES = [
+  'ATURAN EMAIL (bayangkan kamu pemilik usaha yang menerima email ini dari orang asing; apakah kamu membalas?):',
+  '- SUBJEK 6-45 karakter, huruf kecil biasa seperti email antar kolega, menyebut hal spesifik milik mereka (mis. "booking online di Dream Dermis", "jam buka di Google Maps"). Tanpa nama Mega Class Digital, tanpa tanda tanya, tanpa "Re:"/"Fwd:".',
+  '- ISI 250-800 karakter (sekitar 40-110 kata), 3 sampai 5 kalimat, tanpa sapaan massal ("Halo tim X"). Susunan: (1) pengamatan spesifik yang benar-benar kamu lihat di situs mereka, dinyatakan datar sebagai fakta; (2) satu kalimat akibatnya bagi MEREKA, konkret (mis. "pasien yang mau booking malam hari tidak punya jalan selain menunggu balasan WhatsApp"), bukan klaim umum; (3) satu kalimat siapa kamu: "Saya Farrel dari Mega Class Digital, kami membuat [website custom / sistem booking / SEO] untuk usaha lokal"; (4) SATU pertanyaan pendek yang bisa dijawab satu kalimat, tentang situasi mereka (mis. "Siapa yang sekarang mengurus website Dream Dermis?" atau "Kalau saya buatkan satu halaman contoh booking untuk Dream Dermis, mau Anda lihat?").',
+  '- Tepat SATU tanda tanya di seluruh isi. TANPA pujian pembuka ("situs Anda bagus/keren"), TANPA "mau saya bantu", "boleh saya kirim", "perkenalkan nama saya", "semoga email ini", TANPA jargon (conversion, online presence, optimalkan, solusi digital), TANPA klaim hasil atau angka yang tidak ada di situs mereka.',
+  '- TANPA tautan di isi, TANPA tanda tangan (kode menambahkan nama, website, dan WhatsApp), TANPA "balas STOP", TANPA kata promo/diskon/gratis/dijamin. Tiap email berbeda susunan dan pembukanya, bukan templat yang diganti nama.',
+].join('\n');
+
 export function emailTask({ draftPath, candidates }) {
   return {
     title: `Tulis ${candidates.length} draf email cold outreach`,
@@ -33,11 +45,8 @@ export function emailTask({ draftPath, candidates }) {
       'KANDIDAT DARI DATABASE INTERNAL (kode sudah memilih; alamat email berasal dari situs/profil publik bisnis itu sendiri). Hanya mereka; jangan menambah alamat lain:',
       ...candidates.map((c, i) => `${i + 1}. ${c.nama} | ${c.kategori} | ${c.kota} | email ${c.email} | situs: ${c.website ?? 'tidak ada'}${c.personil.length ? ' | personil: ' + c.personil.join(', ') : ''}`),
       'Untuk tiap kandidat: BUKA situsnya (node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs open <url>), temukan SATU masalah spesifik yang benar-benar kamu lihat (mis. "situs tidak nyaman dibuka di ponsel", "tidak ada tombol booking online", "belum ada halaman layanan"), lalu tulis email pertamanya. Tanpa situs: lewati kandidatnya.',
-      'ATURAN EMAIL: subjek 8-70 karakter, spesifik dan jujur (jangan "Re:"/"Fwd:", jangan huruf kapital semua); isi 200-900 karakter, bahasa Indonesia sopan dan langsung ke inti.',
-      'ISI WAJIB: (1) satu kalimat temuan spesifik yang benar-benar kamu lihat di situsnya; (2) perkenalkan diri sebagai Farrel dari Mega Class Digital dan SEBUT nama "Mega Class Digital" di isi; (3) tawaran konkret, pilih yang paling cocok dengan temuan: website custom yang cepat di ponsel, sistem booking atau pemesanan online, optimasi SEO, landing page; (4) satu ajakan jelas: balas email ini atau chat WhatsApp (nomor ada di tanda tangan). TANPA tautan di isi, TANPA tanda tangan (kode menambahkannya), TANPA baris "balas STOP", TANPA kata promo/diskon/gratis/dijamin.',
-      'Setiap email harus berbeda isi dan susunannya, bukan templat yang diganti nama.',
+      EMAIL_RULES,
       ANTI_SLOP_RULES,
-      'Tambahan untuk email: tanpa tanda seru, tanpa tanda kutip lengkung, tanpa elipsis, tanpa butir dan huruf tebal. Tulis seperti orang yang mengetik sendiri ke satu pemilik usaha.',
       `Tulis berkas ${draftPath} (UTF-8): {"drafts":[{"to":"<email kandidat>","subject","body","temuan":"<temuan spesifik, min 20 karakter>","nama":"<nama bisnis>"}]}.`,
       'BACA ULANG berkasnya, lalu panggil done sekali. KODE memvalidasi dan membuang yang tidak sah; kamu tidak mengirim apa pun.',
     ].join('\n'),
@@ -51,7 +60,7 @@ export function followUpTask({ draftPath, items }) {
     description: [
       'Email pertama berikut sudah terkirim dan terbukti ada di kotak surat, tetapi belum ada balasan dan penerima belum menghubungi lewat WhatsApp. Tulis SATU follow up singkat untuk tiap alamat. Hanya alamat ini.',
       ...items.map((q, i) => `${i + 1}. ${q.to} | ${q.nama ?? ''} | subjek awal: ${q.subject} | temuan awal: ${q.temuan ?? ''} | isi awal: ${String(q.body).replace(/\s+/g, ' ').slice(0, 400)}`),
-      'ATURAN: subjek 8-70 karakter, BEDA dari subjek awal dan tanpa "Re:"/"Fwd:"; isi 100-700 karakter. Sebut "Mega Class Digital", ingatkan SATU hal dari email awal dengan kalimat baru (bukan salinan), tawarkan satu hal konkret (website custom, booking online, sistem, SEO), dan tutup dengan satu ajakan: balas email ini atau chat WhatsApp. Nada ramah dan tidak menuntut; jangan menyalahkan karena belum membalas. TANPA tautan, TANPA tanda tangan (kode menambahkannya), TANPA "balas STOP".',
+      'ATURAN FOLLOW UP: subjek 6-45 karakter dan BEDA dari subjek awal; isi 80-500 karakter, 2 sampai 4 kalimat. Bawa SUDUT BARU yang belum ada di email pertama (mis. satu pengamatan lain di situs mereka, atau satu contoh konkret apa yang akan berubah bagi pelanggan mereka), sebut "Mega Class Digital" dan satu tawaran konkret (website custom, booking online, sistem, SEO), lalu tutup dengan SATU pertanyaan pendek. DILARANG kalimat "sekadar mengingatkan", "menindaklanjuti email kemarin", "apakah sudah membaca". Jangan menyalahkan karena belum membalas. Aturan lain sama dengan email pertama: tanpa pujian, tanpa "mau saya bantu", tanpa jargon, tanpa tautan, tanpa tanda tangan, tanpa "balas STOP", tepat satu tanda tanya.',
       ANTI_SLOP_RULES,
       `Tulis berkas ${draftPath} (UTF-8): {"drafts":[{"to":"<alamat>","subject","body","nama":"<nama bisnis>"}]}. BACA ULANG berkasnya, lalu panggil done sekali. KODE memvalidasi dan membuang yang tidak sah; kamu tidak mengirim apa pun.`,
     ].join('\n'),

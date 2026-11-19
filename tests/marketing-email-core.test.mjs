@@ -46,18 +46,21 @@ describe('email-core', () => {
     expect(canSendEmailNow({ ...base, slots: [WIB('2026-11-30', 14)] }).code).toBe('belum-giliran');
   });
   it('validateEmailDraft', () => {
-    const body = 'Saya Farrel dari Mega Class Digital. Situs klinik Anda belum nyaman dibuka di ponsel, jadi calon pasien mudah pergi. Kami membuat website custom dan sistem booking online yang cepat di ponsel. Kalau tertarik, balas email ini atau chat WhatsApp saya.';
+    const body = 'Di situs Klinik A, pasien yang mau booking harus chat WhatsApp dulu, tidak ada pilihan tanggal dan jam. Akibatnya yang mencari jadwal malam hari sering berhenti di situ. Saya Farrel dari Mega Class Digital, kami membuat website custom dan sistem booking online untuk klinik dan usaha lokal. Siapa yang sekarang mengurus website Klinik A?';
     const d = { to: 'x@klinik.id', subject: 'Situs klinik di ponsel', body, temuan: 'situs tidak mobile friendly di halaman utama' };
     expect(validateEmailDraft(d).ok).toBe(true);
     expect(validateEmailDraft({ ...d, body: body + ' https://x.id' }).ok).toBe(false);
     expect(validateEmailDraft({ ...d, body: body.replace('Mega Class Digital', 'kami') }).ok).toBe(false); // wajib menyebut merek
-    expect(validateEmailDraft({ ...d, body: body.replace(/balas email ini atau chat WhatsApp/, 'kabari') }).ok).toBe(false); // wajib ajakan
-    expect(validateEmailDraft({ ...d, body: body.replace('Kalau tertarik,', 'Kalau tertarik!') }).ok).toBe(false); // tanda khas AI
+    expect(validateEmailDraft({ ...d, body: body.replace('?', '.') }).ok).toBe(false); // wajib tepat satu pertanyaan
+    expect(validateEmailDraft({ ...d, body: 'Situs Anda keren banget. ' + body }).ok).toBe(false); // pujian pembuka
+    expect(validateEmailDraft({ ...d, body: body.replace('Siapa yang sekarang mengurus', 'Mau saya bantu mengurus') }).ok).toBe(false); // nada chatbot
+    expect(validateEmailDraft({ ...d, subject: 'Mega Class Digital untuk klinik' }).ok).toBe(false); // subjek bermerek
+    expect(validateEmailDraft({ ...d, body: body.replace('di situ.', 'di situ!') }).ok).toBe(false); // tanda khas AI
     expect(validateEmailDraft(d, { suppression: ['x@klinik.id'] }).ok).toBe(false);
     expect(validateEmailDraft({ ...d, subject: 'Re: halo semua' }).ok).toBe(false);
-    const tanpaTawaran = 'Saya Farrel dari Mega Class Digital. Kemarin saya sempat menulis soal klinik Anda dan ingin memastikan pesannya sampai. Kalau ada waktu, balas email ini dengan satu kata saja supaya saya tahu sudah terbaca.';
+    const tanpaTawaran = 'Saya Farrel dari Mega Class Digital. Kemarin saya sempat menulis soal klinik Anda dan ingin memastikan pesannya sampai. Apakah ada orang lain yang sebaiknya saya hubungi mengenai hal ini?';
     expect(validateEmailDraft({ ...d, body: tanpaTawaran }, { tahap: 2 }).ok).toBe(false); // tanpa tawaran
-    expect(validateEmailDraft({ ...d, body: body.slice(0, 260) + ' balas' }, { tahap: 2, existing: ['x@klinik.id'] }).ok).toBe(true); // tahap 2 boleh ke alamat yang sudah dihubungi
+    expect(validateEmailDraft({ ...d, body: body }, { tahap: 2, existing: ['x@klinik.id'] }).ok).toBe(true); // tahap 2 boleh ke alamat yang sudah dihubungi
   });
   it('composeBody menambah tanda tangan bertaut website dan WhatsApp, tanpa STOP; classify Graph', () => {
     const out = composeBody('Isi', { tanda_tangan: 'Farrel, Mega Class', wa_nomor: '0898-7633-469' });

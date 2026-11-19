@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createBridge } from './bridge.mjs';
 import { createMultiBridge } from './multi-bridge.mjs';
 import { megaOverlayFor } from './mega-overlay.mjs';
+import { marketingOverlayFor, readActivity } from '../../scripts/marketing/activity.mjs';
 import { createTalk } from './talk.mjs';
 import { createMegaTalk } from './mega-talk.mjs';
 import { createInspector } from './inspect.mjs';
@@ -63,11 +64,13 @@ function megaOverlay(agent) {
   const st = rd('pipeline-state.json'); if (!st) return null;
   return megaOverlayFor(agent.name, st.jobs ?? [], rd('plan.json')?.items ?? [], Date.now(), { research: st.research, planning: st.planning });
 }
+// Pekerjaan Marketing yang dijalankan KODE (GSC, Maps, pengirim email, sinkron admin) tampil di meja agennya; dicatat orkestrator di activity.json.
+function marketingOverlay(agent) { return marketingOverlayFor(agent.name, readActivity(path.join(here, '..', '..')), Date.now()); }
 // EdukasiAI = bridge utama; Mega Class Digital (company terpisah, division 'mega') ikut tampil di ruangnya sendiri.
 export const bridge = createMultiBridge(
   createBridge({ base: PAPERCLIP, log: (m) => console.error(m) }),
   [createBridge({ base: PAPERCLIP, companyMatch: (n) => /^mega class digital$/i.test(n), division: 'mega', overlay: megaOverlay, log: () => {} }),
-    createBridge({ base: PAPERCLIP, companyMatch: (n) => /^marketing mega class digital$/i.test(n), division: 'marketing', log: () => {} })],
+    createBridge({ base: PAPERCLIP, companyMatch: (n) => /^marketing mega class digital$/i.test(n), division: 'marketing', overlay: marketingOverlay, log: () => {} })],
   { log: () => {} },
 );
 

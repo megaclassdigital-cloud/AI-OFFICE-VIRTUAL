@@ -1,6 +1,7 @@
 // prospects-core.mjs — daftar prospek cold reach (logika MURNI, dites). WhatsApp = ujung tombak: semua sumber (web/direktori/Instagram, email, LinkedIn) bermuara ke nomor WhatsApp.
 // Agen hanya MENGUSULKAN draf JSON; KODE yang memvalidasi, membuang duplikat/daftar tolak, dan menyimpan. Tidak ada pengiriman di sini.
 import crypto from 'node:crypto';
+import { SERVILE_RE, FLATTERY_RE, JARGON_RE } from './humanize.mjs';
 
 /** Normalisasi nomor Indonesia ke format 62xxxxxxxxxx; null bila bukan nomor seluler yang masuk akal. */
 export function normalizeWa(raw) {
@@ -17,7 +18,13 @@ const words = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').
 /** Murni: validasi pesan WhatsApp pertama. Profesional, singkat (cepat dibalas), sesuai hasil riset, tidak monoton. Mengembalikan alasan penolakan atau null. */
 export function validateWaMessage(pesan, { nama = '', temuan = '', others = [] } = {}) {
   const p = String(pesan ?? '').trim();
-  if (p.length < 60 || p.length > 320) return 'pesanPertama harus 60-320 karakter (singkat supaya dibalas)';
+  if (p.length < 70 || p.length > 300) return 'pesanPertama harus 70-300 karakter (60-320 terlalu panjang untuk chat pertama; singkat supaya dibalas)';
+  if (SERVILE_RE.test(p)) return 'nada chatbot/pelayan ("mau saya bantu", "boleh saya kirim", "salam kenal"): sampaikan pengamatan, bukan menawarkan bantuan';
+  if (FLATTERY_RE.test(p)) return 'jangan membuka dengan pujian (terbaca pesan massal)';
+  if (JARGON_RE.test(p)) return 'jargon pemasaran (conversion, online presence, optimalkan, solusi): pakai bahasa pemilik usaha';
+  if ((p.match(/\?/g) ?? []).length !== 1) return 'harus tepat SATU pertanyaan ringan tentang situasi mereka';
+  if (!/^(selamat (pagi|siang|sore|malam)|pagi|siang|sore|malam|permisi|pak|bu|bapak|ibu)[ ,]/i.test(p)) return 'mulai dengan salam waktu dan sapaan hormat ("Siang Pak", "Selamat pagi Bu"), bukan nama pengirim atau "Halo"';
+  if (!/farrel/i.test(p)) return 'pesan wajib menyebut siapa pengirim (Farrel) karena penerima tidak mengenal nomor ini';
   if (/https?:\/\/\S+/i.test(p)) return 'pesanPertama tidak boleh memuat tautan (risiko diblokir)';
   if (/[—–…“”‘’!]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(p)) return 'tanda baca khas AI (tanda seru, em dash, elipsis, kutip lengkung, emoji)';
   if (/\bstop\b/i.test(p)) return 'tanpa "balas STOP" (terlihat seperti pesan massal)';
@@ -74,12 +81,11 @@ export function consolidate(records) {
 }
 
 export const WA_MESSAGE_RULES = [
-  'PESAN PERTAMA (chat WhatsApp, 60-320 karakter, dibaca di ponsel): profesional, hangat, langsung ke inti, dan HARUS bisa dibalas dengan satu kalimat pendek.',
-  '- Perkenalkan diri singkat: Farrel dari Mega Class Digital (sebut persis "Mega Class Digital").',
-  '- Sebut SATU hal spesifik yang benar-benar kamu lihat tentang bisnis itu (isi kolom temuan), pakai kata-kata dari temuan itu, dan sebut nama bisnisnya atau orangnya bila ada.',
-  '- Tawarkan SATU hal konkret yang nyambung ke temuan itu (mis. halaman booking online, website yang cepat di ponsel, tampil di pencarian Google), lalu tutup dengan satu pertanyaan mudah dijawab ("Boleh saya kirim contohnya?").',
-  '- Tiap pesan HARUS berbeda pembuka, urutan, dan penutup dari pesan lain di daftar; sesuaikan nada dengan jenis usahanya (klinik lebih formal, kafe lebih santai).',
-  '- DILARANG: emoji, tanda seru, em dash, kutip lengkung, tautan, "balas STOP", pembuka "Halo!", kata "solusi terbaik", "di era digital", janji hasil, dan kalimat promosi massal.',
+  'PESAN PERTAMA WHATSAPP. Kamu BUKAN chatbot layanan pelanggan yang menawarkan bantuan; kamu pemasar yang membuka percakapan dengan pemilik usaha yang tidak mengenal nomor ini. Bayangkan kamu penerimanya: yang kamu pikirkan "siapa ini, kenapa menghubungi saya, apa maunya, perlu dibalas tidak". Pesan harus menjawab tiga hal itu dalam 2 sampai 3 kalimat (70-300 karakter) dan membuat satu jawaban pendek terasa mudah dan wajar.',
+  'SUSUNAN: mulai dengan salam waktu dan sapaan hormat ("Siang Pak", "Selamat pagi Bu"; "Halo" dan nama pengirim di awal dilarang), lalu (1) siapa kamu dalam satu klausa: "Saya Farrel dari Mega Class Digital" (kami membuat website dan sistem booking untuk usaha lokal; sebut hanya bila muat); (2) SATU pengamatan spesifik dan netral yang benar-benar kamu lihat (dari kolom temuan), dinyatakan sebagai fakta, mis. "info layanan Subur Oto di Google cuma satu halaman dan belum ada contoh hasil kerja"; (3) SATU pertanyaan pendek tentang situasi MEREKA yang pemiliknya tahu jawabannya tanpa berpikir, mis. "Sekarang yang tanya harga cat ulang dijawab lewat WhatsApp satu per satu ya?" atau "Siapa yang pegang website-nya sekarang?". Pertanyaan itu pembuka percakapan, bukan penawaran.',
+  'CONTOH ARAH YANG BENAR (jangan disalin, tulis ulang untuk tiap target): "Siang Pak, saya Farrel dari Mega Class Digital. Saya cek Subur Oto di Google, info layanannya masih satu halaman dan belum ada contoh hasil kerja. Sekarang yang tanya harga cat ulang dijawab lewat WhatsApp satu per satu ya?"',
+  'CONTOH YANG SALAH (inilah pesan lama kita): "Halo! Website kalian keren banget... Mau saya bantu bikin booking online? Balas STOP kalau tidak berkenan" (memuji dulu, menawarkan bantuan seperti bot, minta izin, emoji, jalan keluar STOP terbaca siaran massal).',
+  'ATURAN KERAS: tepat SATU tanda tanya; tanpa pujian pembuka ("keren", "bagus banget"); tanpa "mau saya bantu", "boleh saya kirim", "salam kenal", "perkenalkan"; tanpa jargon (conversion, online presence, optimalkan, solusi); tanpa emoji, tanda seru, em dash, kutip lengkung, tautan, "balas STOP"; tanpa janji hasil atau angka yang tidak ada di temuan. Sapa dengan "Pak/Bu" atau nama usaha, nada mengikuti jenis usaha (klinik lebih formal, bengkel dan kafe lebih santai). Tiap pesan HARUS berbeda pembuka, urutan, dan penutup dari pesan lain di daftar.',
 ].join('\n');
 
 /** Tugas tulis ulang pesan lama yang tidak lolos aturan baru. items = [{id,nama,kategori,kota,temuan,website,pesanLama}] */

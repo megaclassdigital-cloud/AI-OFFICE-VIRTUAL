@@ -1,4 +1,4 @@
-import { FILLERS, fixPunctuation } from './humanize.mjs';
+import { FILLERS, fixPunctuation, SERVILE_RE, FLATTERY_RE, JARGON_RE } from './humanize.mjs';
 // email-core.mjs — logika MURNI pengiriman email cold (dites). Tidak mengirim apa pun.
 // Prinsip: batas harian naik bertahap (pemanasan), waktu kirim diacak tiap hari, dan batas TURUN otomatis bila ada tanda diblokir/ditahan (adaptif).
 // Pengaturan owner dari admin (outreach-settings.json) hanya boleh menurunkan batas atau mematikan, tidak pernah menaikkan di atas tangga pemanasan.
@@ -84,8 +84,10 @@ export function validateEmailDraft(d, { suppression = [], existing = [], tahap =
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) return { ok: false, alasan: 'alamat tujuan tidak valid' };
   if (suppression.includes(to)) return { ok: false, alasan: 'ada di daftar tolak' };
   if (tahap === 1 && existing.includes(to)) return { ok: false, alasan: 'sudah pernah dihubungi' };
-  if (subject.length < 8 || subject.length > 70) return { ok: false, alasan: 'subjek harus 8-70 karakter' };
-  const [lo, hi] = tahap === 2 ? [100, 700] : [200, 900];
+  if (subject.length < 6 || subject.length > 45) return { ok: false, alasan: 'subjek harus 6-45 karakter (pendek seperti email biasa)' };
+  if (/mega class digital/i.test(subject)) return { ok: false, alasan: 'subjek tidak boleh memuat nama perusahaan pengirim (terbaca iklan)' };
+  if (/\?/.test(subject)) return { ok: false, alasan: 'subjek bukan pertanyaan (terbaca iklan)' };
+  const [lo, hi] = tahap === 2 ? [80, 500] : [250, 800];
   if (body.length < lo || body.length > hi) return { ok: false, alasan: `isi harus ${lo}-${hi} karakter` };
   if (/https?:\/\//i.test(body)) return { ok: false, alasan: 'isi tidak boleh memuat tautan (tautan hanya di tanda tangan yang ditambah kode)' };
   if (SPAM.test(subject + ' ' + body)) return { ok: false, alasan: 'memuat kata pemicu spam' };
@@ -94,7 +96,12 @@ export function validateEmailDraft(d, { suppression = [], existing = [], tahap =
   const low = (subject + ' ' + body).toLowerCase(); const filler = FILLERS.find((f) => low.includes(f)); if (filler) return { ok: false, alasan: `kata pengisi khas AI: "${filler}"` };
   if (!/mega class digital/i.test(body)) return { ok: false, alasan: 'isi wajib menyebut Mega Class Digital' };
   if (!/(website|situs|landing page|booking|sistem|aplikasi|seo|toko online|pemesanan)/i.test(body)) return { ok: false, alasan: 'isi wajib menyebut apa yang ditawarkan (website, booking, sistem, SEO, dst)' };
-  if (!/(balas|whatsapp|chat)/i.test(body)) return { ok: false, alasan: 'isi wajib memuat ajakan jelas (balas email atau chat WhatsApp)' };
+  if (SERVILE_RE.test(body)) return { ok: false, alasan: 'nada pelayan/chatbot ("mau saya bantu", "boleh saya kirim", "perkenalkan nama saya"): tulis sebagai orang yang menyampaikan pengamatan' };
+  if (FLATTERY_RE.test(body)) return { ok: false, alasan: 'jangan membuka dengan pujian (terbaca templat)' };
+  if (JARGON_RE.test(body)) return { ok: false, alasan: 'jargon pemasaran (conversion, online presence, optimalkan, solusi): pakai bahasa pemilik usaha' };
+  if (/^\s*(halo|hai|selamat (pagi|siang|sore|malam))\b[^\n]{0,30}(tim|team)\b/i.test(body)) return { ok: false, alasan: 'sapaan massal ("Halo tim X")' };
+  if ((body.match(/\?/g) ?? []).length !== 1) return { ok: false, alasan: 'harus tepat SATU pertanyaan jelas sebagai ajakan (bukan pernyataan "silakan balas")' };
+  if (tahap === 2 && /(follow ?up|menindaklanjuti|mengingatkan|sekadar|belum sempat|apakah sudah (membaca|menerima))/i.test(body)) return { ok: false, alasan: 'follow up harus membawa sudut baru, bukan "sekadar mengingatkan"' };
   if (tahap === 1 && !(d?.temuan && String(d.temuan).trim().length >= 20)) return { ok: false, alasan: 'temuan spesifik wajib (min 20 karakter)' };
   return { ok: true, alasan: null };
 }
