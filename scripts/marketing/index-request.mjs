@@ -36,16 +36,26 @@ const loadState = () => rd(STATE, { requests: {} });
 const saveState = (s) => { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(STATE, JSON.stringify(s, null, 1)); };
 const getSitemap = async () => parseSitemap(await fetch(`${SITE}/sitemap.xml`, { signal: AbortSignal.timeout(30000) }).then((r) => r.text()));
 
+/** Simpan tangkapan layar + teks saat alur gagal, supaya penyebabnya bisa ditelusuri tanpa menebak. */
+async function shot(b, name) {
+  try { const d = path.join(DIR, 'look'); fs.mkdirSync(d, { recursive: true }); await b.page.screenshot({ path: path.join(d, name + '.png') }); fs.writeFileSync(path.join(d, name + '.txt'), `URL: ${b.page.url()}\n\n${await b.page.evaluate(() => document.body?.innerText ?? '')}`); } catch { /* diagnosis opsional */ }
+}
+
 async function requestOne(b, url) {
-  const res = encodeURIComponent('sc-domain:megaclassdigital.com');
-  await b.page.goto(`https://search.google.com/search-console/inspect?resource_id=${res}&id=${encodeURIComponent(url)}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
-  await b.page.waitForTimeout(8000);
+  const res = encodeURIComponent('https://megaclassdigital.com/'); // properti Search Console kita bertipe URL-prefix (terbukti dari gsc.mjs fetch)
+  // Deep link inspect sudah 404: pakai kotak "Periksa URL apa pun" di atas halaman ringkasan properti.
+  await b.page.goto(`https://search.google.com/search-console?resource_id=${res}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await b.page.waitForTimeout(7000);
   if (/accounts\.google\.com/.test(b.page.url())) return { ok: false, note: 'sesi Google tidak valid' };
+  const box = b.page.getByRole('combobox', { name: /inspect|periksa/i }).or(b.page.getByRole('textbox', { name: /inspect|periksa/i })).or(b.page.getByRole('searchbox')).first();
+  if (!(await box.count())) { await shot(b, 'tanpa-kotak-periksa'); return { ok: false, note: 'kotak Periksa URL tidak ditemukan' }; }
+  await box.click({ timeout: 10000 }); await box.fill(url); await b.page.keyboard.press('Enter');
+  await b.page.waitForTimeout(12000);
   const btn = b.page.getByRole('button', { name: /request indexing|minta pengindeksan/i }).first();
   if (!(await btn.count())) {
     const t = await b.page.evaluate(() => document.body?.innerText ?? '');
     if (/URL is on Google|URL ada di Google/i.test(t) && !/Request indexing/i.test(t)) return { ok: true, note: 'sudah di Google' };
-    return { ok: false, note: 'tombol Minta pengindeksan tidak ditemukan' };
+    await shot(b, 'tanpa-tombol-indeks'); return { ok: false, note: 'tombol Minta pengindeksan tidak ditemukan' };
   }
   await btn.click({ timeout: 10000 });
   const done = b.page.getByText(/indexing requested|pengindeksan diminta|permintaan pengindeksan/i).first();

@@ -123,6 +123,15 @@ async function tick() {
       else if (r.status !== 0) log('indexing gagal: ' + String(r.stderr || r.stdout || '').trim().split('\n')[0].slice(0, 160));
     }
   } catch (e) { log('indexing galat: ' + e.message); }
+  // Audit Search Console menyeluruh (indexing, sitemap, tautan, crawl, CWV, pesan, performa per negara/perangkat): sekali sehari, lewat browser; temuan ke reports/seo.
+  try {
+    if ((!st.lastGscAuditMs || now.getTime() - st.lastGscAuditMs > 24 * 3600e3) && os.freemem() / 1048576 > 700) {
+      st.lastGscAuditMs = now.getTime(); save(st);
+      const r = withActivity(ROOT, 'SEO Specialist', 'Mengaudit Search Console (semua aspek)', () => spawnSync(process.execPath, ['scripts/marketing/gsc-audit.mjs', 'run'], { cwd: ROOT, encoding: 'utf8', timeout: 900_000 }));
+      if (r.status !== 0) log('audit GSC gagal: ' + String(r.stderr || r.stdout || '').trim().split('\n')[0].slice(0, 160));
+      else log('audit GSC: ' + String(r.stdout || '').replace(/\s+/g, ' ').slice(0, 160));
+    }
+  } catch (e) { log('audit GSC galat: ' + e.message); }
   // Laporan XLSX+PDF ke WhatsApp tujuan yang diatur admin (harian pada jam yang diatur, atau tombol "Kirim sekarang"): tiap 10 menit, hanya bila jatuh tempo dan RAM cukup.
   try {
     if ((!st.lastReportMs || now.getTime() - st.lastReportMs > 10 * 60e3) && os.freemem() / 1048576 > 600) {

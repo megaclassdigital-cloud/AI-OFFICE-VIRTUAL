@@ -40,3 +40,9 @@ Kamu builder proyek JARVIS (NADI Desktop; live install `C:\Users\Farrel\JARVIS`;
 - Jalankan `node scripts/marketing/wa-send.mjs status` di Agent Office dan pastikan `jembatanJarvis.status` = connected sebelum dan sesudah perubahanmu.
 - Jangan kirim pesan nyata ke prospek saat menguji. Pakai nomor owner sendiri untuk uji kirim.
 - Laporkan: file yang berubah, test yang lulus, dan hal yang belum terbukti.
+
+## Tambahan (19 Nov 2026): lead dari situs
+Tombol WhatsApp di situs megaclassdigital.com sekarang menambah kode di akhir pesan, mis. `(Ref: K7F3A)` (5 karakter huruf besar/angka). Itu satu-satunya bukti bahwa pengunjung benar-benar mengirim pesan, bukan sekadar klik.
+- Untuk SETIAP pesan masuk ke nomor owner dari nomor mana pun (bukan hanya prospek) yang teksnya mengandung pola `Ref: XXXXX` (regex `Ref:?\s*([A-HJ-NP-Z2-9]{5})`), tulis satu baris ke `workspace/marketing/coldreach/inbound.jsonl`: `{"at":"<ISO waktu pesan>","wa":"<nomor>","text":"<isi pesan>","kind":"situs"}`. Agent Office membacanya tiap 30 menit dan menandai klik itu sebagai lead aktual.
+- Perlakuan: ini calon pelanggan baru dari situs; laporkan ke owner seperti balasan prospek (tanpa balas otomatis).
+- Tes: kirim pesan dari nomor owner berisi `(Ref: ZZZZ9)`; pastikan satu baris muncul. Jangan menyimpan nomor atau isi pesan di tempat lain.
