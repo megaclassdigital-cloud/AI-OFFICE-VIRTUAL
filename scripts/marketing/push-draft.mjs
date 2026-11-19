@@ -28,6 +28,15 @@ export function parseDraft(md) {
   return { title, excerpt, content: t, openClaims: open, urls, draftFooter, perHour };
 }
 
+/** Murni: tebak bahasa isi artikel ('id' atau 'en') dari kata fungsi yang umum. Dipakai bila agen tidak menyebut --lang. */
+export function detectLang(text) {
+  const w = String(text ?? '').toLowerCase().match(/[a-z]+/g) ?? [];
+  const id = new Set(['yang', 'dan', 'untuk', 'dengan', 'adalah', 'dalam', 'pada', 'ini', 'itu', 'anda', 'tidak', 'dari', 'akan', 'atau', 'bisa', 'agar', 'juga']);
+  const en = new Set(['the', 'and', 'for', 'with', 'is', 'are', 'in', 'on', 'this', 'that', 'you', 'your', 'not', 'from', 'will', 'or', 'can', 'to', 'of']);
+  let a = 0, b = 0; for (const x of w) { if (id.has(x)) a++; if (en.has(x)) b++; }
+  return a > b ? 'id' : 'en';
+}
+
 if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('push-draft.mjs')) {
   const args = process.argv.slice(2);
   const file = args.find((a) => !a.startsWith('--'));
@@ -45,8 +54,19 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
   if (d.urls < 3) { console.error(`DITOLAK: hanya ${d.urls} URL sumber (minimal 3 URL penuh).`); process.exit(2); }
   if (d.draftFooter) { console.error('DITOLAK: masih ada sisa penanda draf (Menunggu review / pelengkapan sumber).'); process.exit(2); }
   if (d.perHour > 0) { console.error(`DITOLAK: ${d.perHour} tarif per jam tanpa bukti lokal; hapus atau sumberkan.`); process.exit(2); }
-  const ex = await s.from('articles').select('slug,title,scheduled_at,focus_keyword');
+  const ex = await s.from('articles').select('id,slug,title,scheduled_at,focus_keyword,lang');
   if (ex.error) { console.error('baca slug gagal:', ex.error.message); process.exit(1); }
+  // Dua bahasa: --lang id|en (default: ditebak dari isi) dan --twin-of <slug artikel asli> untuk versi terjemahan.
+  const arg = (n) => (args.includes(n) && args[args.indexOf(n) + 1] && !args[args.indexOf(n) + 1].startsWith('--') ? args[args.indexOf(n) + 1] : null);
+  const lang = arg('--lang') ?? detectLang(d.content);
+  if (!['id', 'en'].includes(lang)) { console.error('DITOLAK: --lang harus id atau en.'); process.exit(2); }
+  const twinSlug = arg('--twin-of'); let twinId = null;
+  if (twinSlug) {
+    const orig = (ex.data ?? []).find((x) => x.slug === twinSlug);
+    if (!orig) { console.error(`DITOLAK: artikel asli "${twinSlug}" tidak ditemukan.`); process.exit(2); }
+    if ((orig.lang ?? 'id') === lang) { console.error(`DITOLAK: kembaran harus beda bahasa dari aslinya (keduanya ${lang}).`); process.exit(2); }
+    twinId = orig.id;
+  }
   const dup = (ex.data ?? []).find((x) => String(x.title).trim().toLowerCase() === d.title.trim().toLowerCase());
   if (dup) { console.error(`DITOLAK: artikel berjudul sama sudah ada (/${dup.slug}); tidak membuat duplikat.`); process.exit(3); }
   const sched = proposeSchedule((ex.data ?? []).map((x) => x.scheduled_at));
@@ -60,6 +80,7 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
   let rawMeta = null;
   try { rawMeta = JSON.parse(fs.readFileSync(path.resolve(ROOT, file) + '.meta.json', 'utf8')); } catch {}
   const enriched = enrichPayload(payload, { meta: rawMeta, existing: ex.data ?? [] });
+  payload.lang = lang; if (twinId) payload.translation_of = twinId;
   Object.assign(payload, enriched, sched); // jadwal usulan dihitung kode; admin boleh mengubahnya saat menyetujui
   // Gerbang cek-SEO: aturan yang sama dengan panel admin (lib/seoCheck.js situs). Tidak boleh ada cek berstatus "bad".
   const { seoChecks } = await import(pathToFileURL('D:/Website Megaclass/Mega-Class-Digital-Legacy/lib/seoCheck.js').href);
@@ -69,6 +90,7 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
   if (bad.length && !args.includes('--force')) { console.error('DITOLAK cek SEO: ' + bad.map((c) => c.label).join('; ')); process.exit(2); }
   console.log(`meta AI: ${rawMeta ? 'dipakai (tervalidasi)' : 'tidak ada, memakai turunan kode'}`);
   if (!check.ok) { console.error('payload ditolak kode:', check.errors.join('; ')); process.exit(2); }
+  console.log(`bahasa: ${lang}${twinId ? ` (kembaran dari ${twinSlug})` : ''}`);
   console.log(`judul: ${payload.title}\nslug: ${payload.slug}\nkata: ${wordCount(d.content)}\nstatus: ${payload.status} (terbit: ${payload.is_published})\njadwal usulan: ${sched.scheduled_at}\ntenggat persetujuan: ${sched.approval_deadline}`);
   if (dry) { console.log('DRY-RUN: tidak ada yang ditulis.'); process.exit(0); }
   const ins = await s.from('articles').insert(payload).select('id,slug,status').single();

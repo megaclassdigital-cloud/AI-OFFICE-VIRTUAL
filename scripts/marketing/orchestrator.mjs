@@ -113,6 +113,16 @@ async function tick() {
       else if (/"raises": \[\s*\{/.test(r.stdout || '') && !st.kpiRaiseLogged) { st.kpiRaiseLogged = true; save(st); log('KPI: ada target yang naik otomatis (lihat tab KPI di admin)'); }
     }
   } catch (e) { log('KPI galat: ' + e.message); }
+  // Indexing: ajukan URL baru/berubah (artikel baru terbit, halaman diperbarui) ke Search Console, tiap 6 jam; kuota harian dijaga kode.
+  try {
+    if ((!st.lastIndexMs || now.getTime() - st.lastIndexMs > 6 * 3600e3) && os.freemem() / 1048576 > 700) {
+      st.lastIndexMs = now.getTime(); save(st);
+      const r = withActivity(ROOT, 'SEO Specialist', 'Mengajukan indexing ke Search Console', () => spawnSync(process.execPath, ['scripts/marketing/index-request.mjs', 'run'], { cwd: ROOT, encoding: 'utf8', timeout: 600_000 }));
+      const n = (String(r.stdout || '').match(/"ok": true/g) ?? []).length;
+      if (n) log(`indexing: ${n} URL diajukan ke Search Console`);
+      else if (r.status !== 0) log('indexing gagal: ' + String(r.stderr || r.stdout || '').trim().split('\n')[0].slice(0, 160));
+    }
+  } catch (e) { log('indexing galat: ' + e.message); }
   // Laporan XLSX+PDF ke WhatsApp tujuan yang diatur admin (harian pada jam yang diatur, atau tombol "Kirim sekarang"): tiap 10 menit, hanya bila jatuh tempo dan RAM cukup.
   try {
     if ((!st.lastReportMs || now.getTime() - st.lastReportMs > 10 * 60e3) && os.freemem() / 1048576 > 600) {
