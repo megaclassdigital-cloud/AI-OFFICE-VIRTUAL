@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { periodOf, dayIdx, advance, freshState, raiseTarget, snapshot, valueFor, KPIS } from '../scripts/marketing/kpi.mjs';
+import { periodOf, dayIdx, advance, freshState, raiseTarget, snapshot, valueFor, KPIS, extractRefs } from '../scripts/marketing/kpi.mjs';
 
 const DAYMS = 86400000;
 // Senin 2026-11-16 00:00 WIB = 2026-11-15T17:00Z
@@ -52,6 +52,14 @@ describe('target naik otomatis', () => {
     const w = periodOf('w7', MON); const k = KPIS.find((x) => x.id === 'organic_clicks');
     const gsc = [{ at: at(1), clicks7: 2 }, { at: at(5), clicks7: 9 }];
     expect(valueFor(k, w, { gsc }).value).toBe(9);
+  });
+});
+
+describe('lead aktual', () => {
+  it('kode ref dibaca dari pesan WhatsApp masuk; klik tanpa pesan tidak dihitung', () => {
+    expect(extractRefs('Halo, saya ingin konsultasi\n\n(Ref: k7f3a)')).toEqual(['K7F3A']);
+    expect(extractRefs('Ref K7F3A dan Ref: 9HJKM')).toEqual(['K7F3A', '9HJKM']);
+    expect(extractRefs('tanpa kode, angka 12345')).toEqual([]);
   });
 });
 
