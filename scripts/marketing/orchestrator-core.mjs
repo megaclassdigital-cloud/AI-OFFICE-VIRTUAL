@@ -32,6 +32,8 @@ export function decideNext(state, ctx) {
   if (state.weeklyPlan !== week) return { action: 'create', task: 'weekly-plan', agent: 'Marketing Manager', week };
   // Prioritas owner (17 Nov 2026): pemeliharaan SEO dan strategi website megaclassdigital.com dijamin tiap minggu; prospek dibangun lewat konten dan website dulu.
   if (state.siteAuditWeek !== week) return { action: 'create', task: 'site-audit', agent: 'Researcher Artikel', week };
+  // Otoritas (backlink) adalah hambatan utama SEO situs ini: riset calon backlink tiap minggu setelah audit.
+  if (state.backlinkWeek !== week) return { action: 'create', task: 'backlink-research', agent: 'Researcher Artikel', week };
   if (state.pendingVerify) return { action: 'create', task: 'verify-article', agent: 'Researcher Artikel', path: state.pendingVerify };
   if (state.pendingMeta) return { action: 'create', task: 'meta-article', agent: 'Copywriter Artikel', path: state.pendingMeta };
   if (state.pendingTopic) return { action: 'create', task: 'write-article', agent: 'Copywriter Artikel', topic: state.pendingTopic };
@@ -39,7 +41,8 @@ export function decideNext(state, ctx) {
   return { action: 'create', task: 'research-topic', agent: 'Researcher Artikel' };
 }
 
-export const AUDIT_RE = /AUDIT:[*_`]*\s*(\S+\.md)/i;
+export const BACKLINK_RE = /BACKLINK:[*_`]*\s*(\S+\.md)/i;
+export const AUDIT_RE =/AUDIT:[*_`]*\s*(\S+\.md)/i;
 
 export const TASKS = {
   'site-audit': (w) => ({
@@ -52,6 +55,18 @@ export const TASKS = {
       'AUDIT SEARCH CONSOLE (dikumpulkan KODE lewat browser, harian): baca reports/seo/gsc-audit-<tanggal terbaru>.md, workspace/marketing/seo/gsc-audit.json (data mentah), gsc-audit-findings.json, page-diagnosis.json (fakta HTML tiap halaman yang ditolak indeks), dan gsc-history.md/json (performa per bulan: kapan dan di mana klik turun, merek vs non-merek). Kamu ANALIS, bukan pengutip angka: untuk tiap temuan tinggi/sedang tulis (1) hipotesis penyebab paling mungkin dan hipotesis pesaing, (2) bukti dari data (angka, URL, perbandingan dengan halaman yang TERINDEKS: panjang, tautan masuk, kueri), (3) apa yang akan membantah hipotesis, (4) perbaikan konkret beserta file/halaman, (5) metrik dan batas waktu untuk menilai berhasil. Hubungkan temuan satu sama lain (mis. puncak klik Juni nyaris semuanya halaman navigasional/merek lalu pudar, sedangkan kueri non-merek belum pernah menghasilkan klik; kaitkan dengan jadwal outreach/posting bulan itu dan dengan otoritas 18 tautan dari satu situs). Volume sangat kecil (puluhan tayangan per bulan): nyatakan ketidakpastian statistik, jangan menyebut tren dari 1-2 klik, dan pakai tayangan serta posisi non-merek sebagai ukuran kemajuan. Perhatikan juga target internasional: tayangan dari luar Indonesia dan kueri berbahasa Inggris. Jangan menyuruh minta validasi ulang sebelum akar masalah diperbaiki.',
       `TULIS laporan UTF-8 di workspace/marketing/seo/audit-${w.week}.md dengan bagian persis: "## Temuan" (tabel: halaman, masalah, tingkat tinggi/sedang/rendah), "## Perbaikan siap kerja" (maks 8, urut dampak; tiap butir menyebut file/halaman dan isi perubahan konkret yang bisa langsung dikerjakan; jangan mengerjakannya), "## Strategi marketing minggu ini" (maks 3 prioritas: topik konten yang mendorong kunjungan ke /jasa-website dan klik WhatsApp, satu eksperimen, satu metrik yang dilacak), "## Yang belum bisa dicek".`,
       'BACA ULANG berkasnya, lalu balas komentar dengan baris persis: AUDIT: workspace/marketing/seo/audit-' + w.week + '.md',
+    ].join('\n'),
+  }),
+  'backlink-research': (w) => ({
+    title: `Riset backlink megaclassdigital.com ${w.week}`,
+    description: [
+      'Tujuan: menambah backlink BERKUALITAS ke https://megaclassdigital.com. Masalah utama situs: otoritas lemah (hanya 18 tautan dari SATU situs), sehingga Google ragu mengindeks artikel umum. Kamu peneliti dan penyusun rencana; kamu TIDAK mengirim apa pun dan TIDAK membuat akun.',
+      'BACA dulu: node D:/AI-Memory/AI-Agent-Office/scripts/marketing/backlinks.mjs status (daftar calon dan backlink yang sudah aktif/hilang), workspace/marketing/seo/gsc-audit.json (bagian links), dan 2-3 artikel/halaman jasa kita agar tahu apa yang layak ditautkan.',
+      'CARI (WebSearch/WebFetch, buka halamannya sungguh-sungguh) 5-8 peluang BARU, utamakan yang realistis untuk bisnis jasa website di Indonesia: direktori bisnis/penyedia jasa yang menerima pengajuan gratis, daftar "agensi/jasa web terbaik" yang membuka pengajuan, komunitas/forum developer dan UMKM yang mengizinkan tautan profil, mitra/klien portfolio kita yang bisa menautkan kredit "dibuat oleh", media lokal yang menerima kontribusi, dan profil perusahaan (Google Business, LinkedIn, GitHub, Behance, Dribbble). Untuk tiap peluang: buka halamannya dan pastikan ia memang menerima tautan keluar (ada contoh tautan, tidak semua nofollow, bukan halaman spam/PBN/jual-beli tautan). Jangan menyarankan beli backlink, pertukaran tautan massal, atau komentar spam; itu berisiko hukuman Google.',
+      'CATAT tiap peluang yang lolos dengan: node D:/AI-Memory/AI-Agent-Office/scripts/marketing/backlinks.mjs add <URL halaman tempat tautan akan dipasang> <jenis: direktori|mitra|komunitas|media|profil> <alasan singkat dan cara memperolehnya>. Alat itu menolak URL situs kita sendiri. Jangan menandai sent; itu tugas owner setelah mengajukan.',
+      'ANALISIS (bukan hanya daftar): hubungkan dengan data. Backlink mana yang paling mungkin menggerakkan indexing artikel yang ditolak Google (halaman tertaut harus artikel/halaman yang ingin diindeks, bukan hanya beranda)? Apa hipotesis dan bukti yang membantahnya? Jangan menjanjikan kenaikan peringkat; tulis ketidakpastian.',
+      `TULIS laporan UTF-8 di workspace/marketing/backlinks/riset-${w.week}.md dengan bagian persis: "## Peluang baru" (tabel: URL, jenis, kenapa layak, halaman kita yang ditautkan, teks jangkar usulan, usaha rendah/sedang/tinggi), "## Draf pesan" (maks 3, bahasa Indonesia, singkat, personal, siap salin; owner yang mengirim), "## Status backlink aktif" (ringkasan dari status: live/lost/sent), "## Yang belum bisa dicek".`,
+      'BACA ULANG berkasnya, lalu balas komentar dengan baris persis: BACKLINK: workspace/marketing/backlinks/riset-' + w.week + '.md',
     ].join('\n'),
   }),
   'weekly-plan': (w) => ({
@@ -99,6 +114,10 @@ export function applyResult(state, task, ctx, comment = '') {
   if (task === 'site-audit') {
     if (AUDIT_RE.test(comment)) { s.siteAuditWeek = isoWeek(ctx.now); s.failedAudit = 0; s.lastAudit = AUDIT_RE.exec(comment)[1]; }
     else { s.failedAudit = (s.failedAudit ?? 0) + 1; if (s.failedAudit >= 2) { s.siteAuditWeek = isoWeek(ctx.now); s.failedAudit = 0; } } // gagal 2x: lewati minggu ini agar tidak macet
+  }
+  if (task === 'backlink-research') {
+    if (BACKLINK_RE.test(comment)) { s.backlinkWeek = isoWeek(ctx.now); s.failedBacklink = 0; }
+    else { s.failedBacklink = (s.failedBacklink ?? 0) + 1; if (s.failedBacklink >= 2) { s.backlinkWeek = isoWeek(ctx.now); s.failedBacklink = 0; } } // gagal 2x: lewati minggu ini
   }
   if (task === 'research-topic') {
     const m = TOPIK_RE.exec(comment);

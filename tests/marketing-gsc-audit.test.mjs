@@ -73,3 +73,11 @@ describe('riwayat bulanan', () => {
     expect(monthWindows('2026-10', new Date('2026-11-20T00:00:00Z'))).toEqual(['20261001-20261031', '20261101-20261118']);
   });
 });
+
+describe('tayangan non-merek', () => {
+  it('total dikurangi halaman navigasional', async () => {
+    const { nonBrandImpressions } = await import('../scripts/marketing/gsc.mjs');
+    const pg = [{ item: 'https://megaclassdigital.com/', impressions: 60 }, { item: 'https://megaclassdigital.com/artikel/apa-itu-landing-page', impressions: 20 }, { item: 'https://megaclassdigital.com/meca/faq', impressions: 4 }, { item: 'https://megaclassdigital.com/artikel', impressions: 5 }];
+    expect(nonBrandImpressions(142, pg)).toBe(73); expect(nonBrandImpressions(null, pg)).toBe(null);
+  });
+});

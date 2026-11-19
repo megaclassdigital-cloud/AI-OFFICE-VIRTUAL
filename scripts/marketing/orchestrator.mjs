@@ -139,6 +139,14 @@ async function tick() {
       }
     }
   } catch (e) { log('audit GSC galat: ' + e.message); }
+  // Pemeriksa backlink aktif (KODE, tanpa browser dan tanpa LLM): tiap 12 jam memastikan tiap backlink masih tertaut; yang hilang dicatat.
+  try {
+    if (!st.lastBacklinkCheckMs || now.getTime() - st.lastBacklinkCheckMs > 12 * 3600e3) {
+      st.lastBacklinkCheckMs = now.getTime(); save(st);
+      const r = spawnSync(process.execPath, ['scripts/marketing/backlinks.mjs', 'check'], { cwd: ROOT, encoding: 'utf8', timeout: 300_000 });
+      log('backlink: ' + (r.status === 0 ? String(r.stdout || '').replace(/\s+/g, ' ').slice(0, 160) : 'gagal ' + String(r.stderr || '').trim().split('\n')[0].slice(0, 120)));
+    }
+  } catch (e) { log('backlink galat: ' + e.message); }
   // Laporan XLSX+PDF ke WhatsApp tujuan yang diatur admin (harian pada jam yang diatur, atau tombol "Kirim sekarang"): tiap 10 menit, hanya bila jatuh tempo dan RAM cukup.
   try {
     if ((!st.lastReportMs || now.getTime() - st.lastReportMs > 10 * 60e3) && os.freemem() / 1048576 > 600) {

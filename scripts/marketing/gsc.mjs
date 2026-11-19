@@ -41,6 +41,14 @@ export function parseRows(text, max = 15) {
   return out;
 }
 
+/** Murni: tayangan NON-merek = tayangan total dikurangi halaman navigasional (beranda, portfolio, kontak, tentang, jasa, meca): orang yang sudah kenal mengetik nama. */
+export const NAV_PAGE = /^https?:\/\/(?:www\.)?megaclassdigital\.com(?:\/(?:portfolio|kontak|tentang|jasa-website|artikel|meca(?:\/.*)?)?)?\/?$/;
+export function nonBrandImpressions(total, pages) {
+  if (!Number.isFinite(total)) return null;
+  const nav = (pages ?? []).filter((r) => NAV_PAGE.test(r.item)).reduce((n, r) => n + (r.impressions ?? 0), 0);
+  return Math.max(0, total - nav);
+}
+
 async function closeExisting() {
   try {
     const v = await fetch(`http://127.0.0.1:${PROFILE.port}/json/version`, { signal: AbortSignal.timeout(2500) }).then((r) => r.json());
@@ -64,7 +72,7 @@ async function main() {
   }
   if (cmd !== 'fetch') return out({ galat: 'pakai: login | fetch | status' });
   if (!acquireBrowser('gsc')) return out({ galat: 'browser Mega sedang dipakai proses lain; coba lagi nanti' });
-  let b; const at = new Date().toISOString(); const save = (o) => { fs.writeFileSync(LATEST, JSON.stringify(o, null, 1)); if (o.ok) fs.appendFileSync(HISTORY, JSON.stringify({ at: o.at, ...o.totals, clicks7: o.totals7?.clicks ?? null, impressions7: o.totals7?.impressions ?? null }) + '\n'); out(o); };
+  let b; const at = new Date().toISOString(); const save = (o) => { fs.writeFileSync(LATEST, JSON.stringify(o, null, 1)); if (o.ok) fs.appendFileSync(HISTORY, JSON.stringify({ at: o.at, ...o.totals, clicks7: o.totals7?.clicks ?? null, impressions7: o.totals7?.impressions ?? null, nonBrand7: o.totals7?.nonBrand ?? null }) + '\n'); out(o); };
   try {
     b = await openChromeProfile({ dir: PROFILE.dir, port: PROFILE.port, url: 'about:blank', headless: false, offscreen: false });
     if (!hasGoogleSession(await b.ctx.cookies())) return save({ at, ok: false, note: 'belum login Google; owner jalankan: node scripts/marketing/gsc.mjs login' });
@@ -79,7 +87,7 @@ async function main() {
       const tab = b.page.getByRole('tab', { name: /^(Pages|Halaman)$/i }).first(); if (await tab.count()) { await tab.click().catch(() => {}); await b.page.waitForTimeout(3500); pages = parseRows(await b.page.evaluate(() => [...document.querySelectorAll('table tr')].map((r) => [...r.querySelectorAll('td,th')].map((c) => c.innerText).join('\t')).join('\n'))).filter((r) => /^https?:/.test(r.item)); }
       // Angka 7 hari (sesi sama) untuk KPI mingguan: gagal baca tidak menggagalkan pembacaan 28 hari.
       let totals7 = null;
-      try { await b.page.goto(perfUrl(res).replace('num_of_days=28', 'num_of_days=7'), { waitUntil: 'domcontentloaded', timeout: 45000 }); await b.page.waitForTimeout(6000); const t7 = parseTotals(await b.page.evaluate(() => document.body?.innerText ?? '')); if (t7.clicks != null || t7.impressions != null) totals7 = t7; } catch { /* 7 hari opsional */ }
+      try { await b.page.goto(perfUrl(res).replace('num_of_days=28', 'num_of_days=7'), { waitUntil: 'domcontentloaded', timeout: 45000 }); await b.page.waitForTimeout(6000); const t7 = parseTotals(await b.page.evaluate(() => document.body?.innerText ?? '')); if (t7.clicks != null || t7.impressions != null) { totals7 = t7; const tab7 = b.page.getByRole('tab', { name: /^(Pages|Halaman)$/i }).first(); if (await tab7.count()) { await tab7.click().catch(() => {}); await b.page.waitForTimeout(3500); const p7 = parseRows(await b.page.evaluate((sep) => [...document.querySelectorAll('table tr')].map((r) => [...r.querySelectorAll('td,th')].map((c) => c.innerText).join(sep[0])).join(sep[1]), [String.fromCharCode(9), String.fromCharCode(10)]), 60).filter((r) => /^https?:/.test(r.item)); totals7.nonBrand = nonBrandImpressions(t7.impressions, p7); } } } catch { /* 7 hari opsional */ }
       return save({ at, ok: true, property: res, periode: '28 hari', totals, totals7, queries, pages });
     }
     return save({ at, ok: false, note: 'akun ini tidak punya akses ke properti megaclassdigital.com di Search Console (atau halaman tak terbaca)' });

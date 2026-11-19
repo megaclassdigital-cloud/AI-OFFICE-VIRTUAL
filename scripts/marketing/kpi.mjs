@@ -18,7 +18,7 @@ export const CONFIG = Object.freeze({ raiseAfter: 2, raiseFactor: 1.5 });
 export const KPIS = Object.freeze([
   { id: 'leads', label: 'Lead (semua jalur)', period: 'p3', initial: 3, hint: 'klik WhatsApp di situs + balasan cold reach + lead konten' },
   { id: 'organic_clicks', label: 'Klik organik Google', period: 'w7', initial: 5, hint: 'Search Console, 7 hari' },
-  { id: 'organic_impressions', label: 'Tayangan Google', period: 'w7', initial: 60, hint: 'Search Console, 7 hari' },
+  { id: 'organic_nonbrand', label: 'Tayangan non-merek Google', period: 'w7', initial: 8, hint: 'Search Console 7 hari, tayangan di luar beranda/portfolio/kontak/tentang/jasa/meca (kueri umum, bukan pencarian nama kami)' },
 ]);
 
 // ---------- periode (WIB) ----------
@@ -43,7 +43,7 @@ export function valueFor(kpi, p, data) {
     return { value: n, bySource };
   }
   const snaps = (data.gsc ?? []).filter((g) => inP(g.at)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-  const last = snaps[snaps.length - 1]; const v = kpi.id === 'organic_clicks' ? last?.clicks7 : last?.impressions7;
+  const last = snaps[snaps.length - 1]; const v = kpi.id === 'organic_clicks' ? last?.clicks7 : last?.nonBrand7;
   return { value: Number.isFinite(v) ? v : null };
 }
 
