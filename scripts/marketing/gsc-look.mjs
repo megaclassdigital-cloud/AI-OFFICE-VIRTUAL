@@ -11,7 +11,7 @@ const [url, name = 'look'] = process.argv.slice(2);
 if (!/^https:\/\/search\.google\.com\/search-console\//.test(url ?? '')) { console.log('hanya halaman Search Console'); process.exit(1); }
 if (!acquireBrowser('gsc-look')) { console.log('browser dipakai proses lain'); process.exit(1); }
 let b; try {
-  b = await openChromeProfile({ dir: profileDirFor('tiktok', 'megaclass'), port: portFor('tiktok', 'megaclass'), url: 'about:blank', headless: false, offscreen: true });
+  b = await openChromeProfile({ dir: profileDirFor('tiktok', 'megaclass'), port: portFor('tiktok', 'megaclass'), url: 'about:blank', headless: false, offscreen: false });
   await b.page.setViewportSize({ width: 1400, height: 1000 }).catch(() => {});
   await b.page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 }); await b.page.waitForTimeout(9000);
   const text = await b.page.evaluate(() => document.body?.innerText ?? '');

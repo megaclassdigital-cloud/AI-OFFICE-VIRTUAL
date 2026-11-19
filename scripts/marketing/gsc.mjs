@@ -66,7 +66,7 @@ async function main() {
   if (!acquireBrowser('gsc')) return out({ galat: 'browser Mega sedang dipakai proses lain; coba lagi nanti' });
   let b; const at = new Date().toISOString(); const save = (o) => { fs.writeFileSync(LATEST, JSON.stringify(o, null, 1)); if (o.ok) fs.appendFileSync(HISTORY, JSON.stringify({ at: o.at, ...o.totals, clicks7: o.totals7?.clicks ?? null, impressions7: o.totals7?.impressions ?? null }) + '\n'); out(o); };
   try {
-    b = await openChromeProfile({ dir: PROFILE.dir, port: PROFILE.port, url: 'about:blank', headless: false, offscreen: true });
+    b = await openChromeProfile({ dir: PROFILE.dir, port: PROFILE.port, url: 'about:blank', headless: false, offscreen: false });
     if (!hasGoogleSession(await b.ctx.cookies())) return save({ at, ok: false, note: 'belum login Google; owner jalankan: node scripts/marketing/gsc.mjs login' });
     for (const res of RESOURCES) {
       await b.page.goto(perfUrl(res), { waitUntil: 'domcontentloaded', timeout: 45000 }); await b.page.waitForTimeout(6000);

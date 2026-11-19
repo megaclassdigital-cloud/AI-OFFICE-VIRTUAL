@@ -64,3 +64,12 @@ describe('analisis', () => {
     expect(md).toMatch(/# Audit Search Console 2026-11-19/); expect(md).toMatch(/Terindeks: 10; tidak terindeks: 7/); expect(md).toMatch(/Tindakan:/);
   });
 });
+
+describe('riwayat bulanan', () => {
+  it('membedakan puncak navigasional dan menandai non-merek nol klik', async () => {
+    const { analyzeHistory, monthWindows } = await import('../scripts/marketing/gsc-history.mjs');
+    const w = { a: { totals: { clicks: 25, impressions: 105, position: 6.3 }, pages: [{ item: 'https://megaclassdigital.com/', clicks: 25, impressions: 97 }], queries: [{ item: 'landing page', clicks: 0, impressions: 4 }], countries: [{ item: 'Indonesia', clicks: 25, impressions: 101 }] }, b: { totals: { clicks: 2, impressions: 10, position: 10 }, pages: [], queries: [], countries: [] } };
+    const r = analyzeHistory(w); expect(r.findings.find((f) => f.area === 'Penurunan').finding).toMatch(/100% klik puncak/); expect(r.findings.find((f) => f.area === 'Non-brand').severity).toBe('tinggi');
+    expect(monthWindows('2026-10', new Date('2026-11-20T00:00:00Z'))).toEqual(['20261001-20261031', '20261101-20261118']);
+  });
+});
