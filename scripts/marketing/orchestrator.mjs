@@ -104,6 +104,15 @@ async function tick() {
       else if (/baru: [1-9]|laporan berubah: [a-z]/.test(r.stdout)) log('sinkron admin: ' + r.stdout.trim().split('\n')[0]);
     }
   } catch (e) { log('sinkron admin galat: ' + e.message); }
+  // Laporan XLSX+PDF ke WhatsApp tujuan yang diatur admin (harian pada jam yang diatur, atau tombol "Kirim sekarang"): tiap 10 menit, hanya bila jatuh tempo dan RAM cukup.
+  try {
+    if ((!st.lastReportMs || now.getTime() - st.lastReportMs > 10 * 60e3) && os.freemem() / 1048576 > 600) {
+      st.lastReportMs = now.getTime(); save(st);
+      const r = withActivity(ROOT, 'Marketing Manager', 'Mengirim laporan ke WhatsApp', () => spawnSync(process.execPath, ['scripts/marketing/report-export.mjs', 'tick'], { cwd: ROOT, encoding: 'utf8', timeout: 300_000 }));
+      if (/"tugas": "(harian|permintaan)"/.test(r.stdout || '')) log('laporan WhatsApp: ' + String(r.stdout).replace(/\s+/g, ' ').slice(0, 200));
+      else if (r.status !== 0) log('laporan WhatsApp gagal: ' + String(r.stderr || '').trim().split('\n')[0].slice(0, 160));
+    }
+  } catch (e) { log('laporan WhatsApp galat: ' + e.message); }
   // Jalur cold reach (riset prospek) berjalan terpisah dari antrean artikel; galatnya tidak boleh menghentikan artikel.
   try {
     const lane = await tickLane({ j, company: COMPANY, dir: path.join(DIR, 'coldreach'), log, freeMemMB: os.freemem() / 1048576, now, state: st.coldreach ?? {} });

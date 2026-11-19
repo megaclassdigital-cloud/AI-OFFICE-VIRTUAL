@@ -42,7 +42,8 @@ export function mergeDraft(existing, draft, rules = DEFAULT_RULES, nowMs = Date.
   // Satu konten = tiga platform sekaligus (keputusan owner 13 Nov 2026): kode menetapkan, Manager tidak memilih platform.
   const merged = [...existing, ...draft.map((d) => ({ ...d, platforms: ['instagram', 'tiktok', 'threads'], status: 'rencana' }))];
   // Validasi hanya butir yang masih berstatus 'rencana' (draf baru): konten lama yang sudah tayang/disetujui dibuat sebelum aturan baru dan tidak boleh menahan perencanaan selamanya.
-  const r = validatePlan(merged.filter((i) => (i.status ?? 'rencana') === 'rencana'), rules);
+  const draftWeeks = new Set(draft.map((d) => d?.week)); // butir 'rencana' lama dari minggu lain (belum diproduksi, dibuat sebelum aturan baru) tidak boleh memblokir draf minggu ini
+  const r = validatePlan(merged.filter((i) => (i.status ?? 'rencana') === 'rencana' && draftWeeks.has(i.week)), rules);
   return { ok: r.ok, errors: r.errors, warnings: r.warnings, items: r.ok ? merged : existing };
 }
 

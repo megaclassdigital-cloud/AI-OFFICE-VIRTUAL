@@ -18,7 +18,7 @@ import { validateResearch, researchReady, bindSumberToPool, renderPool, research
 import { fetchSeed, renderSeed } from './rss-seed.mjs';
 import { needsPlanning, decidePlanning, mergeDraft, nextIds, renderManagerContext, planningDescription } from './planning.mjs';
 import { readPlan, savePlan, setPlanStatus } from './plan-store.mjs';
-import { DEFAULT_RULES } from './plan-core.mjs';
+import { DEFAULT_RULES, repairPlanItems, dedupeSumber, ensureBofu } from './plan-core.mjs';
 import { validate } from '../../schemas/validate.mjs';
 import { checkStoryboard } from './storyboard-checks.mjs';
 import { draftStoryboard } from './storyboard-draft.mjs';
@@ -360,7 +360,8 @@ async function planningFacts(pl, plan, nowMs, researchOk = true) {
   if (existsSync(DRAFT_FILE)) {
     const st = statSync(DRAFT_FILE);
     if (st.mtimeMs >= (pl.startedMs ?? 0) - 5000 && (['in_review', 'done', 'blocked'].includes(issue.status) || nowMs - st.mtimeMs >= 45_000)) {
-      const raw = readJson(DRAFT_FILE); const pool = readJson(POOL_FILE); let draftItems = raw ? (Array.isArray(raw) ? raw : raw.items) : null; let bindErr = [];
+      const raw = readJson(DRAFT_FILE); const pool = readJson(POOL_FILE); let draftItems = raw ? repairPlanItems(Array.isArray(raw) ? raw : raw.items) : null; let bindErr = [];
+      if (Array.isArray(draftItems)) { const dd = dedupeSumber(draftItems); draftItems = dd.items; if (dd.dropped.length) console.log(`[plan] butir dibuang karena memakai ulang URL berita: ${dd.dropped.join(', ')}`); } { const eb = ensureBofu(draftItems, DEFAULT_RULES.minBofuPerWeek); draftItems = eb.items; if (eb.promoted.length) console.log(`[plan] butir dipromosikan jadi BOFU (minggu tanpa BOFU): ${eb.promoted.join(', ')}`); } 
       if (pool && Array.isArray(draftItems)) { const b = bindSumberToPool(draftItems, pool); draftItems = b.items; bindErr = b.errors; } // sumber wajib dari kolam Researcher; judul/terbit/ringkasan diisi KODE dari kolam
       const r = bindErr.length ? { ok: false, errors: bindErr, items: plan } : raw ? mergeDraft(plan, draftItems) : { ok: false, errors: ['plan-draft.json bukan JSON yang valid'] };
       if (r.ok && !pool && !DRY && process.env.MEGA_SKIP_URL_CHECK !== '1') { // URL sumber harus benar-benar terbuka (kode, bukan LLM); gagal = draf ditolak dan Manager mendapat alasannya

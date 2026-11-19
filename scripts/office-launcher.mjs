@@ -82,6 +82,7 @@ const DEFS = [
   { key: 'ob', label: 'OB (kebersihan)', needsPaperclip: false, deferBoot: true, match: 'scripts/ob/ob.mjs', args: ['scripts/ob/ob.mjs', '--watch'] },
   // Pengatur RAM lintas divisi (kode tanpa LLM): menentukan divisi mana yang boleh memulai tugas menurut RAM bebas dan prioritas.
   { key: 'ram-governor', label: 'Pengatur RAM', needsPaperclip: false, match: 'scripts/ram-governor.mjs', args: ['scripts/ram-governor.mjs', '--watch'] },
+    { key: 'edu-engage', label: 'Balas komentar EdukasiAI otonom', needsPaperclip: false, deferBoot: true, match: 'scripts/engagement/edu-engage-watch.mjs', args: ['scripts/engagement/edu-engage-watch.mjs', '--watch'] },
   ...(megaAutostart() ? [
     { key: 'mega-orchestrator', label: 'Orkestrator Mega Class', needsPaperclip: true, match: 'scripts/megaclass/orchestrator.mjs', args: ['scripts/megaclass/orchestrator.mjs', '--watch'] },
     // Model cadangan Mega (sama seperti EdukasiAI, tetapi rantai divisions/megaclassdigital/agent-models.json dan state terpisah).

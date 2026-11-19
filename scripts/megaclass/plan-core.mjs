@@ -3,6 +3,59 @@
 // aturan satu variabel per eksperimen, dan menilai sel uji (lanjut / hentikan / uji-lagi / belum-cukup-data).
 import { validate } from '../../schemas/validate.mjs';
 
+const cutWords = (s, n) => { if (s.length <= n) return s; const t = s.slice(0, n - 1); const i = t.lastIndexOf(' '); return (i > n * 0.6 ? t.slice(0, i) : t).replace(/[\s,;:.\-]+$/, '') + '.'; };
+const LIMITS = { hypothesis: 400, sistem: 40, masalahAudiens: 200, tren: 200 };
+const SUMBER_LIMITS = { judul: 160, url: 400, terbit: 40, ringkasan: 500 };
+/**
+ * Perbaikan MEKANIS draf rencana sebelum validasi (agen LLM sering melampaui batas panjang kolom dan itu memblokir seluruh rencana 3x).
+ * Hanya memotong teks yang melebihi batas skema di batas kata; isi lain tidak diubah. Murni. Mengembalikan salinan.
+ */
+export function repairPlanItems(items) {
+  if (!Array.isArray(items)) return items;
+  return items.map((it) => {
+    if (!it || typeof it !== 'object') return it;
+    const o = { ...it };
+    if ('experiment' in o && (o.experiment === null || typeof o.experiment !== 'object' || Array.isArray(o.experiment) || !o.experiment.id || !o.experiment.variable)) delete o.experiment; // opsional; nilai rusak (null/teks) memblokir seluruh rencana
+    for (const [k, n] of Object.entries(LIMITS)) if (typeof o[k] === 'string') o[k] = cutWords(o[k].replace(/\s+/g, ' ').trim(), n);
+    if (Array.isArray(o.sumber)) o.sumber = o.sumber.map((s) => { if (!s || typeof s !== 'object') return s; const x = { ...s }; for (const [k, n] of Object.entries(SUMBER_LIMITS)) if (typeof x[k] === 'string' && k !== 'url') x[k] = cutWords(x[k], n); return x; });
+    return o;
+  });
+}
+
+/**
+ * Murni: pastikan tiap minggu punya minimal 1 BOFU. Manager LLM sering melupakannya dan itu memblokir seluruh rencana.
+ * Bila sebuah minggu (>= 2 butir) tanpa BOFU, butir bergaya "lead" atau MOFU TERAKHIR dipromosikan: funnel bofu, CTA wa. Isi lain tidak diubah.
+ * Mengembalikan { items, promoted: [id] }.
+ */
+export function ensureBofu(items, min = 1) {
+  if (!Array.isArray(items)) return { items, promoted: [] };
+  const out = items.map((x) => (x && typeof x === 'object' ? { ...x } : x)); const promoted = [];
+  const weeks = {}; out.forEach((it, i) => { if (it && typeof it === 'object' && it.week) (weeks[it.week] ??= []).push(i); });
+  for (const idx of Object.values(weeks)) {
+    let have = idx.filter((i) => out[i].funnel === 'bofu').length;
+    if (idx.length < 2) continue;
+    const pool = [...idx].reverse().filter((i) => out[i].funnel !== 'bofu');
+    const order = [...pool.filter((i) => out[i].style === 'lead'), ...pool.filter((i) => out[i].funnel === 'mofu'), ...pool];
+    for (const i of order) { if (have >= min) break; out[i].funnel = 'bofu'; out[i].cta = 'wa'; promoted.push(out[i].id); have++; }
+  }
+  return { items: out, promoted };
+}
+
+/**
+ * Murni: buang butir yang memakai ulang URL sumber butir sebelumnya (satu berita = satu butir). Daripada seluruh rencana ditolak berulang,
+ * butir pertama dipertahankan dan sisanya dicatat di `dropped`. Tidak membuang bila itu membuat draf kosong.
+ */
+export function dedupeSumber(items) {
+  if (!Array.isArray(items)) return { items, dropped: [] };
+  const seen = new Set(); const keep = []; const dropped = [];
+  for (const it of items) {
+    const urls = (Array.isArray(it?.sumber) ? it.sumber : []).map((s) => s?.url).filter(Boolean);
+    if (urls.some((u) => seen.has(u))) { dropped.push(it?.id); continue; }
+    urls.forEach((u) => seen.add(u)); keep.push(it);
+  }
+  return keep.length ? { items: keep, dropped } : { items, dropped: [] };
+}
+
 /** Komposisi funnel awal untuk jasa B2B organik. Bisa diubah di divisions/megaclassdigital/config.json. */
 export const DEFAULT_RULES = Object.freeze({
   mix: { tofu: 0.5, mofu: 0.35, bofu: 0.15 },
@@ -24,6 +77,7 @@ export const SOURCE_WINDOW_HOURS = 168; // 7 hari: edukasi IT terupdate (keputus
 export function checkSumber(items, nowMs = Date.now(), windowHours = SOURCE_WINDOW_HOURS) {
   const errors = []; const seen = new Set();
   for (const it of items ?? []) {
+    if (it?.funnel === 'bofu' && !(Array.isArray(it?.sumber) && it.sumber.length)) continue; // BOFU = jualan jasa (CTA wa/web), tidak wajib bersumber berita segar
     if (!Array.isArray(it?.sumber) || !it.sumber.length) { errors.push(`${it?.id ?? '?'}: wajib mengisi "sumber" (1-3 berita/sumber primer dari riset, terbit maksimal ${windowHours} jam lalu)`); continue; }
     for (const s of it.sumber) {
       const t = Date.parse(s?.terbit ?? '');

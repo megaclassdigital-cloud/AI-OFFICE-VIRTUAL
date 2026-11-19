@@ -42,10 +42,11 @@ export function parseTikTokComments(text) {
     if (!isStart(i)) continue;
     const nickname = L[i]; const ago = L[i + 2];
     let j = i + 3; const body = [];
-    while (j < L.length && !(/^\d+$/.test(L[j]) && L[j + 1] === 'Reply') && !isStart(j)) body.push(L[j++]);
+    const isEnd = (k) => /^\d+$/.test(L[k]) && (L[k + 1] === 'Reply' || (/^View \d+ repl(y|ies)$/i.test(L[k + 1] ?? '') && L[k + 2] === 'Reply'));
+    while (j < L.length && !isEnd(j) && !isStart(j)) body.push(L[j++]);
     if (j >= L.length || isStart(j) || !body.length) { unparsed++; i = Math.max(i, j - 1); continue; }
-    const likes = Number(L[j]); j += 2;
-    while (j < L.length && CONTROL_TT.test(L[j])) j++;
+    const likes = Number(L[j]); j += 1;
+    while (j < L.length && (L[j] === "Reply" || CONTROL_TT.test(L[j]))) j++;
     const cap = [];
     while (j < L.length && !isStart(j)) cap.push(L[j++]);
     comments.push({ nickname: clean(nickname, 80), ago, text: clean(body.join(' '), 1000), likes, videoCaption: clean(cap.join(' '), 400) });
