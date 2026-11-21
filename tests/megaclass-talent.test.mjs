@@ -30,7 +30,7 @@ describe('talent-studio: brief', () => {
 });
 
 describe('talent-studio: draf dan pemeriksa storyboard', () => {
-  it('draf mekanis lolos pemeriksa', () => { const b = brief(); const d = draftStoryboard(b); expect(d.errors).toEqual([]); expect(d.storyboard.scenes.every((s) => s.type === 'talent' && s.data.talent === 'cowok')).toBe(true); expect(d.storyboard.sound.recommendations[0].source).toBe('https://www.bps.go.id/id'); expect(checkStoryboard(d.storyboard, b, plan).errors).toEqual([]); const nb = { ...b }; delete nb.soundTren; expect(checkStoryboard(draftStoryboard(nb).storyboard, nb, plan).errors.join('|')).toMatch(/sound.recommendations/); expect(checkBrief(nb, plan).errors.join('|')).toMatch(/soundTren/); });
+  it('draf mekanis lolos pemeriksa', () => { const b = brief(); const d = draftStoryboard(b); expect(d.errors).toEqual([]); expect(d.storyboard.scenes.every((s) => s.type === 'talent' && s.data.talent === 'cowok')).toBe(true); expect(d.storyboard.sound.recommendations[0].source).toBe('https://www.bps.go.id/id'); expect(checkStoryboard(d.storyboard, b, plan).errors).toEqual([]); const nb = { ...b }; delete nb.soundTren; expect(checkStoryboard(draftStoryboard(nb).storyboard, nb, plan).errors.join('|')).not.toMatch(/sound.recommendations/); expect(checkBrief(nb, plan).errors.join('|')).not.toMatch(/soundTren/); });
   it('dua talent dalam satu video ditolak', () => { const sb = sb0(); sb.scenes[2].data.talent = 'cewek'; expect(checkStoryboard(sb, brief(), plan).errors.join('|')).toMatch(/satu video = satu talent/); });
   it('caption harus sama dengan narasi', () => { const sb = sb0(); sb.scenes[0].caption = 'Kalimat lain saja'; expect(checkStoryboard(sb, brief(), plan).errors.join('|')).toMatch(/caption harus sama persis/); });
   it('editor tidak boleh menghapus kartu', () => { const sb = sb0(); delete sb.scenes[0].data.broll; expect(checkStoryboard(sb, brief(), plan).errors.join('|')).toMatch(/kartu B-roll/); });
@@ -202,5 +202,28 @@ describe('R-SUARA dan R-BACKSOUND (14 Nov 2026)', () => {
     const a = defaultBacksound('MC-010', pool); expect(a.title).not.toBe('B'); expect(defaultBacksound('MC-010', pool).title).toBe(a.title);
     expect(defaultBacksound('MC-010', path.join(d, 'tidak-ada.json'))).toBeNull();
     process.env.MEGA_BACKSOUND = 'off'; try { expect(defaultBacksound('MC-010', pool)).toBeNull(); } finally { delete process.env.MEGA_BACKSOUND; }
+  });
+});
+
+describe('penyaji baru: stickman dan mograf (uji format 20 Nov 2026)', () => {
+  const K = ['kartu', 'daftar', 'ikon', 'pertanyaan', 'perbandingan'];
+  const B = (kind, i) => kind === 'kartu' ? { kind, title: 'Judul ' + 'ab'[i % 2] } : kind === 'daftar' ? { kind, title: 'Daftar ' + 'ab'[i % 2], items: ['satu', 'dua'] } : kind === 'ikon' ? { kind, title: 'Ikon ' + 'ab'[i % 2], icon: 'uang' } : kind === 'pertanyaan' ? { kind, title: 'Pilih ' + 'ab'[i % 2], choices: ['A', 'B'] } : { kind, title: 'VS ' + 'ab'[i % 2], left: 'lama', right: 'baru' };
+  const mog = (n = 6) => Array.from({ length: n }, (_, i) => ({ narration: 'kalimat singkat ' + 'abcdef'[i], shot: 'wide', broll: B(K[i % K.length], i) }));
+  it('stickman.svg lolos kontrak id dan dipakai sebagai desain', () => { expect(validateTalentDesign(readFileSync(designFile('stickman'), 'utf8'))).toEqual([]); expect(talentHasDesign('stickman')).toBe(true); expect(talentSvg('stickman')).toMatch(/id="hostg"/); });
+  it('mograf: semua adegan berkartu, tanpa shot/mood/gesture, lolos', () => { expect(checkTalentDirection({ talent: 'mograf', scenes: mog() })).toEqual([]); });
+  it('mograf: adegan tanpa kartu ditolak', () => { const s = mog(); delete s[2].broll; expect(checkTalentDirection({ talent: 'mograf', scenes: s }).join('|')).toMatch(/wajib satu kartu/); });
+  it('mograf: dua kartu sejenis berturut-turut tetap ditolak', () => { const s = mog(); s[1].broll = B('kartu', 1); s[0].broll = B('kartu', 0); expect(checkTalentDirection({ talent: 'mograf', scenes: s }).join('|')).toMatch(/berturut-turut sejenis/); });
+  it('stickman memakai aturan cowok/cewek (mood wajib)', () => { const s = mog().map((x, i) => ({ ...x, shot: ['cu', 'mcu', 'wide'][i % 3] })); expect(checkTalentDirection({ talent: 'stickman', scenes: s }).join('|')).toMatch(/mood wajib/); });
+  it('stickman drama: lokasi wajib, properti terbatas, lokasi harus berganti', () => {
+    const mk = (over) => Array.from({ length: 6 }, (_, i) => ({ narration: 'cerita ' + 'abcdef'[i], shot: ['cu', 'mcu', 'wide'][i % 3], mood: ['netral', 'senyum', 'kaget'][i % 3], gesture: ['diam', 'buka', 'tunjuk'][i % 3], lokasi: i < 3 ? 'rumah' : 'toko', properti: ['ponsel'], ...(over?.(i) ?? {}) }));
+    expect(checkTalentDirection({ talent: 'stickman', scenes: mk() })).toEqual([]);
+    expect(checkTalentDirection({ talent: 'stickman', scenes: mk((i) => (i === 2 ? { lokasi: undefined } : {})) }).join('|')).toMatch(/wajib lokasi/);
+    expect(checkTalentDirection({ talent: 'stickman', scenes: mk(() => ({ lokasi: 'rumah' })) }).join('|')).toMatch(/lokasi tidak pernah berganti/);
+    expect(checkTalentDirection({ talent: 'stickman', scenes: mk((i) => (i === 1 ? { properti: ['ponsel', 'jam', 'uang'] } : {})) }).join('|')).toMatch(/maksimal 2/);
+  });
+  it('rencana dan skema menerima talent baru', () => { for (const t of ['stickman', 'mograf']) { const b = brief(); b.video.talent = t; expect(checkBrief(b, { ...plan, talent: t }).errors.join('|')).not.toMatch(/skema|enum/i); } });
+  it('mograf: planSegments memberi kartu seluruh adegan (tanpa A-roll)', () => {
+    const sb = { scenes: [{ type: 'talent', seconds: 4, caption: 'satu dua tiga empat', data: { talent: 'mograf', broll: B('kartu', 0) } }, { type: 'talent', seconds: 4, caption: 'lima enam tujuh', data: { talent: 'mograf', broll: B('ikon', 1) } }] };
+    const segs = planSegments(sb, talentTiming(sb, null)); expect(segs.every((x) => x.ty === 'B')).toBe(true); expect(segs.length).toBe(2); expect(segs[1].ts).toBeCloseTo(4, 1);
   });
 });

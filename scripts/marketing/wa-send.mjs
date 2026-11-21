@@ -61,6 +61,8 @@ async function main() {
     return out({ ...r, ke: wa });
   }
   if (cmd === 'send-due') {
+    // Rem otomatis: 3 gagal kirim beruntun (tanpa satu pun sukses di antaranya) menghentikan pengiriman WhatsApp sampai besok; sinyal awal nomor bermasalah.
+    { const led = readEntries(path.join(DIR, 'ledger.jsonl')).filter((e) => e.type === 'sent' || e.type === 'fail'); let k = 0; for (let i = led.length - 1; i >= 0 && led[i].type === 'fail' && dayKey(Date.parse(led[i].at)) === dayKey(s.now); i--) k++; if (k >= 3) return out({ terkirim: false, gerbang: { allow: false, code: 'rem-gagal-beruntun', reason: '3 gagal kirim beruntun hari ini; berhenti sampai besok' } }); }
     const gate = canSendNow({ now: s.now, cfg: c, sentToday: s.sentToday, lastSentAtMs: s.lastSentAtMs, settings: settings() });
     if (!gate.allow) return out({ terkirim: false, gerbang: gate });
     const hb = await bridge(); if (hb?.status !== 'connected') return out({ terkirim: false, galat: 'jembatan WhatsApp JARVIS tidak terhubung' });
@@ -69,7 +71,7 @@ async function main() {
       .sort((a, b) => String(a.addedAt).localeCompare(String(b.addedAt)))[0];
     if (!cand) return out({ terkirim: false, alasan: 'tidak ada pesan siap yang lolos aturan' });
     const msg = greetNow(cand.pesanPertama, s.now); const r = await hermesSend(cand.wa, msg);
-    if (!r.ok) return out({ terkirim: false, galat: r.detail, prospek: cand.nama });
+    if (!r.ok) { appendEntry(path.join(DIR, 'ledger.jsonl'), { type: 'fail', prospectId: cand.id, wa: cand.wa, detail: String(r.detail).slice(0, 200) }); return out({ terkirim: false, galat: r.detail, prospek: cand.nama }); }
     appendEntry(path.join(DIR, 'ledger.jsonl'), { type: 'sent', prospectId: cand.id, wa: cand.wa, receipt: r.receipt });
     fs.writeFileSync(f, P.map((p) => JSON.stringify(p.id === cand.id ? { ...p, status: 'terkirim', sentAt: new Date(s.now).toISOString(), pesanTerkirim: msg } : p)).join('\n') + '\n');
     return out({ terkirim: true, prospek: cand.nama, receipt: r.receipt });

@@ -16,7 +16,7 @@ import { collectComments } from './collect-comments.mjs';
 import { loadQueue, DECISION_FILE } from './reply-queue.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const EDU_ENGAGE = Object.freeze({ intervalMs: 90 * 60e3, minFreeMB: 700, maxAutoPerDay: 6, maxPerRound: 3, autoKinds: ['pertanyaan', 'pujian', 'lain'] });
+export const EDU_ENGAGE = Object.freeze({ intervalMs: 30 * 60e3, minFreeMB: 600, platforms: ['tiktok', 'instagram'], igMaxPosts: 5, maxAutoPerDay: 6, maxPerRound: 3, autoKinds: ['pertanyaan', 'pujian', 'lain'] });
 const log = (m) => console.log(`${new Date().toISOString()} ${m}`);
 const dayKey = (ms, off = 420) => new Date(ms + off * 60000).toISOString().slice(0, 10);
 export const activeHour = (nowMs, off = 420) => { const h = new Date(nowMs + off * 60000).getUTCHours(); return h >= 7 && h < 23; };
@@ -39,7 +39,7 @@ const run = (script, args = [], timeoutMs = 360000) => {
 
 export async function round() {
   const out = { collect: null, draft: null, approved: 0, publish: null };
-  const c = await collectComments({ platforms: ['tiktok'], brand: 'edukasiai' }).catch((e) => ({ ok: false, reason: String(e.message).split('\n')[0] }));
+  const c = await collectComments({ platforms: EDU_ENGAGE.platforms, maxPosts: EDU_ENGAGE.igMaxPosts, brand: 'edukasiai' }).catch((e) => ({ ok: false, reason: String(e.message).split('\n')[0] }));
   out.collect = c.ok === false ? `ditunda: ${c.reason ?? '-'}` : Object.entries(c.platforms ?? {}).map(([k, v]) => `${k} ${v.status}${v.read != null ? ` baca ${v.read} baru ${v.new}` : ''}${v.reason ? ' ' + v.reason : ''}`).join('; ');
   out.draft = run('reply-draft.mjs', ['--max', '5']).out;
   const st = loadQueue(); const picks = pickAutoApprovals({ queue: st.queue, decisions: st.decisions });
@@ -60,7 +60,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (os.freemem() / 1048576 < EDU_ENGAGE.minFreeMB) { log('RAM tipis: ronde ditunda'); return; }
       const t = checkTurn('edukasiai'); if (!t.allow && t.code === 'ram-prioritas') { log('ditahan pengatur RAM: ' + t.reason); return; }
       last = Date.now(); const r = await round(); log('ronde balas komentar: ' + JSON.stringify(r).slice(0, 500));
-      writeHeartbeat(ROOT, 'edu-engage', { ok: true, at: Date.now() });
+      writeHeartbeat(ROOT, 'edu-engage', { ok: true, at: Date.now(), collect: r.collect });
     } catch (e) { log('galat: ' + String(e.message).split('\n')[0]); }
   };
   if (!watch) { last = 0; await tick(); releaseLock(lock.file); process.exit(0); }

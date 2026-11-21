@@ -45,13 +45,28 @@ export function ensureBofu(items, min = 1) {
  * Murni: buang butir yang memakai ulang URL sumber butir sebelumnya (satu berita = satu butir). Daripada seluruh rencana ditolak berulang,
  * butir pertama dipertahankan dan sisanya dicatat di `dropped`. Tidak membuang bila itu membuat draf kosong.
  */
-export function dedupeSumber(items) {
+export const sourceKeys = (it) => (Array.isArray(it?.sumber) ? it.sumber : []).flatMap((s) => [s?.url, s?.judul]).map((v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).filter((k) => k.length >= 12);
+/** used = { kunci: idButir } riwayat SEMUA sumber yang pernah direncanakan, termasuk butir yang diblokir, ditolak, atau dihapus (21 Nov 2026: aturan setara EdukasiAI). Butir dengan id yang sama tidak dianggap duplikat dirinya. */
+export function dedupeSumber(items, used = {}) {
   if (!Array.isArray(items)) return { items, dropped: [] };
-  const seen = new Set(); const keep = []; const dropped = [];
+  const seen = { ...used }; const keep = []; const dropped = [];
   for (const it of items) {
-    const urls = (Array.isArray(it?.sumber) ? it.sumber : []).map((s) => s?.url).filter(Boolean);
-    if (urls.some((u) => seen.has(u))) { dropped.push(it?.id); continue; }
-    urls.forEach((u) => seen.add(u)); keep.push(it);
+    const keys = sourceKeys(it);
+    if (keys.some((k) => seen[k] && seen[k] !== it?.id)) { dropped.push(it?.id); continue; }
+    keys.forEach((k) => { seen[k] = it?.id; }); keep.push(it);
+  }
+  return keep.length ? { items: keep, dropped } : { items, dropped: [] };
+}
+
+export const ANGLE_WINDOW = 6;
+/** Sudut (angle) tidak boleh berulang dalam ANGLE_WINDOW butir terakhir, termasuk butir yang diblokir/ditolak/dihapus (owner 21 Nov 2026). history = [{id, angle}] urut waktu. Butir yang sudah ada di history (id sama) tidak dianggap ulang. Butir yang melanggar dibuang. */
+export function dedupeAngle(items, history = [], window = ANGLE_WINDOW) {
+  if (!Array.isArray(items)) return { items, dropped: [] };
+  const recent = [...history]; const known = new Set(history.map((h) => h.id)); const keep = []; const dropped = [];
+  for (const it of items) {
+    if (!known.has(it?.id) && it?.angle && recent.slice(-window).some((h) => h.angle === it.angle)) { dropped.push(it.id); continue; }
+    if (!known.has(it?.id)) { recent.push({ id: it?.id, angle: it?.angle }); known.add(it?.id); }
+    keep.push(it);
   }
   return keep.length ? { items: keep, dropped } : { items, dropped: [] };
 }
@@ -104,10 +119,17 @@ export function validatePlan(items, rules = DEFAULT_RULES) {
     if (ids.has(it.id)) { errors.push(`${it.id}: kode ganda`); continue; }
     ids.add(it.id); valid.push(it);
   }
+  { // Satu berita = satu konten: dua butir dengan sumber yang sama (21 Nov 2026: MC-011/013 dan MC-012/014) ditolak kode.
+    const seen = new Map();
+    for (const it of valid) for (const s of it.sumber ?? []) {
+      const key = String(s?.url || s?.judul || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); if (key.length < 12) continue;
+      if (seen.has(key) && seen.get(key) !== it.id) errors.push(`${it.id}: sumber sama dengan ${seen.get(key)} ("${String(s.judul ?? s.url).slice(0, 50)}"); satu berita satu konten`); else seen.set(key, it.id);
+    }
+  }
   for (const it of valid) {
     if (it.funnel === 'bofu' && !BOFU_CTAS.includes(it.cta)) errors.push(`${it.id}: konten BOFU harus punya CTA wa atau web (sekarang "${it.cta}")`);
     if (it.style === 'edukasi' && !it.sistem) errors.push(`${it.id}: gaya edukasi wajib mengisi "sistem" (sistem yang dijelaskan pentingnya, mis. landing page atau CRM)`);
-    if (it.format === 'video-faceless' && !it.talent) warnings.push(`${it.id}: video-faceless tanpa "talent" memakai format lama (3D); isi talent cowok/cewek untuk format talent-studio`);
+    if (it.format === 'video-faceless' && !it.talent) warnings.push(`${it.id}: video-faceless tanpa "talent" memakai format lama (3D); isi talent cowok/cewek/stickman/mograf untuk format talent-studio`);
     if (!it.masalahAudiens || !it.tren) warnings.push(`${it.id}: isi masalahAudiens dan tren dari riset (atau "belum diriset")`);
     if (it.funnel === 'tofu' && BOFU_CTAS.includes(it.cta)) warnings.push(`${it.id}: TOFU sebaiknya tidak menjual langsung (CTA ${it.cta}); pakai follow/simpan/none`);
     if (it.style === 'lead' && it.funnel !== 'bofu') warnings.push(`${it.id}: gaya "lead" biasanya BOFU`);

@@ -1,11 +1,12 @@
 // checks.mjs — pemeriksaan DETERMINISTIK brief dan desain Mega Class Digital (tanpa LLM, tanpa jaringan).
 // Hasil: { ok, errors[], warnings[] }. Galat = tahap harus diulang; peringatan = diteruskan ke QA/owner sebagai catatan.
-import { slopBriefErrors } from '../slop-check.mjs';
+import { slopBriefErrors, copyTellErrors } from '../slop-check.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../../schemas/validate.mjs';
 import { draftStoryboard } from './storyboard-draft.mjs';
+import { HEROES } from './poster-hero.mjs';
 import { brollTexts } from './talent-rules.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -35,6 +36,37 @@ export const forbiddenIn = (text) => {
 export const briefTexts = (b) => [b.hook, ...(b.story ?? []), ...(b.video?.scenes ?? []).flatMap((s) => [s.narration, s.visual]), b.design?.headline, ...(b.design?.points ?? []), b.design?.caption, b.proof?.ref, b.proof?.needsFromOwner].filter(Boolean);
 
 /** Brief ⇄ butir rencana + aturan bukti. */
+/**
+ * Normalisasi OTOMATIS keluaran Scriptwriter video-faceless oleh KODE (bukan LLM) agar batas format tidak membuat job `blocked` berulang:
+ * narasi adegan > 80 karakter dipotong di batas kalimat/klausa/kata terakhir yang muat; studio.broll[].after dijepit ke 1..8.
+ * Murni: mengembalikan { brief, changes[] }; tidak mengubah argumen. Hanya format video-faceless.
+ */
+export function normalizeFacelessBrief(brief, planItem) {
+  if (planItem?.format !== 'video-faceless' || !Array.isArray(brief?.video?.scenes)) return { brief, changes: [] };
+  const out = JSON.parse(JSON.stringify(brief)); const changes = [];
+  out.video.scenes.forEach((s, i) => {
+    if (typeof s.narration === 'string' && s.narration.length > 80) {
+      const head = s.narration.slice(0, 81); const cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '), head.lastIndexOf(', '), head.lastIndexOf('; '));
+      let t = cut >= 30 ? head.slice(0, cut + 1) : head.slice(0, head.lastIndexOf(' ') > 30 ? head.lastIndexOf(' ') : 80);
+      t = t.replace(/[,;:\s]+$/, '').slice(0, 80); changes.push(`adegan ${i + 1}: narasi ${s.narration.length} -> ${t.length} karakter`); s.narration = t;
+    }
+    const b = s.studio?.broll; // objek tunggal; after = jumlah kata A-roll sebelum potong ke kartu (skema 1..8)
+    if (b && Number.isInteger(b.after) && (b.after > 8 || b.after < 1)) { const v = Math.min(8, Math.max(1, b.after)); changes.push(`adegan ${i + 1} broll.after ${b.after} -> ${v}`); b.after = v; }
+  });
+  // Generik: string yang melebihi maxLength skema (label kartu B-roll, item, pilihan, mark) dipotong di batas kata. Maks 4 putaran karena satu putaran hanya melaporkan sebagian galat.
+  const clip = (t, lim) => { const head = t.slice(0, lim + 1); const sp = head.lastIndexOf(' '); return (sp >= Math.floor(lim / 2) ? head.slice(0, sp) : t.slice(0, lim)).replace(/[,;:\s]+$/, '').slice(0, lim); };
+  for (let pass = 0; pass < 4; pass++) {
+    const v = validate('megaclass-brief', out); if (v.ok) break; let fixed = 0;
+    for (const e of v.errors) {
+      const lim = Number((/more than (\d+) characters/.exec(e.message) ?? [])[1]); if (e.keyword !== 'maxLength' || !lim) continue;
+      const keys = String(e.path).split('/').filter(Boolean); let parent = out; for (const k of keys.slice(0, -1)) parent = parent?.[k];
+      const last = keys[keys.length - 1]; if (parent && typeof parent[last] === 'string' && parent[last].length > lim) { const t = clip(parent[last], lim); changes.push(`${e.path}: ${parent[last].length} -> ${t.length} karakter`); parent[last] = t; fixed++; }
+    }
+    if (!fixed) break;
+  }
+  return { brief: out, changes };
+}
+
 export function checkBrief(brief, planItem, config = loadConfig()) {
   const errors = []; const warnings = [];
   const v = validate('megaclass-brief', brief);
@@ -69,9 +101,7 @@ export function checkBrief(brief, planItem, config = loadConfig()) {
     }
   }
   if (planItem?.format === 'video-faceless' && brief.video?.mode === 'talent-studio') { // R-SOUND-TREN: sound tren dicari Scriptwriter (yang terbukti mampu mencari sumber nyata); kode memverifikasi halaman sumbernya
-    const st = brief.soundTren ?? [];
-    if (!st.length) errors.push('video talent wajib punya brief.soundTren (minimal 1 sound TikTok yang sedang tren: title, artist, why, sumber URL halaman yang kamu buka dan memuat judul sound itu, tanggal YYYY-MM-DD maks 14 hari)');
-    st.forEach((x, i) => { let ok = false; try { const u = new URL(x.sumber); ok = u.protocol === 'https:' && u.hostname.includes('.') && !/(^|.)(example.(com|org|net)|localhost)$/i.test(u.hostname); } catch { /* rusak */ } if (!ok) errors.push(`soundTren[${i}].sumber harus URL https halaman nyata`); const d = (Date.now() - Date.parse(x.tanggal + 'T00:00:00Z')) / 86400000; if (!Number.isFinite(d) || d > 14 || d < -1) errors.push(`soundTren[${i}].tanggal harus dalam 14 hari terakhir (dapat "${x.tanggal ?? ''}")`); });
+    // soundTren = SARAN opsional (owner 21 Nov 2026: bila sound tren tidak ketemu tidak masalah; yang wajib ada suara narasi dan efek). Butir tak terverifikasi dibuang kode (pruneSoundTren di orkestrator), tidak pernah menolak brief.
   }
   const talentMode = brief.video?.mode === 'talent-studio';
   if (planItem?.format === 'video-faceless' && planItem.talent) { if (!talentMode) errors.push('butir rencana bertalent ' + planItem.talent + ': brief.video.mode harus "talent-studio"'); else if (brief.video.talent !== planItem.talent) errors.push('brief.video.talent "' + (brief.video.talent ?? '') + '" harus sama dengan rencana "' + planItem.talent + '"'); }
@@ -97,7 +127,7 @@ export function checkBrief(brief, planItem, config = loadConfig()) {
   if (planItem?.funnel === 'tofu' && ['wa', 'web'].includes(planItem?.cta)) errors.push('TOFU tidak boleh CTA wa/web (jual langsung)');
   if (planItem?.style === 'edukasi') {
     if (!brief.fokusSistem?.trim()) errors.push('gaya edukasi: isi fokusSistem (sistem yang dijelaskan pentingnya, mis. landing page atau CRM)');
-    if (!/inilah\s+pentingnya/i.test([brief.hook, ...(brief.story ?? []), ...(brief.video.scenes ?? []).map((s) => s.narration)].join(' '))) errors.push('gaya edukasi: wajib memakai kalimat khas "Inilah pentingnya <sistem>" di hook, story, atau narasi');
+    if (!/inilah\s+pentingnya/i.test([brief.hook, ...(brief.story ?? []), ...(brief.video.scenes ?? []).map((s) => s.narration)].join(' '))) errors.push('gaya edukasi: wajib kalimat jembatan masalah ke sistem ("Inilah pentingnya <sistem>", atau padanan: "Karena itu...", "Makanya...", "Itulah kenapa...") di hook, story, atau narasi');
     else if (brief.fokusSistem && !norm([brief.hook, ...(brief.story ?? []), ...(brief.video.scenes ?? []).map((s) => s.narration)].join(' ')).includes(norm(brief.fokusSistem))) errors.push('gaya edukasi: nama sistem (fokusSistem) harus disebut di narasi');
   }
   { const eng = planItem?.format === 'video-faceless' ? (brief.video.scenes ?? []).at(-1)?.narration : brief.design?.caption; const why = planItem?.format === 'video-faceless' ? 'narasi adegan terakhir' : 'design.caption';
@@ -112,6 +142,27 @@ const lum = (hex) => { const n = parseInt(hex.slice(1), 16); const f = (v) => { 
 export const contrast = (a, b) => { const [h, l] = [lum(a), lum(b)].sort((x, y) => y - x); return (h + 0.05) / (l + 0.05); };
 
 /** Desain ⇄ templates.json + brief. */
+const GENERIC_COPY = /(tingkatkan bisnis (anda|kamu)|solusi terbaik|all[- ]in[- ]one|revolusi|unlock|selamat datang di|era digital ini|dunia digital|tanpa ribet|naik signifikan|meningkat signifikan|signifikan)/i;
+/** Copy generik ala AI (skill anti-slop-design nomor 9). Mengembalikan frasa yang ditemukan atau null. */
+export function genericCopyIn(text) { const m = String(text ?? '').match(GENERIC_COPY); return m ? m[0] : null; }
+const VAGUE_OFFER = /(caranya|selengkapnya|lebih lanjut|klik di sini|di sini|di situs kami|cek sekarang|pelajari)\s*$/i;
+const tokens = (t) => String(t ?? '').trim().split(/\s+/).filter(Boolean);
+const contentWords = (t) => new Set((String(t ?? '').toLowerCase().match(/[a-z]{5,}/g) ?? []));
+/** Poster = iklan komersial, bukan slide teks: headline bertolak dari hook brief (masalah/hasil konkret, bukan label topik), teks sedikit, ajakan konkret. */
+export function posterCopyErrors(slots, brief) {
+  const e = [];
+  if (tokens(slots.title).length > 8) e.push(`poster: judul ${tokens(slots.title).length} kata (maks 8); satu gagasan yang menghentikan jempol`);
+  if (tokens(slots.body).length > 16) e.push(`poster: body ${tokens(slots.body).length} kata (maks 16); satu kalimat pendek dengan nama kasus atau hasil dari brief`);
+  if ((slots.items ?? []).length > 2) e.push('poster: maksimal 2 butir manfaat (poster iklan, bukan daftar)');
+  if (slots.offer && VAGUE_OFFER.test(slots.offer)) e.push(`poster: ajakan "${slots.offer}" kabur; pakai kata kerja + objek konkret (mis. "Chat WA: audit gratis")`);
+  if (slots.badge && /^studi kasus$/i.test(String(slots.badge).trim())) e.push('poster: stiker "Studi Kasus" kosong tanpa nama kasus; pakai nama klien/hasil atau stiker lain (GRATIS, BARU)');
+  if (brief?.hook) {
+    const hook = contentWords(brief.hook); const t = [...contentWords(slots.title)];
+    if (t.length && !t.some((w) => hook.has(w))) e.push('poster: judul tidak bertolak dari hook brief; ambil inti masalah/hasil di hook, jangan label topik umum');
+  }
+  return e;
+}
+
 export function checkDesign(design, brief, planItem, tpl = loadTemplates()) {
   const errors = []; const warnings = [];
   const v = validate('megaclass-design', design);
@@ -142,7 +193,17 @@ export function checkDesign(design, brief, planItem, tpl = loadTemplates()) {
       } else if (typeof val !== 'string') errors.push(`slide ${n}: slot "${k}" harus teks`);
       else if (val.length > d.maxChars) errors.push(`slide ${n}: "${k}" ${val.length} > ${d.maxChars} karakter (tidak dipotong diam-diam; ringkas)`);
     }
+    if (s.template === 'poster') {
+      if (design.format !== 'single-design') errors.push(`slide ${n}: template "poster" hanya untuk single-design`);
+      if (s.slots.layout && !['burst', 'diagonal', 'spotlight', 'putih'].includes(s.slots.layout)) errors.push(`slide ${n}: layout poster harus putih|burst|diagonal|spotlight (dapat "${s.slots.layout}")`);
+      if (!s.slots.badge && !s.slots.offer) warnings.push(`slide ${n}: poster tanpa badge atau offer terasa datar; tambahkan stiker atau pita penawaran`);
+      if (s.slots.hero && !HEROES.includes(s.slots.hero)) errors.push(`slide ${n}: hero poster harus ${HEROES.join('|')} (dapat "${s.slots.hero}")`);
+      for (const e of posterCopyErrors(s.slots, brief)) errors.push(`slide ${n}: ${e}`);
+    }
     const text = [...Object.values(s.slots).flat()].map(String).join(' ');
+    { const g = genericCopyIn(text); if (g) errors.push(`slide ${n}: copy generik "${g}" (anti-slop); ganti dengan masalah/hasil spesifik dari brief`); }
+    errors.push(...copyTellErrors(`slide ${n}`, text));
+    if (s.template === 'proof' && /fiktif|contoh|ilustrasi|pengalaman proyek/i.test(String(s.slots.source ?? ''))) errors.push(`slide ${n}: sumber bukti "${s.slots.source}" bukan sumber nyata; pakai nama klien/studi kasus yang ada di brief atau jangan buat slide bukti`);
     for (const f of forbiddenIn(text)) errors.push(`slide ${n}: ${f}`);
     for (const e of s.emphasis ?? []) if (!text.includes(e)) errors.push(`slide ${n}: kata penekanan "${e}" tidak ada di teks slide`);
     if (s.icon && !tpl.icons.includes(s.icon)) errors.push(`slide ${n}: ikon "${s.icon}" tidak ada di set lokal`);
@@ -154,6 +215,15 @@ export function checkDesign(design, brief, planItem, tpl = loadTemplates()) {
       if (sec == null) errors.push(`slide ${n}: video wajib punya "seconds"`); else { if (sec < a || sec > b) errors.push(`slide ${n}: seconds ${sec} di luar ${a}-${b}`); total += sec; }
     }
   });
+  { // janji angka di judul ("7 Kesalahan") harus ditepati: butir yang benar-benar disajikan >= angka
+    const promise = String(design.slides[0]?.slots?.title ?? '').match(/(\d{1,2})\s+(kesalahan|langkah|cara|tips?|tahap|alasan|tanda|mitos)/i);
+    if (promise) {
+      const n0 = Number(promise[1]);
+      const delivered = design.slides.reduce((c, sl) => c + (['list', 'steps'].includes(sl.template) ? (sl.slots.items ?? []).length : 0) + (/^(masalah|kesalahan|langkah|cara|tip|tahap|alasan|tanda|mitos)\s*\d/i.test(String(sl.slots?.title ?? '')) ? 1 : 0), 0);
+      if (delivered < n0) errors.push(`judul menjanjikan ${n0} ${promise[2]} tetapi hanya ${delivered} yang disajikan; ubah angka di judul atau sajikan semuanya`);
+    }
+  }
+  if (design.format === 'single-design' && design.slides[0] && design.slides[0].template !== 'poster') errors.push('single-design wajib memakai template "poster" (poster promosi heboh; kode merender)');
   if (design.slides[0] && design.format !== 'single-design' && design.slides[0].template !== 'hook') errors.push('slide pertama harus template "hook"');
   const last = design.slides[design.slides.length - 1];
   if (planItem && ['wa', 'web'].includes(planItem.cta) && design.format !== 'single-design' && last?.template !== 'cta') errors.push(`CTA ${planItem.cta}: slide terakhir harus template "cta"`);

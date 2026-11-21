@@ -8,12 +8,13 @@
 import '../playwright-env.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
+import { closeDialogs } from './gsc-dialog.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DIR = path.join(ROOT, 'workspace/marketing/seo');
 const STATE = path.join(DIR, 'index-requests.json');
 const SITE = 'https://megaclassdigital.com';
-export const DAILY_LIMIT = 8; // di bawah batas Google (~10), sisakan jatah untuk pengajuan manual owner
+export const DAILY_LIMIT = 10; // batas Google sekitar 10 per hari; owner 20 Nov: agresif, pakai penuh (pengajuan manual owner berbagi kuota yang sama)
 const dayOf = (ms) => (Number.isFinite(ms) ? new Date(ms + 7 * 3600e3).toISOString().slice(0, 10) : ''); // hari WIB; tanggal rusak tidak dihitung
 
 /** Murni: ambil {loc, lastmod} dari teks sitemap.xml. */
@@ -47,6 +48,7 @@ async function requestOne(b, url) {
   await b.page.goto(`https://search.google.com/search-console?resource_id=${res}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await b.page.waitForTimeout(7000);
   if (/accounts\.google\.com/.test(b.page.url())) return { ok: false, note: 'sesi Google tidak valid' };
+  await closeDialogs(b.page); // sisa dialog dari URL sebelumnya atau banner awal tidak boleh menghalangi kotak Periksa URL
   const box = b.page.getByRole('combobox', { name: /inspect|periksa/i }).or(b.page.getByRole('textbox', { name: /inspect|periksa/i })).or(b.page.getByRole('searchbox')).first();
   if (!(await box.count())) { await shot(b, 'tanpa-kotak-periksa'); return { ok: false, note: 'kotak Periksa URL tidak ditemukan' }; }
   await box.click({ timeout: 10000 }); await box.fill(url); await b.page.keyboard.press('Enter');
@@ -62,9 +64,9 @@ async function requestOne(b, url) {
   await done.waitFor({ timeout: 150000 }).catch(() => {});
   const body = await b.page.evaluate(() => document.body?.innerText ?? '');
   const ok = /indexing requested|pengindeksan diminta/i.test(body);
-  const got = b.page.getByRole('button', { name: /got it|mengerti|oke|ok/i }).first(); if (await got.count()) await got.click().catch(() => {});
+  const closed = await closeDialogs(b.page); if (!closed) await shot(b, 'dialog-tidak-tertutup');
   if (!ok && /quota|kuota/i.test(body)) return { ok: false, quota: true, note: 'kuota harian Google habis' };
-  return { ok, note: ok ? 'diajukan' : 'tidak ada konfirmasi "Indexing requested"' };
+  return { ok, note: (ok ? 'diajukan' : 'tidak ada konfirmasi "Indexing requested"') + (closed ? '' : ' (dialog hasil tidak bisa ditutup otomatis)') };
 }
 
 async function runBatch(targets) {

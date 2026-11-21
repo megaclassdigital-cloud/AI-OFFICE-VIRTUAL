@@ -96,18 +96,11 @@ export function checkTalentStoryboard(sb, brief, planItem = null) {
   if (bad.length) e.push('adegan ' + bad.join(', ') + ': semua adegan harus bertipe "talent" (jangan campur format)');
   const names = new Set(sc.map((s) => s.data?.talent)); if (names.size > 1) e.push('satu video = satu talent; storyboard memuat ' + [...names].join(' dan '));
   { // R-SOUND-TREN: sound yang sedang naik di platform wajib DICARI (bukan dikarang): sound.recommendations >= 1, sumber https, dicek <= 14 hari
-    const recs = sb.sound?.recommendations ?? [];
-    if (!recs.length) e.push('video talent wajib punya sound.recommendations (minimal 1 sound TikTok yang sedang tren: title, artist, platform "tiktok", why, source URL halaman yang kamu buka, checkedAt YYYY-MM-DD). Cari lewat web; owner memasangnya saat upload');
-    recs.forEach((r, i) => {
-      let okHost = false; try { const u = new URL(r.source); okHost = u.protocol === 'https:' && u.hostname.includes('.') && !/(^|.)(example.(com|org|net)|localhost)$/i.test(u.hostname); } catch { /* url rusak */ }
-      if (!okHost) e.push(`sound.recommendations[${i}].source harus URL https halaman nyata`);
-      const days = (Date.now() - Date.parse(String(r.checkedAt) + 'T00:00:00Z')) / 86400000;
-      if (!Number.isFinite(days) || days > 14 || days < -1) e.push(`sound.recommendations[${i}].checkedAt harus YYYY-MM-DD dalam 14 hari terakhir (dapat "${r.checkedAt ?? ''}")`);
-    });
+    // sound.recommendations opsional (owner 21 Nov 2026): saran sound tren tidak lagi wajib dan tidak pernah menolak storyboard.
   }
   if (brief.video?.talent && !names.has(brief.video.talent)) e.push('talent harus "' + brief.video.talent + '" sesuai brief');
   const allowedText = [...briefTexts(brief), brief.hook, ...(brief.story ?? []), ...(planItem?.sumber ?? []).map((x) => (x.judul ?? '') + ' ' + (x.ringkasan ?? ''))].filter(Boolean).join(' ');
-  e.push(...checkTalentDirection({ talent: [...names][0], scenes: sc.map((s) => ({ narration: s.caption, shot: s.data?.shot, mood: s.data?.mood, gesture: s.data?.gesture, broll: s.data?.broll })), allowedText }));
+  e.push(...checkTalentDirection({ talent: [...names][0], scenes: sc.map((s) => ({ narration: s.caption, shot: s.data?.shot, mood: s.data?.mood, gesture: s.data?.gesture, lokasi: s.data?.lokasi, properti: s.data?.properti, broll: s.data?.broll })), allowedText }));
   const bs = brief.video?.scenes ?? [];
   if (bs.length !== sc.length) e.push('jumlah adegan storyboard (' + sc.length + ') harus sama dengan brief (' + bs.length + ')');
   else bs.forEach((b, i) => {

@@ -12,6 +12,8 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { buildOutreachRows } from './outreach-rows.mjs';
 import { toRow } from './db-sync.mjs';
+import { loadDays } from './daily-model.mjs';
+import { daysToSheets, blocksOf, toCsv, tidyText } from './daily-sheets.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(ROOT, 'workspace', 'marketing', 'reports-out');
@@ -78,12 +80,11 @@ export function buildSheets({ companies = [], outreach = [], nowMs = Date.now(),
   return [summary, fresh, perDay, comp, chan('Email', email, true), chan('WhatsApp', wa, false)];
 }
 
-export function loadSheets(nowMs = Date.now()) {
-  const companies = rl(path.join(ROOT, 'workspace/marketing/database/perusahaan.jsonl')).map(toRow);
-  const outreach = buildOutreachRows(ROOT, nowMs);
-  const kpis = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'workspace/marketing/kpi/kpi-latest.json'), 'utf8')).kpis ?? []; } catch { return []; } })();
-  return buildSheets({ companies, outreach, nowMs, kpis });
+/** Laporan HARIAN gaya ERP (keputusan owner 20 Nov 2026): satu model data dengan halaman admin (daily-model + daily-sheets), tabel bertumpuk per hari. */
+export async function loadDaily(nowMs = Date.now()) {
+  const days = await loadDays(nowMs); return { days, sheets: daysToSheets(days) };
 }
+export async function loadSheets(nowMs = Date.now()) { return (await loadDaily(nowMs)).sheets; }
 
 // ---------- XLSX (zip + XML sendiri) ----------
 const xmlEsc = (s) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -106,17 +107,20 @@ function zip(files) {
 export function toXlsx(sheets) {
   const safeName = (n, i) => String(n || `Lembar${i + 1}`).replace(/[\[\]:*?/\\]/g, ' ').slice(0, 31);
   const sheetXml = (sh) => {
-    const width = sh.head.map((h, c) => Math.min(60, Math.max(10, ...[h, ...sh.rows.slice(0, 200).map((r) => r[c])].map((v) => String(v ?? '').split('\n')[0].length + 2))));
+    const blocks = blocksOf(sh); const ncol = Math.max(1, ...blocks.map((b) => b.head.length));
+    const width = Array.from({ length: ncol }, (_, c) => Math.min(60, Math.max(10, ...blocks.flatMap((b) => [b.head[c], ...b.rows.slice(0, 200).map((r) => r[c])]).map((v) => String(v ?? '').split('\n')[0].length + 2))));
     const cell = (v, r, c, s) => { const x = typeof v === 'number' && Number.isFinite(v) ? `<c r="${colName(c)}${r}"${s ? ` s="${s}"` : ''}><v>${v}</v></c>` : `<c r="${colName(c)}${r}" t="inlineStr"${s ? ` s="${s}"` : ''}><is><t xml:space="preserve">${xmlEsc(String(v ?? '').slice(0, 32000))}</t></is></c>`; return x; };
-    const rows = [`<row r="1">${sh.head.map((h, c) => cell(h, 1, c, 1)).join('')}</row>`, ...sh.rows.map((r, i) => `<row r="${i + 2}">${r.map((v, c) => cell(v, i + 2, c, v && String(v).includes('\n') ? 2 : 0)).join('')}</row>`)];
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${width.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData></worksheet>`;
+    // Tiap blok: baris judul (tebal), baris kepala (abu), baris data, satu baris kosong. Tabel per hari menumpuk ke bawah, terbaru di atas.
+    const rows = []; let r = 0; const push = (cells, s) => { r++; const rr = r; rows.push(`<row r="${rr}">${cells.map((v, c) => cell(v, rr, c, typeof s === 'function' ? s(v) : s)).join('')}</row>`); };
+    for (const b of blocks) { if (b.title) push([b.title], 3); push(b.head, 1); for (const row of b.rows) push(row, (v) => (v && String(v).includes('\n') ? 2 : 0)); r++; }
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${width.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData></worksheet>`;
   };
   const files = [
     ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
     ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
     ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${xmlEsc(safeName(s.name, i))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
-    ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf></cellXfs></styleSheet>'],
+    ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="13"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>'],
     ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)]),
   ];
   return zip(files);
@@ -125,12 +129,12 @@ export function toXlsx(sheets) {
 // ---------- PDF (Chromium Playwright) ----------
 const hEsc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export function toHtml(sheets, title = 'Laporan Marketing Mega Class Digital') {
-  const body = sheets.map((sh) => {
-    const idx = sh.pdf ?? sh.head.map((_, i) => i);
-    const trunc = (v) => { const t = String(v ?? ''); return t.length > 260 ? t.slice(0, 257) + '...' : t; };
-    return `<h2>${hEsc(sh.name)} <small>(${sh.rows.length})</small></h2><table><thead><tr>${idx.map((i) => `<th>${hEsc(sh.head[i])}</th>`).join('')}</tr></thead><tbody>${sh.rows.map((r) => `<tr>${idx.map((i) => `<td>${hEsc(trunc(r[i]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  }).join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${hEsc(title)}</title><style>@page{size:A4 landscape;margin:10mm}body{font:9px/1.35 Arial,sans-serif;color:#0f172a}h1{font-size:16px;margin:0 0 2px}h2{font-size:12px;margin:14px 0 4px;page-break-after:avoid}small{color:#64748b;font-weight:400}p{margin:0 0 6px;color:#475569}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:2px 4px;text-align:left;vertical-align:top;word-break:break-word}th{background:#e2e8f0}tr{page-break-inside:avoid}thead{display:table-header-group}</style></head><body><h1>${hEsc(title)}</h1><p>Dibuat ${hEsc(ts(Date.now()))} WIB. Internal, jangan dibagikan ke pihak luar. Kolom tanggal menunjukkan kapan database tiap perusahaan dihasilkan agen Marketing.</p>${body}</body></html>`;
+  const trunc = (v) => tidyText(v, 200);
+  const body = sheets.map((sh, n) => `<section${n ? ' class="brk"' : ''}><h2>${hEsc(sh.name)}</h2>${blocksOf(sh).map((b) => {
+    const idx = b.pdf ?? b.head.map((_, i) => i);
+    return `${b.title ? `<h3>${hEsc(b.title)}</h3>` : ''}<table><thead><tr>${idx.map((i) => `<th>${hEsc(b.head[i])}</th>`).join('')}</tr></thead><tbody>${b.rows.map((r) => `<tr>${idx.map((i) => `<td>${hEsc(trunc(r[i]))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }).join('')}</section>`).join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${hEsc(title)}</title><style>@page{size:A4 landscape;margin:10mm}body{font:9px/1.35 Arial,sans-serif;color:#0f172a}h1{font-size:16px;margin:0 0 2px}h2{font-size:13px;margin:0 0 6px;padding:3px 6px;background:#0f172a;color:#fff;page-break-after:avoid}h3{font-size:11px;margin:12px 0 3px;color:#0f172a;page-break-after:avoid}.brk{page-break-before:always}p{margin:0 0 6px;color:#475569}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:2px 4px;text-align:left;vertical-align:top;word-break:break-word}th{background:#e2e8f0}tr{page-break-inside:avoid}thead{display:table-header-group}</style></head><body><h1>${hEsc(title)}</h1><p>Dibuat ${hEsc(ts(Date.now()))} WIB. Internal, jangan dibagikan ke pihak luar. Kolom tanggal menunjukkan kapan database tiap perusahaan dihasilkan agen Marketing.</p>${body}</body></html>`;
 }
 
 export async function toPdf(html, file) {
@@ -143,7 +147,7 @@ export async function toPdf(html, file) {
 
 // ---------- jadwal (murni) ----------
 export const parseTargets = (v) => [...new Set(String(v ?? '').split(/[\n,;]+/).map((t) => t.replace(/\D/g, '')).map((d) => (d.startsWith('0') ? '62' + d.slice(1) : d)).filter((n) => /^628\d{8,12}$/.test(n)))];
-export const parseFormats = (v) => ['xlsx', 'pdf'].filter((f) => String(v ?? 'xlsx,pdf').split(',').map((x) => x.trim()).includes(f));
+export const parseFormats = (v) => ['xlsx', 'csv', 'pdf'].filter((f) => String(v ?? 'xlsx,pdf').split(',').map((x) => x.trim()).includes(f));
 
 /** Murni: apa yang harus dikirim sekarang. state.done = { kunci: [nomor yang sudah menerima] }. Null bila tidak ada. */
 export function planSend({ settings, state = {}, nowMs = Date.now() }) {
@@ -167,14 +171,19 @@ export async function sendFile(phone, filePath, fileName, caption = '') {
   } catch (e) { return { ok: false, detail: String(e.message).slice(0, 300) }; }
 }
 
+/** Murni: keterangan singkat untuk WhatsApp dari hari terbaru model harian. */
+export function dailyCaption(d, nowMs = Date.now()) {
+  if (!d) return `Laporan Marketing Mega Class Digital, ${ts(nowMs)} WIB.`; const r = d.ringkas; const kpi = d.kpi?.find((k) => /lead/i.test(k.label));
+  return `Laporan harian Marketing Mega Class Digital, ${d.label}. Email terkirim ${r.email.terkirim}${r.email.target ? ` dari target ${r.email.target} (${r.email.pctTarget ?? 0}%)` : ''}, WhatsApp terkirim ${r.wa.terkirim}${r.wa.target ? ` dari target ${r.wa.target} (${r.wa.pctTarget ?? 0}%)` : ''}, balasan ${r.email.balasan + r.wa.balasan}, perusahaan baru ${r.database.baru}, indexing diajukan ${r.indexing.diajukan}.${d.kpiPct != null ? ` Progres KPI rata-rata ${d.kpiPct}%` : ''}${kpi ? ` (${kpi.label}: ${kpi.nilai ?? 'belum terbaca'} dari ${kpi.target})` : ''}${d.kpiPct != null ? '.' : ''}`;
+}
+
 export async function buildFiles(formats, nowMs = Date.now()) {
   fs.mkdirSync(OUT, { recursive: true });
-  const sheets = loadSheets(nowMs); const stamp = dayKey(nowMs); const files = [];
+  const { days, sheets } = await loadDaily(nowMs); const stamp = dayKey(nowMs); const files = [];
   if (formats.includes('xlsx')) { const f = path.join(OUT, `laporan-marketing-${stamp}.xlsx`); fs.writeFileSync(f, toXlsx(sheets)); files.push(f); }
+  if (formats.includes('csv')) for (const sh of sheets) { const f = path.join(OUT, `laporan-marketing-${stamp}-${sh.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`); fs.writeFileSync(f, toCsv(sh)); files.push(f); }
   if (formats.includes('pdf')) { const f = path.join(OUT, `laporan-marketing-${stamp}.pdf`); await toPdf(toHtml(sheets), f); files.push(f); }
-  const s = sheets[0].rows; const num = (label) => s.find((r) => r[0] === label)?.[1] ?? 0;
-  const caption = `Laporan Marketing Mega Class Digital, ${ts(nowMs)} WIB. ${s.find((r) => /^Perusahaan baru hari ini/.test(r[0]))?.[1] ?? 0} perusahaan baru hari ini dari ${num('Perusahaan di database (total)')} di database, email terkirim ${num('Email: terkirim')}, WhatsApp terkirim ${num('WhatsApp: terkirim')}, balasan ${num('Email: dibalas') + num('WhatsApp: dibalas')}.${(() => { const k = s.find((r) => /^KPI: Lead/.test(r[0])); return k ? ' ' + k[0].replace(/ \(.*$/, '').replace('KPI: ', 'KPI ') + ' ' + k[1].split(' (')[0] + '.' : ''; })()}`;
-  return { files, caption };
+  return { files, caption: dailyCaption(days[0], nowMs) };
 }
 
 async function deliver(targets, formats, nowMs = Date.now()) {

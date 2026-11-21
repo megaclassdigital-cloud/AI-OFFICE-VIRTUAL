@@ -1,4 +1,4 @@
-import { test } from 'vitest';
+import { test, describe, it, expect } from 'vitest';
 import assert from 'node:assert/strict';
 import { applyPush, decideNext, applyResult, isoWeek, MIN_FREE_MB, renderGuidelines, parseInterpretations, parseReplies, TASKS } from '../scripts/marketing/orchestrator-core.mjs';
 
@@ -139,4 +139,26 @@ test('backlink: dibuat tiap minggu setelah audit, selesai bila ada penanda BACKL
   assert.equal(s1.backlinkWeek, isoWeek(now));
   const f1 = applyResult(s0, 'backlink-research', { now }, 'tanpa penanda'); assert.equal(f1.backlinkWeek, undefined);
   assert.equal(applyResult(f1, 'backlink-research', { now }, 'tanpa').backlinkWeek, isoWeek(now));
+});
+
+describe('pasangan ID + EN', () => {
+  const ctx = { now: new Date('2026-11-21T03:00:00Z'), freeMemMB: 2000, openIssues: 0, pendingGuidelines: [] };
+  const base = { weeklyPlan: '2026-W47', siteAuditWeek: '2026-W47', backlinkWeek: '2026-W47', day: '2026-11-21', articlesToday: 0 };
+  it('setelah ID terkirim, terjemahan dikerjakan sebelum topik baru; hanya ID yang menghitung kuota', async () => {
+    const m = await import('../scripts/marketing/orchestrator-core.mjs');
+    let st = m.applyPush({ ...base, pendingPush: { path: 'workspace/marketing/articles/a.md', meta: null } }, true, { slug: 'a-slug' });
+    expect(st.articlesToday).toBe(1); expect(st.pendingTranslate).toEqual({ path: 'workspace/marketing/articles/a.md', slug: 'a-slug' });
+    expect(m.decideNext(st, ctx)).toMatchObject({ task: 'translate-article', slug: 'a-slug' });
+    st = m.applyResult(st, 'translate-article', ctx, 'TERJEMAHAN: workspace/marketing/articles/a.en.md');
+    expect(st.pendingPush).toMatchObject({ path: 'workspace/marketing/articles/a.en.md', twinOf: 'a-slug' }); expect(st.pendingTranslate).toBeNull();
+    st = m.applyPush(st, true, { slug: 'a-slug-en' });
+    expect(st.articlesToday).toBe(1); expect(st.pendingTranslate ?? null).toBeNull();
+  });
+  it('terjemahan gagal 2x dilepas: versi ID tetap berdiri sendiri; kuota harian 2 topik', async () => {
+    const m = await import('../scripts/marketing/orchestrator-core.mjs');
+    let st = { ...base, pendingTranslate: { path: 'p.md', slug: 's' } };
+    st = m.applyResult(st, 'translate-article', ctx, 'tidak ada penanda'); st = m.applyResult(st, 'translate-article', ctx, 'tidak ada penanda');
+    expect(st.pendingTranslate).toBeNull();
+    expect(m.decideNext({ ...base, articlesToday: 2 }, ctx)).toMatchObject({ action: 'wait', code: 'kuota' });
+  });
 });

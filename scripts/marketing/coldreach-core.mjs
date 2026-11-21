@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const TYPES = Object.freeze(['research', 'sent', 'reply', 'hot', 'optout']);
+export const TYPES = Object.freeze(['research', 'sent', 'fail', 'reply', 'hot', 'optout']);
 const hm = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0); };
 const localMin = (ms, off) => { const d = new Date(ms + off * 60000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
 export const dayKey = (ms, off = 420) => new Date(ms + off * 60000).toISOString().slice(0, 10);
@@ -26,6 +26,7 @@ export function canSendNow({ now, cfg, sentToday, lastSentAtMs = null, jitterMin
   if (settings && settings.wa_aktif !== true) return { allow: false, code: 'dimatikan-admin', reason: 'pengiriman WhatsApp dimatikan di pengaturan admin' };
   const cap = settings && Number.isFinite(settings.wa_maks_per_hari) ? Math.min(dailyCap(cfg, now), settings.wa_maks_per_hari) : dailyCap(cfg, now);
   if (sentToday >= cap) return { allow: false, code: 'batas-harian', reason: `batas harian ${cap} tercapai` };
+  if ((cfg.skipDays ?? []).includes(new Date(now + cfg.timezoneOffsetMinutes * 60000).getUTCDay())) return { allow: false, code: 'hari-libur', reason: 'hari ini dilewati (skipDays)' };
   const m = localMin(now, cfg.timezoneOffsetMinutes);
   if (m < hm(cfg.sendWindow.start) || m >= hm(cfg.sendWindow.end)) return { allow: false, code: 'luar-jam', reason: `di luar jendela ${cfg.sendWindow.start}-${cfg.sendWindow.end}` };
   if (lastSentAtMs && now - lastSentAtMs < (cfg.intervalMinutes + jitterMin) * 60000) return { allow: false, code: 'jeda', reason: `jeda ${cfg.intervalMinutes} menit antar pesan belum lewat` };
@@ -45,8 +46,8 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 export function summarize(entries, key, off = 420) {
   const day = entries.filter((e) => dayKey(Date.parse(e.at), off) === key);
   const c = (t, es = day) => es.filter((e) => e.type === t).length;
-  const all = { sent: c('sent', entries), reply: c('reply', entries), hot: c('hot', entries), research: c('research', entries), optout: c('optout', entries) };
-  const today = { sent: c('sent'), reply: c('reply'), hot: c('hot'), research: c('research'), optout: c('optout') };
+  const all = { fail: c('fail', entries), sent: c('sent', entries), reply: c('reply', entries), hot: c('hot', entries), research: c('research', entries), optout: c('optout', entries) };
+  const today = { fail: c('fail'), sent: c('sent'), reply: c('reply'), hot: c('hot'), research: c('research'), optout: c('optout') };
   const sources = {}; for (const e of day.filter((x) => x.type === 'research')) sources[e.source ?? 'lain'] = (sources[e.source ?? 'lain'] ?? 0) + 1;
   return { key, today, all, sources, replyRate: pct(all.reply, all.sent), hotOfSent: pct(all.hot, all.sent), hotOfReplies: pct(all.hot, all.reply) };
 }
@@ -59,6 +60,7 @@ export function renderNightlyReport(s, { cap = null } = {}) {
     '## Yang dikerjakan hari ini',
     `- Riset database: ${s.today.research} prospek baru masuk daftar (sumber: ${src}).`,
     `- Pesan terkirim: ${s.today.sent}${cap != null ? ` dari batas ${cap}/hari` : ''}.`,
+    `- Gagal terkirim: ${s.today.fail ?? 0} (kumulatif ${s.all.fail ?? 0}); detail alasan ada di ledger (type fail).`,
     `- Balasan masuk: ${s.today.reply}; di antaranya prospek panas: ${s.today.hot}; minta berhenti: ${s.today.optout}.`,
     '',
     '## Keberhasilan (kumulatif sejak mulai)',

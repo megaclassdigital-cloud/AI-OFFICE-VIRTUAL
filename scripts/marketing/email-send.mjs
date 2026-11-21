@@ -9,7 +9,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { hasProfile, sendViaOutlookWeb, checkRepliesViaOutlookWeb } from './outlook-web.mjs';
-import { applyOutcome, canSendEmailNow, composeBody, dayOf, effectiveCap, planSlots, validateEmailDraft } from './email-core.mjs';
+import { applyOutcome, canSendEmailNow, composeBody, composeBodyEn, dayOf, effectiveCap, openMarkets, planDaySlots, validateEmailDraft } from './email-core.mjs';
+const mk = (q) => q?.market ?? 'id';
+const compose = (q, settings) => (mk(q) === 'id' ? composeBody(q.body, settings) : composeBodyEn(q.body, settings));
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DIR = path.join(ROOT, 'workspace/marketing/email'); const F = (n) => path.join(DIR, n);
@@ -81,7 +83,7 @@ async function main() {
   const queue = rl(QUEUE); const ledger = rl(LEDGER); const day = dayOf(now);
   const sentToday = ledger.filter((e) => e.type === 'sent' && dayOf(Date.parse(e.at)) === day).length;
   { const cap = effectiveCap({ startDate: st.startDate, nowMs: now, settings, state: st.health }); // rencana ulang bila hari baru ATAU batas naik (mis. email baru diaktifkan/dimulai) sementara slot hari ini masih kosong/kurang
-    if (st.slotsDay !== day || ((st.slots ?? []).length === 0 && cap > sentToday)) { st.slots = planSlots({ nowMs: now, n: Math.max(0, cap - sentToday) }); st.slotsDay = day; wr(STATE, st); } }
+    if (st.slotsDay !== day || ((st.slots ?? []).length === 0 && cap > sentToday)) { { const ps = planDaySlots({ nowMs: now, n: Math.max(0, cap - sentToday) }); st.slots = ps.map((x) => x.t); st.slotMarkets = ps.map((x) => x.market); } st.slotsDay = day; wr(STATE, st); } }
   const decision = canSendEmailNow({ nowMs: now, startDate: st.startDate, settings, state: st.health, sentToday, lastSentAtMs: st.lastSentAtMs, slots: st.slots });
   if (cmd === 'status') return out({ masuk: fs.existsSync(TOKEN), mulai: st.startDate, antrean: queue.filter((q) => q.status === 'siap').length, terkirimHariIni: sentToday, batasHariIni: effectiveCap({ startDate: st.startDate, nowMs: now, settings, state: st.health }), slotHariIni: st.slots.map((t) => new Date(t + 420 * 60000).toISOString().slice(11, 16) + ' WIB'), kesehatan: st.health, keputusan: decision });
   if (cmd === 'mark') { // owner/kode menandai: mark <alamat> replied|whatsapp  (hubungi lewat WhatsApp = tidak perlu follow up)
@@ -125,7 +127,10 @@ async function main() {
   }
   if (cmd !== 'send-due') return out({ galat: 'pakai: login | smtp-test | status | enqueue <draf.json> | send-due' });
   if (!decision.allow) return out({ terkirim: false, kode: decision.code, alasan: decision.reason });
-  const item = queue.find((q) => q.status === 'siap'); if (!item) return out({ terkirim: false, kode: 'antrean-kosong' });
+  // Pilih item untuk pasar yang jendelanya sedang terbuka; utamakan pasar slot yang sedang dilayani (slot ke-sentToday).
+  const openNow = openMarkets(now); const slotMarket = (st.slotMarkets ?? [])[sentToday];
+  const item = queue.find((q) => q.status === 'siap' && mk(q) === slotMarket && openNow.includes(mk(q))) ?? queue.find((q) => q.status === 'siap' && openNow.includes(mk(q)));
+  if (!item) return out({ terkirim: false, kode: 'antrean-kosong', pasarTerbuka: openNow, catatan: 'tidak ada email siap untuk pasar yang jendelanya terbuka sekarang' });
   // "Buka toko": sekali sehari, SEBELUM email prospek pertama, kirim satu email uji ke owner. Gagal = tidak ada email prospek hari itu (akun belum sehat).
   if (st.warmupDay !== day) {
     if (st.warmupFailAtMs && now - st.warmupFailAtMs < 30 * 60000) return out({ terkirim: false, kode: 'cek-harian-menunggu', catatan: 'cek harian gagal tadi; coba lagi setelah 30 menit' });
@@ -142,11 +147,11 @@ async function main() {
   let outcome = 'error'; let detail = ''; let via = 'outlook';
   // Catat setiap percobaan di item antrean (dibaca laporan admin: terkirim / belum / error beserta alasannya).
   const saveItem = () => fs.writeFileSync(QUEUE, queue.map((q) => JSON.stringify(q.to === item.to ? item : q)).join('\n') + '\n');
-  const noteTry = (hasil, d) => { item.lastTry = { at: new Date(now).toISOString(), hasil, detail: String(d ?? '').slice(0, 200) }; item.tries = (item.tries ?? 0) + 1; saveItem(); };
+  const noteTry = (hasil, d) => { if (hasil !== 'ok') fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date(now).toISOString(), type: 'fail', to: item.to, market: mk(item), hasil, detail: String(d ?? '').slice(0, 160) }) + String.fromCharCode(10)); item.lastTry = { at: new Date(now).toISOString(), hasil, detail: String(d ?? '').slice(0, 200) }; item.tries = (item.tries ?? 0) + 1; saveItem(); };
   const fail = (o) => { noteTry(o.hasil, o.detail); return out(o); };
   const transport = env().EMAIL_TRANSPORT || (fs.existsSync(TOKEN) ? 'graph' : hasProfile() ? 'web' : 'smtp'); // web = Outlook web (SMTP basic auth ditutup Microsoft)
   if (transport === 'web') {
-    const r = await sendViaOutlookWeb({ to: item.to, subject: item.subject, body: composeBody(item.body, settings) }); outcome = r.outcome; detail = r.detail;
+    const r = await sendViaOutlookWeb({ to: item.to, subject: item.subject, body: compose(item, settings) }); outcome = r.outcome; detail = r.detail;
     if (outcome !== 'ok' && outcome !== 'bounce') { // Outlook tidak bisa kirim (login habis, galat tampilan, atau pembatasan): cadangan Gmail bila disetel di .env
       const g = await sendSmtp(item, settings, true);
       if (g.outcome === 'ok') { outcome = 'ok'; detail = ''; via = 'gmail'; }
@@ -159,14 +164,14 @@ async function main() {
   } else try {
     const tok = await accessToken();
     const res = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: { authorization: `Bearer ${tok}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(30000),
-      body: JSON.stringify({ message: { subject: item.subject, body: { contentType: 'Text', content: composeBody(item.body, settings) }, toRecipients: [{ emailAddress: { address: item.to } }] }, saveToSentItems: true }) });
+      body: JSON.stringify({ message: { subject: item.subject, body: { contentType: 'Text', content: compose(item, settings) }, toRecipients: [{ emailAddress: { address: item.to } }] }, saveToSentItems: true }) });
     detail = res.ok ? '' : (await res.text()).slice(0, 300); outcome = classify(res.status, detail);
   } catch (e) { detail = String(e.message).slice(0, 200); }
   st.health = applyOutcome(st.health, outcome, now);
   if (outcome === 'ok' || outcome === 'bounce') item.status = outcome === 'ok' ? 'terkirim' : 'gagal-alamat';
   if (outcome === 'ok') { item.sentAt = new Date(now).toISOString(); item.via = via; }
   noteTry(outcome, detail); // simpan status + percobaan terakhir untuk semua hasil
-  if (outcome === 'ok') { st.lastSentAtMs = now; fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date(now).toISOString(), type: 'sent', to: item.to, via }) + '\n'); }
+  if (outcome === 'ok') { st.lastSentAtMs = now; fs.appendFileSync(LEDGER, JSON.stringify({ at: new Date(now).toISOString(), type: 'sent', to: item.to, market: mk(item), via }) + '\n'); }
   wr(STATE, st); return out({ terkirim: outcome === 'ok', hasil: outcome, detail: outcome === 'ok' ? undefined : detail, kesehatan: st.health });
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) main().catch((e) => { out({ galat: String(e.message).split('\n')[0] }); process.exit(1); });

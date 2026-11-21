@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { VIDEO_HOME, videoEnv } from './video-doctor.mjs';
 import { narrateStoryboard } from './voice.mjs';
 import { ensureSfx, defaultSfxPlan } from './sfx.mjs';
@@ -20,6 +20,23 @@ export function resolveMusic(file) {
   if (!file) return null;
   const p = path.resolve(String(file)); const root = path.resolve(MUSIC_ROOT) + path.sep;
   return p.toLowerCase().startsWith(root.toLowerCase()) && existsSync(p) ? p : null;
+}
+
+/** Backsound UNGGAHAN OWNER (owner 21 Nov 2026): owner menaruh audio atau video di music/owner-uploads/. Nama <ID>.ext (mis. MC-011.mp4) khusus satu konten; umum.ext dipakai semua video tanpa berkas khusus.
+ *  Diedit kode menjadi pelengkap pelan: volume 10-20% (bawaan 15%) dan turun otomatis saat narasi berbunyi. Berkas tanpa jalur audio dilewati. Mengembalikan {file, title} atau null. */
+export const OWNER_UPLOAD_DIR = path.join(MUSIC_ROOT, 'owner-uploads');
+export const OWNER_BACKSOUND_VOL = 0.15;
+const OWNER_EXT = /\.(mp3|wav|m4a|aac|ogg|flac|mp4|mov|webm|mkv)$/i;
+const hasAudio = (f) => { const p = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', f], { env: videoEnv(), encoding: 'utf8' }); return /audio/.test(String(p.stdout)); };
+export function ownerBacksound(id, dir = OWNER_UPLOAD_DIR, audioCheck = hasAudio) {
+  try {
+    if (!existsSync(dir)) return null;
+    const names = readdirSync(dir).filter((n) => OWNER_EXT.test(n));
+    const base = (n) => n.replace(OWNER_EXT, '').toLowerCase();
+    const pick = (want) => names.filter((n) => base(n) === want).sort()[0];
+    for (const want of [String(id ?? '').toLowerCase(), 'umum']) { if (!want) continue; const n = pick(want); if (n && audioCheck(path.join(dir, n))) return { file: path.join(dir, n), title: n }; }
+  } catch { /* folder tak terbaca: abaikan */ }
+  return null;
 }
 
 /** Backsound bawaan (R-BACKSOUND): video bernarasi tanpa musik terasa kosong. Bila editor tidak memilih trek, kode memilih satu dari pool berlisensi (music/ab-pool/pool.json, CC BY: kredit WAJIB di caption)
@@ -53,8 +70,11 @@ export async function addAudio({ video, storyboard, workDir }) {
     const at = clampNum(t.at, 0, total - 1, 0);
     tracks.push({ file: f, vol: clampNum(t.volume, 0.04, 0.5, 0.16), start: clampNum(t.startSec, 0, 600, 0), at, until: Math.max(at + 1, clampNum(t.until, 1, total, total)) });
   }
+  // Backsound unggahan owner menggantikan pilihan editor/bawaan: pelengkap pelan 10-20% (bawaan 15%), turun otomatis saat narasi.
+  const ownerBed = ownerBacksound(storyboard.id);
+  if (ownerBed) { tracks.length = 0; tracks.push({ file: ownerBed.file, vol: clampNum(sound.ownerVolume, 0.1, 0.2, OWNER_BACKSOUND_VOL), start: 0, at: 0, until: total }); warnings.push(`backsound unggahan owner: ${ownerBed.title}; volume ${Math.round(clampNum(sound.ownerVolume, 0.1, 0.2, OWNER_BACKSOUND_VOL) * 100)}% dan turun otomatis saat narasi berbunyi`); }
   let bedCredit = null;
-  if (nar.ok && !tracks.length) { const bed = defaultBacksound(storyboard.id); if (bed) { tracks.push({ file: bed.file, vol: 0.09, start: 0, at: 0, until: total }); bedCredit = bed.title; warnings.push(`backsound bawaan: ${bed.title}; volume 0,09 di bawah narasi dan turun otomatis saat bicara. WAJIB cantumkan kredit di caption saat posting`); } }
+  if (nar.ok && !tracks.length && !ownerBed) { const bed = defaultBacksound(storyboard.id); if (bed) { tracks.push({ file: bed.file, vol: 0.09, start: 0, at: 0, until: total }); bedCredit = bed.title; warnings.push(`backsound bawaan: ${bed.title}; volume 0,09 di bawah narasi dan turun otomatis saat bicara. WAJIB cantumkan kredit di caption saat posting`); } }
   if (!nar.ok && !tracks.length && !sfxItems.length) { // storyboard tanpa musik/efek: pasang efek bawaan kode supaya video tidak bisu
     for (const e of defaultSfxPlan(storyboard)) { const r = ensureSfx(e.name); if (r.ok) sfxItems.push({ file: r.file, at: e.at }); }
     if (sfxItems.length) warnings.push('storyboard tanpa musik/efek: efek suara bawaan kode dipasang di pergantian adegan');

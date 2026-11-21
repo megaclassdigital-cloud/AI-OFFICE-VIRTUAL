@@ -12,19 +12,23 @@ import { readMetrics } from './metrics.mjs';
 import { readDecisions } from './owner-gate.mjs';
 import { latestDecision } from './publish-core.mjs';
 import { readOwnerNotes, notesContext } from './owner-notes.mjs';
+import { appendOutbox } from '../manager-outbox.mjs';
+import { ownerBacksound, OWNER_UPLOAD_DIR } from './audio-mix.mjs';
 import { checkUrl } from '../../plugins/aao-approval-gate/src/url-check.js';
 import { verifyPage } from './source-verify.mjs';
 import { validateResearch, researchReady, bindSumberToPool, renderPool, researchDescription, decideResearch } from './research-core.mjs';
 import { fetchSeed, renderSeed } from './rss-seed.mjs';
 import { needsPlanning, decidePlanning, mergeDraft, nextIds, renderManagerContext, planningDescription } from './planning.mjs';
 import { readPlan, savePlan, setPlanStatus } from './plan-store.mjs';
-import { DEFAULT_RULES, repairPlanItems, dedupeSumber, ensureBofu } from './plan-core.mjs';
+import { DEFAULT_RULES, repairPlanItems, dedupeSumber, ensureBofu, sourceKeys, dedupeAngle } from './plan-core.mjs';
 import { validate } from '../../schemas/validate.mjs';
 import { checkStoryboard } from './storyboard-checks.mjs';
 import { draftStoryboard } from './storyboard-draft.mjs';
 import { STAGES, STAGE_AGENT, STAGE_OUTPUT, newJob, step, pickNext, stageDescription, LIMITS } from './pipeline-core.mjs';
-import { checkBrief, checkDesign, checkMegaQa, BRAND_DIR, loadConfig, loadTemplates } from './checks.mjs';
+import { checkBrief, normalizeFacelessBrief, checkDesign, checkMegaQa, BRAND_DIR, loadConfig, loadTemplates } from './checks.mjs';
 import { writeJsonAtomic, readJsonSafe } from '../safe-json.mjs';
+import { statfsSync } from 'node:fs';
+import { logFailure } from './failure-log.mjs';
 import { decideStart, mergeSettings, DEFAULTS as AUTO_DEFAULTS } from './autonomy-core.mjs';
 import { loadCapacity } from '../capacity.mjs';
 import { checkTurn, markWaiting, noteStart as noteTurnStart } from '../turn.mjs';
@@ -32,6 +36,8 @@ import { writeHeartbeat, waitForPaperclip, isConnectionError, acquireLock, relea
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const RUNS = path.join(MEGACLASS_DIR, 'runs');
+export const USED_SOURCES_FILE = path.join(MEGACLASS_DIR, 'used-sources.json');
+export const USED_ANGLES_FILE = path.join(MEGACLASS_DIR, 'used-angles.json');
 export const STATE_FILE = path.join(MEGACLASS_DIR, 'pipeline-state.json');
 const LOG = path.join(ROOT, 'reports', 'megaclass-orchestrator.log');
 export const runDir = (id) => path.join(RUNS, id);
@@ -57,9 +63,21 @@ const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8').replac
 
 /** Periksa keluaran tahap dengan KODE. Mengembalikan { ok, errors, warnings, qaReturn, fatal } atau null bila berkas belum ada. */
 export function checkOutput(id, stage, planItem) {
+  const r = checkOutputRaw(id, stage, planItem);
+  if (r && r.ok === false && r.errors?.length) { // setiap penolakan kode dicatat agar agen belajar dari kegagalan (failure-log.mjs)
+    let stamp = 0; try { stamp = statSync(outFile(id, stage)).mtimeMs; } catch { /* berkas hilang */ }
+    logFailure({ dir: MEGACLASS_DIR, reportFile: path.join(ROOT, 'reports', 'megaclass', 'KEGAGALAN-AGEN.md'), id, stage, agent: STAGE_AGENT[stage] ?? stage, errors: r.errors, fileStamp: stamp });
+  }
+  return r;
+}
+function checkOutputRaw(id, stage, planItem) {
   const f = outFile(id, stage); if (!existsSync(f)) return null;
   const data = readJson(f); if (!data) return { ok: false, errors: [`${STAGE_OUTPUT[stage].file} bukan JSON yang valid`] };
-  if (stage === 'scriptwriter') return checkBrief(data, planItem);
+  if (stage === 'scriptwriter') {
+    const n = normalizeFacelessBrief(data, planItem); // batas format (narasi 80, broll.after 1..8) dibereskan KODE, bukan memaksa LLM mengulang 3x
+    if (n.changes.length) { try { writeFileSync(f, JSON.stringify(n.brief, null, 2)); } catch { /* tetap periksa versi dinormalisasi */ } const r0 = checkBrief(n.brief, planItem); return { ...r0, warnings: [...(r0.warnings ?? []), ...n.changes.map((c) => 'dinormalisasi kode: ' + c)] }; }
+    return checkBrief(data, planItem);
+  }
   if (stage === 'video-editor') { const brief = readJson(outFile(id, 'scriptwriter')); if (!brief) return { ok: false, errors: ['brief.json hilang'] }; return checkStoryboard(data, brief, planItem); }
   if (stage === 'designer') { const brief = readJson(outFile(id, 'scriptwriter')); if (!brief) return { ok: false, errors: ['brief.json hilang'] }; return checkDesign(data, brief, planItem); }
   const r = checkMegaQa(data);
@@ -147,7 +165,7 @@ async function gatherFacts(job, planItem, nowMs) {
     const st = statSync(f); const fresh = st.mtimeMs >= (job.stageStartedMs ?? 0) - 5000;
     if (fresh && (['in_review', 'done', 'blocked'].includes(issue.status) || nowMs - st.mtimeMs >= 45_000)) {
       facts.output = checkOutput(job.id, stage, planItem);
-      if (stage === 'scriptwriter' && facts.output?.ok && planItem?.format === 'video-faceless') { const brief0 = readJson(f); const bad = await verifyTrenSource(brief0); const sbad = await verifySoundTren(brief0); const all = [bad, ...(sbad ?? [])].filter(Boolean); if (all.length) facts.output = { ...facts.output, ok: false, errors: [...(facts.output.errors ?? []), ...all] }; }
+      if (stage === 'scriptwriter' && facts.output?.ok && planItem?.format === 'video-faceless') { const brief0 = readJson(f); const bad = await verifyTrenSource(brief0); await pruneSoundTren(f, brief0); try { askOwnerBacksound(job.id); } catch { /* permintaan ke owner opsional */ } const all = [bad].filter(Boolean); if (all.length) facts.output = { ...facts.output, ok: false, errors: [...(facts.output.errors ?? []), ...all] }; }
       if (facts.output && !['in_review', 'done', 'blocked'].includes(issue.status)) { facts.stage.status = 'in_review'; for (const r of mine.filter((x) => ['running', 'queued'].includes(x.status))) await j(`/heartbeat-runs/${r.id}/cancel`, jb('POST', {})).catch(() => {}); await j(`/issues/${job.stageIssueId}`, jb('PATCH', { status: 'in_review' })).catch(() => {}); }
     }
   }
@@ -164,6 +182,8 @@ export async function verifyTrenSource(brief, check = checkUrl) {
 export async function verifyPageUrl(u, check = checkUrl, mustContain = null) {
   if (!u) return 'kosong';
   const r = await check(u, mustContain ? { keepBody: true } : {}).catch((e) => ({ ok: false, error: String(e?.message ?? e) }));
+  // 401/403/429/999 = server NYATA yang menolak bot (Forbes, LinkedIn): bukan URL karangan (itu 404/beranda). Hanya diterima bila isi tidak perlu diperiksa; cek isi sound (mustContain) tetap butuh halaman terbuka.
+  if (!mustContain && r.httpStatus && [401, 403, 429, 999].includes(r.httpStatus)) return null;
   if (!r.ok || (r.httpStatus && r.httpStatus >= 400)) return `tidak bisa dibuka (${r.httpStatus ?? r.error ?? 'galat'}): ${u}. Cari halaman tren yang NYATA lewat web dan buka dulu; jangan menebak URL.`;
   try { const o = new URL(u); const f = new URL(r.finalUrl ?? u); const trim = (p) => (p.endsWith('/') ? p.slice(0, -1) : p); const host = (h) => (h.startsWith('www.') ? h.slice(4) : h); if (trim(o.pathname) !== '' && trim(f.pathname) === '' && host(f.hostname) === host(o.hostname)) return `dialihkan ke beranda (URL karangan): ${u}. Pakai halaman artikel/tren yang benar-benar ada.`; } catch { /* url sudah divalidasi skema */ }
   if (mustContain) { const norm = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); const want = norm(mustContain); if (want.length >= 3 && !norm(r.html).includes(want)) return `halaman terbuka tetapi tidak memuat "${mustContain}" (URL karangan atau bukan halaman yang menyebut sound itu): ${u}. Pakai artikel/halaman yang benar-benar menyebut sound tersebut.`; }
@@ -184,6 +204,31 @@ export async function verifySoundTren(brief, check = checkUrl) {
   const out = [];
   for (const [i, r] of (brief?.soundTren ?? []).entries()) { const e = await verifyPageUrl(r?.sumber, check, r?.title); if (e) out.push(`soundTren[${i}].sumber: ${e}`); }
   return out.length ? out : null;
+}
+
+/** soundTren = SARAN (owner 21 Nov 2026). Butir yang sumbernya tidak terverifikasi, kadaluwarsa, atau URL-nya rusak DIBUANG dari brief; brief tidak pernah ditolak karenanya. Mengembalikan jumlah yang dibuang. */
+export async function pruneSoundTren(file, brief, check = checkUrl, nowMs = Date.now()) {
+  const list = Array.isArray(brief?.soundTren) ? brief.soundTren : null; if (!list) return 0;
+  const keep = [];
+  for (const r of list) {
+    let okUrl = false; try { const u = new URL(r?.sumber); okUrl = u.protocol === 'https:' && u.hostname.includes('.') && !/(^|\.)(example\.(com|org|net)|localhost)$/i.test(u.hostname); } catch { /* rusak */ }
+    const d = (nowMs - Date.parse(String(r?.tanggal) + 'T00:00:00Z')) / 86400000;
+    if (!okUrl || !r?.title || !Number.isFinite(d) || d > 14 || d < -1) continue;
+    if (await verifyPageUrl(r.sumber, check, r.title)) continue;
+    keep.push(r);
+  }
+  const dropped = list.length - keep.length; if (!dropped) return 0;
+  const next = { ...brief }; if (keep.length) next.soundTren = keep; else delete next.soundTren;
+  writeFileSync(file, JSON.stringify(next, null, 2)); brief.soundTren = keep.length ? keep : undefined; return dropped;
+}
+
+/** Pengajuan tambahan ke owner (21 Nov 2026): satu pesan per video di chat Manager yang mengajak owner mengunggah backsound sendiri (dipasang kode 15%, turun saat narasi). Sekali per id; tanpa berkas, video tetap jalan dengan narasi + efek. */
+export function askOwnerBacksound(id, { chatDir = path.join(MEGACLASS_DIR, '..', 'chat'), markFile = path.join(MEGACLASS_DIR, 'owner-backsound-asked.json'), has = ownerBacksound } = {}) {
+  if (!id || has(id)) return false;
+  const asked = readJson(markFile) ?? {}; if (asked[id]) return false;
+  asked[id] = new Date().toISOString(); mkdirSync(path.dirname(markFile), { recursive: true }); writeFileSync(markFile, JSON.stringify(asked, null, 2));
+  appendOutbox(chatDir, { text: `Video ${id}: suara narasi dan efek sudah dipasang kode. Mau menambah backsound sendiri? Taruh satu file audio atau video (mp3, wav, m4a, mp4, mov) di ${OWNER_UPLOAD_DIR} dengan nama ${id}.mp3 (khusus video ini) atau umum.mp3 (semua video). Kode memasangnya pelan, 15% volume, dan otomatis turun saat narasi bicara. Tidak ada file = video jalan tanpa backsound tren, tidak ada yang tertahan.`, kind: 'permintaan-owner' });
+  return true;
 }
 
 /** Gerbang audio (kode): video Mega yang audionya hilang/senyap/tanpa narasi TIDAK boleh lanjut ke QA atau owner; kembali sebagai render gagal (terlihat, bukan lolos diam-diam). */
@@ -347,8 +392,10 @@ async function createPlanningIssue(week, feedback, plan) {
   return id;
 }
 
+export const FORCE_PLAN_FILE = path.join(MEGACLASS_DIR, 'force-planning');
+const forcePlan = () => existsSync(FORCE_PLAN_FILE);
 async function planningFacts(pl, plan, nowMs, researchOk = true) {
-  const need = needsPlanning(plan, new Date(nowMs));
+  const need = needsPlanning(plan, new Date(nowMs), undefined, forcePlan());
   const facts = { nowMs, needed: need.needed && researchOk, week: need.week, stage: null, draft: null };
   if (pl.phase !== 'running' || !pl.issueId) return facts;
   const issue = await j(`/issues/${pl.issueId}`); const { company } = await context();
@@ -361,7 +408,7 @@ async function planningFacts(pl, plan, nowMs, researchOk = true) {
     const st = statSync(DRAFT_FILE);
     if (st.mtimeMs >= (pl.startedMs ?? 0) - 5000 && (['in_review', 'done', 'blocked'].includes(issue.status) || nowMs - st.mtimeMs >= 45_000)) {
       const raw = readJson(DRAFT_FILE); const pool = readJson(POOL_FILE); let draftItems = raw ? repairPlanItems(Array.isArray(raw) ? raw : raw.items) : null; let bindErr = [];
-      if (Array.isArray(draftItems)) { const dd = dedupeSumber(draftItems); draftItems = dd.items; if (dd.dropped.length) console.log(`[plan] butir dibuang karena memakai ulang URL berita: ${dd.dropped.join(', ')}`); } { const eb = ensureBofu(draftItems, DEFAULT_RULES.minBofuPerWeek); draftItems = eb.items; if (eb.promoted.length) console.log(`[plan] butir dipromosikan jadi BOFU (minggu tanpa BOFU): ${eb.promoted.join(', ')}`); } 
+      if (Array.isArray(draftItems)) { const dd = dedupeSumber(draftItems, readJson(USED_SOURCES_FILE) ?? {}); draftItems = dd.items; { const da = dedupeAngle(draftItems, readJson(USED_ANGLES_FILE) ?? []); draftItems = da.items; if (da.dropped.length) console.log(`[plan] butir dibuang karena sudut berulang (jendela ${6} butir): ${da.dropped.join(', ')}`); } if (dd.dropped.length) console.log(`[plan] butir dibuang karena memakai ulang URL berita: ${dd.dropped.join(', ')}`); } { const eb = ensureBofu(draftItems, DEFAULT_RULES.minBofuPerWeek); draftItems = eb.items; if (eb.promoted.length) console.log(`[plan] butir dipromosikan jadi BOFU (minggu tanpa BOFU): ${eb.promoted.join(', ')}`); } 
       if (pool && Array.isArray(draftItems)) { const b = bindSumberToPool(draftItems, pool); draftItems = b.items; bindErr = b.errors; } // sumber wajib dari kolam Researcher; judul/terbit/ringkasan diisi KODE dari kolam
       const r = bindErr.length ? { ok: false, errors: bindErr, items: plan } : raw ? mergeDraft(plan, draftItems) : { ok: false, errors: ['plan-draft.json bukan JSON yang valid'] };
       if (r.ok && !pool && !DRY && process.env.MEGA_SKIP_URL_CHECK !== '1') { // URL sumber harus benar-benar terbuka (kode, bukan LLM); gagal = draf ditolak dan Manager mendapat alasannya
@@ -382,7 +429,7 @@ async function planningTick(state, plan, nowMs) {
   let researchOk = true;
   if (await hasResearcher()) {
     researchOk = researchReady(readJson(POOL_FILE), nowMs);
-    const needed = !researchOk && state.planning.phase === 'idle' && needsPlanning(plan, new Date(nowMs)).needed;
+    const needed = !researchOk && state.planning.phase === 'idle' && needsPlanning(plan, new Date(nowMs), undefined, forcePlan()).needed;
     await researchTick(state, needed, nowMs);
   }
   const facts = await planningFacts(state.planning, plan, nowMs, researchOk);
@@ -393,10 +440,13 @@ async function planningTick(state, plan, nowMs) {
     if (act.type === 'createPlanning') { if (existsSync(DRAFT_FILE)) { mkdirSync(path.join(MEGACLASS_DIR, 'arsip-draf'), { recursive: true }); copyFileSync(DRAFT_FILE, path.join(MEGACLASS_DIR, 'arsip-draf', `draf-${Date.now()}.json`)); unlinkSync(DRAFT_FILE); } state.planning.issueId = await createPlanningIssue(act.week, act.feedback ?? null, plan); state.planning.startedMs = Date.now(); }
     else if (act.type === 'savePlan') {
       const r = savePlan(facts.draft.items, { rules: { ...DEFAULT_RULES }, prevalidated: true });
+      if (r.saved) { const ah = readJson(USED_ANGLES_FILE) ?? []; const have = new Set(ah.map((h) => h.id)); for (const it of facts.draft.items) if (!have.has(it.id)) ah.push({ id: it.id, angle: it.angle }); writeFileSync(USED_ANGLES_FILE, JSON.stringify(ah, null, 1)); }
+      if (r.saved) { const used = readJson(USED_SOURCES_FILE) ?? {}; for (const it of facts.draft.items) for (const k of sourceKeys(it)) used[k] ??= it.id; writeFileSync(USED_SOURCES_FILE, JSON.stringify(used, null, 1)); }
       if (!r.saved) { log('rencana gagal disimpan: ' + r.errors.join('; ')); state.planning.phase = 'idle'; continue; }
       if (facts.draft.notes) { mkdirSync(MEGACLASS_DIR, { recursive: true }); writeFileSync(NOTES_FILE, JSON.stringify({ at: new Date().toISOString(), notes: String(facts.draft.notes).slice(0, 2000) }) + '\n', { flag: 'a' }); }
       mkdirSync(path.join(MEGACLASS_DIR, 'arsip-draf'), { recursive: true }); copyFileSync(DRAFT_FILE, path.join(MEGACLASS_DIR, 'arsip-draf', `diterima-${Date.now()}.json`)); unlinkSync(DRAFT_FILE);
       log(`rencana diterima kode: ${facts.draft.items.length - plan.length} butir baru`);
+      try { if (forcePlan()) unlinkSync(FORCE_PLAN_FILE); } catch { /* sudah hilang */ }
     } else if (act.type === 'block') log('perencanaan DIBLOKIR: ' + act.reason);
   }
 }
@@ -417,7 +467,8 @@ export const CAP_NEEDED = ['Scriptwriter', 'Video Editor', 'QA'];
 export const DRAFT_USED = 'DRAFT-FALLBACK';
 export const draftFallbackOk = (cap = CAP) => process.env.MEGA_DRAFT_FALLBACK !== 'off' && !!cap && cap.level !== 'normal' && !!cap.agents?.['Video Editor'] && (cap.agents['Video Editor'].primaryBlocked || !cap.agents['Video Editor'].strongAvailable);
 export const draftEligibleFeedback = (fb) => !fb || /^Keluaran ditolak kode/.test(String(fb));
-export function autonomyGate(state, nowMs, { dir = AUTO_DIR, freeMemMB = os.freemem() / 1048576, bootMs = BOOT_MS, capacity = null } = {}) {
+function freeDiskC() { try { const s = statfsSync(process.env.LOCALAPPDATA ?? 'C:/'); return Number(s.bavail) * Number(s.bsize) / 1048576; } catch { return null; } }
+export function autonomyGate(state, nowMs, { dir = AUTO_DIR, freeMemMB = os.freemem() / 1048576, freeDiskMB = freeDiskC(), bootMs = BOOT_MS, capacity = null } = {}) {
   mkdirSync(dir, { recursive: true });
   const F = { settings: path.join(dir, 'settings.json'), status: path.join(dir, 'status.json'), breaker: path.join(dir, 'breaker.json'), log: path.join(dir, 'log.json') };
   if (!existsSync(F.settings)) writeJsonAtomic(F.settings, { ...AUTO_DEFAULTS });
@@ -425,7 +476,7 @@ export function autonomyGate(state, nowMs, { dir = AUTO_DIR, freeMemMB = os.free
   const breaker = readJsonSafe(F.breaker, {}) ?? {}; const startLog = readJsonSafe(F.log, []) ?? [];
   const jobs = state.jobs ?? [];
   const outcomes = jobs.slice(breaker.resetAfterCount ?? 0).filter((x) => x.phase === 'blocked' || DONE_OK.has(x.phase)).map((x) => (x.phase === 'blocked' ? 'blocked' : 'ok'));
-  const d = decideStart({ settings, nowMs, bootMs, freeMemMB, awaitingOwner: jobs.filter((x) => x.phase === 'awaiting_owner').length, startedToday: startLog.filter((e) => nowMs - e.atMs < 24 * 3_600_000).length, breakerUntilMs: breaker.untilMs ?? null, outcomes, capacity, turn: process.env.VITEST ? null : checkTurn('mega', { nowMs }) });
+  const d = decideStart({ settings, nowMs, bootMs, freeMemMB, freeDiskMB, awaitingOwner: jobs.filter((x) => x.phase === 'awaiting_owner').length, startedToday: startLog.filter((e) => nowMs - e.atMs < 24 * 3_600_000).length, breakerUntilMs: breaker.untilMs ?? null, outcomes, capacity, turn: process.env.VITEST ? null : checkTurn('mega', { nowMs }) });
   if (d.code === 'giliran') markWaiting('mega', { nowMs });
   if (d.trip) { writeJsonAtomic(F.breaker, { untilMs: d.retryAtMs, resetAfterCount: jobs.length, reason: d.reason }); log('PEMUTUS Mega Class: ' + d.reason); }
   const prev = readJsonSafe(F.status, {}) ?? {};

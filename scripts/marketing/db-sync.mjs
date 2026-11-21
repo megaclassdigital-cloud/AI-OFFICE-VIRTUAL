@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { buildOutreachRows } from './outreach-rows.mjs';
+import { loadDays } from './daily-model.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DB = path.join(ROOT, 'workspace/marketing/database'); const STATE = path.join(DB, 'sync-state.json');
@@ -30,6 +31,17 @@ export function collectReports() {
   const kpi = rd(path.join(ROOT, 'workspace/marketing/kpi/kpi-latest.json'), null); if (kpi?.kpis) { const { at: _at, ...stable } = kpi; R.push({ kind: 'kpi', title: 'KPI Marketing ' + kpi.asOfDay, body_md: '', data: stable }); } // tanpa 'at' agar sidik jari hanya berubah bila angka berubah
   // Cold reach tidak lagi laporan markdown: daftar email/WhatsApp ada di tabel marketing_outreach (lihat main).
   return R;
+}
+
+/** Hari yang perlu di-upsert: berisi data (atau hari terbaru) dan sidik jarinya beda dari sinkron terakhir. KPI hari lampau memakai angka terakhir yang tercatat saat hari itu masih berjalan. */
+export async function dailyRows(st) {
+  const days = await loadDays(); st.daily = st.daily ?? {}; st.dailyKpi = st.dailyKpi ?? {}; const out = [];
+  for (const [i, d] of days.entries()) {
+    if (d.kpi) st.dailyKpi[d.day] = { kpi: d.kpi, kpiPct: d.kpiPct }; else if (st.dailyKpi[d.day]) Object.assign(d, st.dailyKpi[d.day]);
+    if (!(i === 0 || d.ringkas.aktivitas || d.email.length || d.wa.length || d.database.length || d.gsc.indexing.length)) continue;
+    const h = hash(JSON.stringify(d)); if (st.daily[d.day] !== h) out.push({ day: d.day, data: d, hash: h });
+  }
+  return out;
 }
 
 async function main() {
@@ -55,6 +67,13 @@ async function main() {
     const r = await s.from('marketing_outreach').upsert(part, { onConflict: 'key' }); if (r.error) throw new Error('outreach: ' + r.error.message);
     for (const x of orows.slice(i, i + 50)) st.outreach[x.key] = hash(JSON.stringify(x));
   }
-  fs.writeFileSync(STATE, JSON.stringify(st, null, 1)); console.log(`terkirim. baris outreach diperbarui: ${orows.length}`);
+  // Laporan harian (gaya ERP): satu baris per hari WIB di marketing_daily. Hanya hari yang isinya berubah yang di-upsert.
+  const drows = await dailyRows(st); let nDaily = 0;
+  for (let i = 0; i < drows.length; i += 5) {
+    const part = drows.slice(i, i + 5).map((x) => ({ day: x.day, data: x.data, updated_at: new Date().toISOString() }));
+    const r = await s.from('marketing_daily').upsert(part, { onConflict: 'day' }); if (r.error) throw new Error('harian: ' + r.error.message);
+    for (const x of drows.slice(i, i + 5)) { st.daily[x.day] = x.hash; nDaily++; }
+  }
+  fs.writeFileSync(STATE, JSON.stringify(st, null, 1)); console.log(`terkirim. baris outreach diperbarui: ${orows.length}; hari diperbarui: ${nDaily}`);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) main().catch((e) => { console.error('db-sync galat: ' + e.message); process.exit(1); });

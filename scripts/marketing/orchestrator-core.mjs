@@ -8,7 +8,8 @@ export const DRAF_RE = /DRAF:[*_`]*\s*(\S+)/i;
 export const VERIF_RE = /VERIFIKASI:[*_`]*\s*(SELESAI|GAGAL)/i;
 export const GUIDE_RE = /^[\s*#>_`-]*ARAHAN\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*:\s*(LARANGAN|ARAHAN)\s*\|\s*scope\s*=\s*(semua|artikel|coldreach)\s*\|\s*RINGKAS\s*:\s*(.{3,500})$/gim;
 export const MIN_FREE_MB = 650; // satu run agen CLI butuh sekitar 350 MB; 900 terlalu ketat di mesin 8 GB yang juga dipakai owner
-export const MAX_ARTICLES_PER_DAY = 6;
+export const MAX_ARTICLES_PER_DAY = 2; // topik per hari (tiap topik = pasangan ID + EN = 2 URL); jeda terbit minimal 6 jam (schedule.mjs). Keputusan 20 Nov 2026: aman dari kesan konten massal.
+export const TRANS_RE = /TERJEMAHAN:[*_`]*\s*(\S+\.md)/i;
 
 export const isoWeek = (d) => {
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -34,8 +35,11 @@ export function decideNext(state, ctx) {
   if (state.siteAuditWeek !== week) return { action: 'create', task: 'site-audit', agent: 'Researcher Artikel', week };
   // Otoritas (backlink) adalah hambatan utama SEO situs ini: riset calon backlink tiap minggu setelah audit.
   if (state.backlinkWeek !== week) return { action: 'create', task: 'backlink-research', agent: 'Researcher Artikel', week };
-  if (state.pendingVerify) return { action: 'create', task: 'verify-article', agent: 'Researcher Artikel', path: state.pendingVerify };
-  if (state.pendingMeta) return { action: 'create', task: 'meta-article', agent: 'Copywriter Artikel', path: state.pendingMeta };
+  // Jalur berkas harus berakhiran .md: nilai rusak (mis. "Artikel") dulu membuat tugas meta-article tanpa draf dan memicu jeda otomatis 3 kegagalan.
+  const okPath = (v) => typeof v === 'string' && /\.md$/i.test(v);
+  if (okPath(state.pendingVerify)) return { action: 'create', task: 'verify-article', agent: 'Researcher Artikel', path: state.pendingVerify };
+  if (okPath(state.pendingMeta)) return { action: 'create', task: 'meta-article', agent: 'Copywriter Artikel', path: state.pendingMeta };
+  if (state.pendingTranslate) return { action: 'create', task: 'translate-article', agent: 'Copywriter Artikel', path: state.pendingTranslate.path, slug: state.pendingTranslate.slug };
   if (state.pendingTopic) return { action: 'create', task: 'write-article', agent: 'Copywriter Artikel', topic: state.pendingTopic };
   if (articlesToday >= MAX_ARTICLES_PER_DAY) return { action: 'wait', code: 'kuota', reason: `kuota artikel harian ${MAX_ARTICLES_PER_DAY} tercapai` };
   return { action: 'create', task: 'research-topic', agent: 'Researcher Artikel' };
@@ -92,6 +96,14 @@ export const TASKS = {
       ...w.items.map((x) => `\n=== id ${x.id} ===\n${renderThread(x.thread, x.raw_text)}`),
     ].join('\n'),
   }),
+  'translate-article': (w) => ({
+    title: `Adaptasi Inggris artikel ${w.slug}`,
+    description: [
+      `Artikel Indonesia ${w.path} sudah terkirim (slug: ${w.slug}). Tulis ADAPTASI BAHASA INGGRIS untuk pembaca luar negeri (pemilik bisnis kecil di Eropa/AS yang mencari jasa website), BUKAN terjemahan kata per kata: sesuaikan contoh, mata uang (pakai USD atau EUR bila ada angka), dan konteks; pertahankan semua fakta, angka, dan URL sumber dari berkas aslinya (jangan menambah klaim baru).`,
+      'Baca berkas asli (jangan mengubahnya). Format sama persis dengan berkas asli: judul H1 pertama, excerpt, isi, bagian sumber dengan minimal 3 URL penuh yang SAMA, tanpa sisa penanda draf. Judul Inggris harus berdiri sendiri sebagai judul pencarian (kata kunci Inggris alami, bukan terjemahan harfiah). Tulis dengan suara orang yang menjelaskan ke pemilik bisnis, tanpa jargon, tanpa tanda seru atau em dash.',
+      `TULIS berkas baru di samping berkas asli dengan nama ${w.path.replace(/\.md$/i, '')}.en.md (UTF-8). BACA ULANG, lalu balas komentar dengan baris persis: TERJEMAHAN: ${w.path.replace(/\.md$/i, '')}.en.md`,
+    ].join(String.fromCharCode(10)),
+  }),
   'meta-article': (w) => ({
     title: `Lengkapi data SEO artikel: ${w.path}`.slice(0, 120),
     description: `Baca draf ${w.path} (jangan mengubah isinya). Tugas Anda hanya menyusun data SEO/strategi yang butuh penilaian, lalu melaporkannya di komentar dengan penanda META: diikuti SATU objek JSON valid (boleh dalam pagar kode json). Isi: {"focus_keyword": frasa 2-4 kata yang PERSIS ada di judul artikel, "secondary_keywords": [3-5 frasa terkait], "search_intent": "informational|commercial|transactional|navigational", "funnel_stage": "awareness|consideration|decision", "cluster": "slug-topik-pendek", "target_audience": "siapa pembacanya, 1 kalimat", "angle": "sudut pandang artikel, 1-2 kalimat", "outline": ["poin H2 sesuai isi draf"], "faq": [3-5 objek {"q": pertanyaan yang benar-benar dicari orang (diakhiri ?), "a": jawaban langsung 1-3 kalimat, maks 60 kata, hanya berdasarkan isi draf}], "image_alt_text": "deskripsi gambar sampul yang relevan, 10-125 karakter", "meta_title": "30-60 karakter memuat focus_keyword", "meta_description": "110-160 karakter memuat focus_keyword, mengajak klik"}. Jangan mengarang fakta atau angka baru; FAQ hanya merangkum draf. Jangan membuat berkas, jangan mengirim apa pun.`,
@@ -134,6 +146,11 @@ export function applyResult(state, task, ctx, comment = '') {
     if (v && /^SELESAI$/i.test(v[1])) { s.pendingMeta = s.pendingVerify; s.pendingVerify = null; s.failedVerify = 0; } // artikel dihitung setelah berhasil dikirim ke admin
     else { s.failedVerify = (s.failedVerify ?? 0) + 1; if (s.failedVerify >= 2) { s.pendingVerify = null; s.failedVerify = 0; } }
   }
+  if (task === 'translate-article') {
+    const m = TRANS_RE.exec(comment);
+    if (m) { s.pendingPush = { path: m[1].replace(/[*_`]+/g, ''), meta: null, twinOf: s.pendingTranslate?.slug ?? null }; s.pendingTranslate = null; s.failedTrans = 0; }
+    else { s.failedTrans = (s.failedTrans ?? 0) + 1; if (s.failedTrans >= 2) { s.pendingTranslate = null; s.failedTrans = 0; } } // gagal 2x: versi ID tetap terbit sendiri (tanpa hreflang)
+  }
   if (task === 'meta-article') {
     const m = parseMeta(comment);
     if (m) { s.pendingPush = { path: s.pendingMeta, meta: m }; s.pendingMeta = null; s.failedMeta = 0; }
@@ -143,9 +160,13 @@ export function applyResult(state, task, ctx, comment = '') {
 }
 
 // Hasil langkah kirim (kode). Berhasil: artikel dihitung. Gagal 2x: dilepas supaya tidak macet.
-export function applyPush(state, ok) {
+export function applyPush(state, ok, info = {}) {
   const s = { ...state };
-  if (ok) { s.articlesToday = (s.articlesToday ?? 0) + 1; s.pendingPush = null; s.failedPush = 0; }
+  if (ok) {
+    const twin = !!s.pendingPush?.twinOf;
+    if (!twin) { s.articlesToday = (s.articlesToday ?? 0) + 1; if (info.slug) s.pendingTranslate = { path: s.pendingPush?.path, slug: info.slug }; } // pasangan EN dikerjakan setelah ID terkirim; hanya topik (ID) yang dihitung kuota
+    s.pendingPush = null; s.failedPush = 0;
+  }
   else { s.failedPush = (s.failedPush ?? 0) + 1; if (s.failedPush >= 2) { s.pendingPush = null; s.failedPush = 0; } }
   return s;
 }

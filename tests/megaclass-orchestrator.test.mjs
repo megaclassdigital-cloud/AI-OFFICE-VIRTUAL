@@ -122,6 +122,26 @@ describe('R-TREN: verifikasi sumber tren oleh kode', () => {
     expect(await verifyTrenSource(brief('https://www.tiktok.com/discover/x'), async () => ({ ok: true, httpStatus: 200, finalUrl: 'https://www.tiktok.com/' }))).toMatch(/beranda/);
     expect(await verifyTrenSource(brief('https://a.com/blog/trends'), async () => ({ ok: true, httpStatus: 200, finalUrl: 'https://a.com/blog/trends' }))).toBeNull();
     expect(await verifyTrenSource(brief('https://a.com/blog'), async () => ({ ok: false, error: 'timeout' }))).toMatch(/timeout/);
+    // 403 = server nyata yang menolak bot (mis. Forbes): diterima untuk tren.sumber; 404 tetap ditolak
+    expect(await verifyTrenSource(brief('https://www.forbes.com/sites/x/2024/06/14/y/'), async () => ({ ok: false, httpStatus: 403, finalUrl: 'https://www.forbes.com/sites/x/2024/06/14/y/' }))).toBeNull();
+    expect(await verifyTrenSource(brief('https://a.com/x'), async () => ({ ok: false, httpStatus: 404 }))).toMatch(/tidak bisa dibuka/);
+  });
+  it('cek isi sound (mustContain) tidak dilonggarkan oleh 403', async () => {
+    const { verifyPageUrl } = await import('../scripts/megaclass/orchestrator.mjs');
+    expect(await verifyPageUrl('https://a.com/s', async () => ({ ok: false, httpStatus: 403 }), 'Paranoid')).toMatch(/tidak bisa dibuka/);
+  });
+  it('normalizeFacelessBrief: potong narasi >80 dan jepit broll.after, hanya video-faceless', async () => {
+    const { normalizeFacelessBrief } = await import('../scripts/megaclass/checks.mjs');
+    const long = 'Kalimat pertama yang cukup panjang untuk uji, lalu kalimat kedua yang membuat total melebihi batas delapan puluh karakter.';
+    const b = { video: { scenes: [{ narration: long, studio: { broll: { kind: 'kartu', after: 12 } } }, { narration: 'pendek' }] } };
+    const r = normalizeFacelessBrief(b, { format: 'video-faceless' });
+    expect(r.brief.video.scenes[0].narration.length).toBeLessThanOrEqual(80);
+    expect(r.brief.video.scenes[0].narration.length).toBeGreaterThan(29);
+    expect(r.brief.video.scenes[0].studio.broll.after).toBe(8);
+    expect(r.brief.video.scenes[1].narration).toBe('pendek');
+    expect(b.video.scenes[0].narration).toBe(long);
+    expect(r.changes.length).toBe(2);
+    expect(normalizeFacelessBrief(b, { format: 'carousel' }).changes).toEqual([]);
   });
 });
 
@@ -133,5 +153,20 @@ describe('R-SOUND-TREN: sumber rekomendasi sound diverifikasi kode', () => {
     expect(await verifySoundTren({ soundTren: [{ title: 'Lo-fi Beat', sumber: 'https://a.com/trend' }] }, async () => ({ ok: true, httpStatus: 200, finalUrl: 'https://a.com/trend', html: '<p>Top sounds: Lo-Fi Beat, others</p>' }))).toBeNull();
     expect((await verifySoundTren({ soundTren: [{ title: 'Lo-fi Beat', sumber: 'https://www.tiktok.com/music/x-1' }] }, async () => ({ ok: true, httpStatus: 200, finalUrl: 'https://www.tiktok.com/music/x-1', html: '<html>shell</html>' })))[0]).toMatch(/tidak memuat/);
     expect(await verifySoundTren({}, async () => ({ ok: true }))).toBeNull();
+  });
+});
+
+
+describe('pruneSoundTren: saran, tidak pernah menolak', () => {
+  it('membuang butir yang 403/tak memuat judul tetapi mempertahankan yang valid', async () => {
+    const { pruneSoundTren } = await import('../scripts/megaclass/orchestrator.mjs');
+    const { mkdtempSync, writeFileSync, readFileSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const path = await import('node:path');
+    const f = path.join(mkdtempSync(path.join(tmpdir(), 'sound-')), 'brief.json'); const day = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const brief = { id: 'x', soundTren: [{ title: 'Lagu A', why: 'w', sumber: 'https://bagus.com/a', tanggal: day }, { title: 'Lagu B', why: 'w', sumber: 'https://tokchart.com/b', tanggal: day }] };
+    const check = async (u) => (u.includes('tokchart') ? { ok: false, httpStatus: 403, finalUrl: u } : { ok: true, httpStatus: 200, finalUrl: u, html: '<p>Lagu A</p>' });
+    writeFileSync(f, JSON.stringify(brief)); const n = await pruneSoundTren(f, brief, check);
+    expect(n).toBe(1); expect(JSON.parse(readFileSync(f, 'utf8')).soundTren.map((x) => x.title)).toEqual(['Lagu A']);
+    const brief2 = { id: 'y', soundTren: [{ title: 'Lagu B', why: 'w', sumber: 'https://tokchart.com/b', tanggal: day }] }; writeFileSync(f, JSON.stringify(brief2));
+    expect(await pruneSoundTren(f, brief2, check)).toBe(1); expect(JSON.parse(readFileSync(f, 'utf8')).soundTren).toBeUndefined();
   });
 });

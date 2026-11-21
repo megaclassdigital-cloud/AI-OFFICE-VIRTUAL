@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { openMarkets, planDaySlots, validateEmailDraftEn, composeBodyEn } from '../scripts/marketing/email-core.mjs';
 import { applyOutcome, canSendEmailNow, composeBody, effectiveCap, planSlots, rampCap, validateEmailDraft } from '../scripts/marketing/email-core.mjs';
 import { classify } from '../scripts/marketing/email-send.mjs';
 
@@ -8,13 +9,13 @@ const ok = { email_aktif: true, email_pengirim: 'a@outlook.com', email_maks_per_
 describe('email-core', () => {
   it('tangga pemanasan naik menurut umur; tanpa startDate 0', () => {
     expect(rampCap(null, WIB('2026-11-20', 10))).toBe(0);
-    expect(rampCap('2026-11-20', WIB('2026-11-20', 10))).toBe(3);
-    expect(rampCap('2026-11-20', WIB('2026-11-24', 10))).toBe(5);
-    expect(rampCap('2026-11-20', WIB('2026-12-12', 10))).toBe(15);
+    expect(rampCap('2026-11-20', WIB('2026-11-20', 10))).toBe(5);
+    expect(rampCap('2026-11-20', WIB('2026-11-24', 10))).toBe(8);
+    expect(rampCap('2026-11-20', WIB('2026-12-12', 10))).toBe(30);
   });
   it('pengaturan admin hanya menurunkan batas; kesehatan memotong', () => {
-    const now = WIB('2026-11-30', 10); // umur 10 hari => 8
-    expect(effectiveCap({ startDate: '2026-11-20', nowMs: now, settings: { email_maks_per_hari: 100 } })).toBe(8);
+    const now = WIB('2026-11-30', 10); // umur 10 hari => 18
+    expect(effectiveCap({ startDate: '2026-11-20', nowMs: now, settings: { email_maks_per_hari: 100 } })).toBe(18);
     expect(effectiveCap({ startDate: '2026-11-20', nowMs: now, settings: { email_maks_per_hari: 4 } })).toBe(4);
     expect(effectiveCap({ startDate: '2026-11-20', nowMs: now, settings: { email_maks_per_hari: 8 }, state: { cutFactor: 0.5 } })).toBe(4);
     expect(effectiveCap({ startDate: '2026-11-20', nowMs: now, settings: { email_maks_per_hari: 0 } })).toBe(0);
@@ -41,7 +42,7 @@ describe('email-core', () => {
     expect(canSendEmailNow({ ...base, startDate: null }).code).toBe('belum-login');
     expect(canSendEmailNow({ ...base, state: { pausedUntilMs: base.nowMs + 1 } }).code).toBe('dijeda');
     expect(canSendEmailNow({ ...base, nowMs: WIB('2026-11-30', 18) }).code).toBe('luar-jam');
-    expect(canSendEmailNow({ ...base, sentToday: 8 }).code).toBe('batas-harian');
+    expect(canSendEmailNow({ ...base, sentToday: 18 }).code).toBe('batas-harian');
     expect(canSendEmailNow({ ...base, lastSentAtMs: base.nowMs - 5 * 60000 }).code).toBe('jeda');
     expect(canSendEmailNow({ ...base, slots: [WIB('2026-11-30', 14)] }).code).toBe('belum-giliran');
   });
@@ -66,5 +67,31 @@ describe('email-core', () => {
     const out = composeBody('Isi', { tanda_tangan: 'Farrel, Mega Class', wa_nomor: '0898-7633-469' });
     expect(out).toMatch(/Farrel, Mega Class\nMega Class Digital\nhttps:\/\/megaclassdigital\.com\nWhatsApp: https:\/\/wa\.me\/62898/); expect(out).not.toMatch(/STOP/);
     expect(classify(202)).toBe('ok'); expect(classify(429)).toBe('throttle'); expect(classify(403, 'ErrorSendQuotaExceeded')).toBe('block'); expect(classify(400, 'ErrorInvalidRecipients')).toBe('bounce'); expect(classify(500, 'x')).toBe('error');
+  });
+});
+
+describe('pasar dan jam emas', () => {
+  it('jendela per pasar (WIB) dan akhir pekan penerima', () => {
+    expect(openMarkets(WIB('2026-11-30', 10))).toEqual(['id']);        // Senin 10:00 WIB
+    expect(openMarkets(WIB('2026-11-30', 16))).toEqual(['id', 'eu']);  // tumpang tindih ID dan EU
+    expect(openMarkets(WIB('2026-11-30', 17))).toEqual(['eu']);        // 17:00 WIB = 11:00 CET
+    expect(openMarkets(WIB('2026-11-30', 22))).toEqual(['us']);        // 22:00 WIB = 10:00 EST
+    expect(openMarkets(WIB('2026-11-30', 19))).toEqual([]);
+    expect(openMarkets(WIB('2026-11-29', 10))).toEqual([]);            // Minggu
+  });
+  it('planDaySlots membagi kuota 50/20/30 dan tiap slot di jendela pasarnya', () => {
+    const now = WIB('2026-11-30', 8); const s = planDaySlots({ nowMs: now, n: 30 });
+    expect(s).toHaveLength(30);
+    expect(s.filter((x) => x.market === 'id')).toHaveLength(16); expect(s.filter((x) => x.market === 'eu')).toHaveLength(6); expect(s.filter((x) => x.market === 'us')).toHaveLength(8); // jendela US hanya muat 8 slot berjarak 20 menit: sisa ke ID
+    for (const x of s.filter((y) => y.market === 'us')) { expect(x.t).toBeGreaterThanOrEqual(WIB('2026-11-30', 21)); expect(x.t).toBeLessThanOrEqual(WIB('2026-11-30', 23, 30)); }
+  });
+  it('email Inggris: valid lolos; DE/AT, jargon, pembuka basi, tanda seru ditolak; tanda tangan memuat cara berhenti', () => {
+    const body = 'Your booking page asks customers to message you on Instagram before they can pick a time. A visitor who finds you at night has no way to book and usually leaves. I am Farrel from Mega Class Digital, we build booking websites for small studios in about two weeks. Would a booking page that works without any chat be useful for your studio?';
+    const d = { to: 'hello@studio.co.uk', subject: 'booking page at your studio', body, temuan: 'no online booking, only Instagram DM', market: 'eu' };
+    expect(validateEmailDraft(d).ok).toBe(true);
+    expect(validateEmailDraftEn({ ...d, to: 'info@firma.de' }).alasan).toMatch(/DE.AT/);
+    expect(validateEmailDraftEn({ ...d, body: body.replace('Your booking page', 'I came across your booking page') }).ok).toBe(false);
+    expect(validateEmailDraftEn({ ...d, body: body + ' Seamless!' }).ok).toBe(false);
+    expect(composeBodyEn(body, {})).toMatch(/Reply "no"/);
   });
 });

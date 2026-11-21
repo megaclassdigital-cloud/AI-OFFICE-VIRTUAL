@@ -6,13 +6,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { META_RE } from './enrich.mjs';
-import { decideNext, TASKS, applyResult, applyPush, TOPIK_RE, DRAF_RE, VERIF_RE, renderGuidelines, parseReplies } from './orchestrator-core.mjs';
+import { decideNext, TASKS, applyResult, applyPush, TOPIK_RE, DRAF_RE, VERIF_RE, TRANS_RE, renderGuidelines, parseReplies } from './orchestrator-core.mjs';
 import { readGuidelines, saveReply } from './guidelines.mjs';
 import { writeReport as writeColdReport } from './coldreach-report.mjs';
 import { dayKey } from './coldreach-core.mjs';
 import { tickEmailLane } from './email-lane.mjs';
 import { withActivity } from './activity.mjs';
 import { tickLane, KOTA, KATEGORI } from './coldreach-lane.mjs';
+import { mapsMarketAt, foreignQuery } from './markets.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const API = process.env.PAPERCLIP_API || 'http://127.0.0.1:3177/api';
@@ -44,7 +45,22 @@ function reapStrayRuns() {
 }
 
 async function tick() {
-  if (fs.existsSync(path.join(DIR, 'PAUSED'))) return log('dijeda (PAUSED)');
+  const pausedFile = path.join(DIR, 'PAUSED');
+  if (fs.existsSync(pausedFile)) {
+    // Jeda OTOMATIS (bukan buatan owner) pulih sendiri setelah 30 menit, maksimal 3 kali per hari, agar divisi tidak mati berjam-jam karena satu tugas gagal format.
+    // Jeda manual (isi berkas bukan "otomatis: ...") tidak pernah dipulihkan kode.
+    try {
+      const auto = /^otomatis:/.test(fs.readFileSync(pausedFile, 'utf8'));
+      const ageMin = (Date.now() - fs.statSync(pausedFile).mtimeMs) / 60000;
+      const s0 = load(); const dk = dayKey(Date.now(), 420);
+      const used = s0.autoResumeDay === dk ? s0.autoResumes ?? 0 : 0;
+      if (auto && ageMin >= 30 && used < 3) {
+        fs.unlinkSync(pausedFile);
+        save({ ...s0, failures: 1, current: null, autoResumeDay: dk, autoResumes: used + 1 });
+        log(`jeda otomatis dipulihkan (ke-${used + 1} hari ini); kegagalan dihitung ulang dari 1`);
+      } else return log('dijeda (PAUSED)');
+    } catch { return log('dijeda (PAUSED)'); }
+  }
   let st = load();
   const now = new Date();
   reapStrayRuns();
@@ -67,10 +83,11 @@ async function tick() {
   try {
     const wibHour = new Date(now.getTime() + 420 * 60000).getUTCHours(); const today = dayKey(now.getTime(), 420);
     if (st.mapsDay !== today) { st.mapsDay = today; st.mapsToday = 0; st.mapsBlocked = false; }
-    if (wibHour >= 7 && wibHour < 23 && !st.mapsBlocked && (st.mapsToday ?? 0) < 3 && (!st.mapsLastMs || now.getTime() - st.mapsLastMs > 2 * 3600e3) && os.freemem() / 1048576 >= 700) {
-      const n = st.mapsRuns ?? 0; const kueri = `${KATEGORI[n % KATEGORI.length]} di ${KOTA[Math.floor(n / KATEGORI.length) % KOTA.length]}`;
-      st.mapsRuns = n + 1; st.mapsToday = (st.mapsToday ?? 0) + 1; st.mapsLastMs = now.getTime(); save(st);
-      const r = withActivity(ROOT, 'Konsolidator Prospek', `Mengumpulkan database Maps: ${kueri}`, () => spawnSync(process.execPath, ['scripts/marketing/maps-scrape.mjs', 'search', kueri, '--max', '15'], { cwd: ROOT, encoding: 'utf8', timeout: 600_000 }));
+    if (wibHour >= 7 && wibHour < 23 && !st.mapsBlocked && (st.mapsToday ?? 0) < 6 && (!st.mapsLastMs || now.getTime() - st.mapsLastMs > 75 * 60e3) && os.freemem() / 1048576 >= 700) {
+      const pasar = mapsMarketAt(now.getTime()); const key = pasar === 'id' ? 'mapsRuns' : 'mapsRuns_' + pasar; const n = st[key] ?? 0;
+      const kueri = pasar === 'id' ? `${KATEGORI[n % KATEGORI.length]} di ${KOTA[Math.floor(n / KATEGORI.length) % KOTA.length]}` : foreignQuery(pasar, n);
+      st[key] = n + 1; st.mapsToday = (st.mapsToday ?? 0) + 1; st.mapsLastMs = now.getTime(); save(st);
+      const r = withActivity(ROOT, 'Konsolidator Prospek', `Mengumpulkan database Maps: ${kueri}`, () => spawnSync(process.execPath, ['scripts/marketing/maps-scrape.mjs', 'search', kueri, '--max', '20', ...(pasar === 'id' ? [] : ['--pasar', pasar])], { cwd: ROOT, encoding: 'utf8', timeout: 600_000 }));
       let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
       if (o.diblokir) { st.mapsBlocked = true; save(st); }
       log(`database Maps "${kueri}": ${o.tersimpan ?? '?'} tersimpan${o.diblokir ? ' (DIBLOKIR, berhenti hari ini)' : ''}${o.catatan ? ' - ' + o.catatan : ''}${o.galat ? ' - ' + o.galat : ''}`);
@@ -84,6 +101,12 @@ async function tick() {
       if (o.terkirim) log('email terkirim (1)'); else if (/^cek-harian/.test(o.kode ?? '')) log(`email ${o.kode}${o.detail ? ': ' + String(o.detail).slice(0, 120) : ''}`); else if (o.hasil && o.hasil !== 'ok') log(`email gagal: ${o.hasil} ${String(o.detail ?? '').slice(0, 120)}`);
     }
   } catch (e) { log('pengirim email galat: ' + e.message); }
+  // Pengirim WhatsApp cold reach Indonesia (KODE) lewat jembatan JARVIS: gerbang jendela, batas harian bertahap, jeda 45 menit + acak, rem 3 gagal beruntun ada di wa-send.mjs. Maksimal satu pesan per tick.
+  try {
+    const r = withActivity(ROOT, 'Prospek Maps dan WhatsApp', 'Memeriksa jadwal dan mengirim WhatsApp', () => spawnSync(process.execPath, ['scripts/marketing/wa-send.mjs', 'send-due'], { cwd: ROOT, encoding: 'utf8', timeout: 120_000 }));
+    let o = {}; try { o = JSON.parse(r.stdout || '{}'); } catch { /* keluaran tak terbaca */ }
+    if (o.terkirim) log(`WhatsApp terkirim: ${o.prospek}`); else if (o.galat) log(`WhatsApp gagal: ${String(o.galat).slice(0, 140)}`);
+  } catch (e) { log('pengirim WhatsApp galat: ' + e.message); }
   // Cek kotak surat Outlook (KODE): bukti surat ada di Item Terkirim + deteksi balasan; dasar status "terbukti" di admin dan follow up. Tiap 3 jam, hanya bila ada email terkirim yang belum dibalas dan RAM longgar.
   try {
     const qf = path.join(DIR, 'email', 'queue.jsonl'); const hourWib = new Date(now.getTime() + 420 * 60e3).getUTCHours();
@@ -113,9 +136,9 @@ async function tick() {
       else if (/"raises": \[\s*\{/.test(r.stdout || '') && !st.kpiRaiseLogged) { st.kpiRaiseLogged = true; save(st); log('KPI: ada target yang naik otomatis (lihat tab KPI di admin)'); }
     }
   } catch (e) { log('KPI galat: ' + e.message); }
-  // Indexing: ajukan URL baru/berubah (artikel baru terbit, halaman diperbarui) ke Search Console, tiap 6 jam; kuota harian dijaga kode.
+  // Indexing: ajukan URL baru/berubah (artikel baru terbit, halaman diperbarui) ke Search Console, tiap 1 jam (agresif: artikel baru terbit langsung diajukan, ID dan EN); kuota harian 10 dijaga kode.
   try {
-    if ((!st.lastIndexMs || now.getTime() - st.lastIndexMs > 6 * 3600e3) && os.freemem() / 1048576 > 700) {
+    if ((!st.lastIndexMs || now.getTime() - st.lastIndexMs > 60 * 60e3) && os.freemem() / 1048576 > 700) {
       st.lastIndexMs = now.getTime(); save(st);
       const r = withActivity(ROOT, 'SEO Specialist', 'Mengajukan indexing ke Search Console', () => spawnSync(process.execPath, ['scripts/marketing/index-request.mjs', 'run', '--max', '4'], { cwd: ROOT, encoding: 'utf8', timeout: 1_200_000 })); // tiap URL ~2,5 menit; 4 per tick agar orkestrator tidak tertahan lama
       const n = (String(r.stdout || '').match(/"ok": true/g) ?? []).length;
@@ -174,7 +197,7 @@ async function tick() {
       // Pengaman macet: run agen yang melewati batas (timeout adapter 25 menit) tapi tak kunjung selesai dibatalkan KODE agar antrean tidak mati.
       const ageMin = (now - new Date(st.current.at)) / 60000;
       // Hasil sudah dilaporkan di komentar tetapi agen lupa menutup tugas: kode yang menutup, jangan menunggu timeout.
-      const early = { 'research-topic': TOPIK_RE, 'write-article': DRAF_RE, 'verify-article': VERIF_RE, 'meta-article': META_RE }[st.current.task];
+      const early = { 'research-topic': TOPIK_RE, 'write-article': DRAF_RE, 'verify-article': VERIF_RE, 'meta-article': META_RE, 'translate-article': TRANS_RE }[st.current.task];
       let reported = false;
       if (early && ageMin >= 1) {
         const c0 = await j(`/issues/${st.current.issueId}/comments`).catch(() => []);
@@ -191,7 +214,7 @@ async function tick() {
     }
     const cs = await j(`/issues/${st.current.issueId}/comments`).catch(() => []);
     const bodies = cs.map((x) => String(x.body)).reverse(); // terbaru dulu
-    const marker = { 'research-topic': TOPIK_RE, 'write-article': DRAF_RE, 'verify-article': VERIF_RE, 'meta-article': META_RE }[st.current.task];
+    const marker = { 'research-topic': TOPIK_RE, 'write-article': DRAF_RE, 'verify-article': VERIF_RE, 'meta-article': META_RE, 'translate-article': TRANS_RE }[st.current.task];
     // Hasil sah bila penanda ada di komentar mana pun (agen kadang lupa menandai done; Paperclip lalu memblokir). Kode, bukan status, yang menentukan.
     let hit = marker ? bodies.find((b) => marker.test(b)) : null;
     let body = hit ?? bodies[0] ?? '';
@@ -205,7 +228,7 @@ async function tick() {
       for (const x of found) if (await saveReply(x)) saved++;
       ok = saved > 0; body = `${saved}/${wanted.size} balasan arahan terkirim ke owner`;
     }
-    st = ok ? applyResult(st, st.current.task, { now }, body) : { ...st, failures: (st.failures ?? 0) + 1 };
+    st = ok ? applyResult(st, st.current.task, { now }, body) : ['meta-article', 'translate-article'].includes(st.current.task) ? applyResult(st, st.current.task, { now }, '') : { ...st, failures: (st.failures ?? 0) + 1 }; // meta/terjemahan gagal format = kegagalan lunak (ada cadangan di applyResult), tidak memicu jeda otomatis
     log(`${st.current.task} ${iss.status}${ok ? '' : ' (gagal)'}: ${body.slice(0, 120).replace(/\s+/g, ' ')}`);
     if (iss.status !== 'done') await j(`/issues/${st.current.issueId}`, { method: 'PATCH', body: { status: 'cancelled' } }).catch(() => {});
     st.current = null; save(st);
@@ -217,9 +240,11 @@ async function tick() {
     const file = st.pendingPush.path;
     const abs = path.resolve(ROOT, file);
     try { if (st.pendingPush.meta) fs.writeFileSync(abs + '.meta.json', JSON.stringify(st.pendingPush.meta, null, 2)); } catch (e) { log('tulis meta gagal: ' + e.message); }
-    const r = spawnSync(process.execPath, ['scripts/marketing/push-draft.mjs', file], { cwd: ROOT, encoding: 'utf8', timeout: 240_000 });
+    const twinArgs = st.pendingPush.twinOf ? ['--lang', 'en', '--twin-of', st.pendingPush.twinOf] : [];
+    const r = spawnSync(process.execPath, ['scripts/marketing/push-draft.mjs', file, ...twinArgs], { cwd: ROOT, encoding: 'utf8', timeout: 240_000 });
+    const slugOut = /^slug: (\S+)/m.exec(String(r.stdout || ''))?.[1] ?? null;
     const out = `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n').slice(-3).join(' | ').slice(0, 300);
-    st = applyPush(st, r.status === 0); save(st);
+    st = applyPush(st, r.status === 0, { slug: slugOut }); save(st);
     return log(r.status === 0 ? `artikel dikirim ke admin sebagai review: ${file}` : `kirim artikel GAGAL (${r.status}): ${out}`);
   }
   const issues = await j(`/companies/${COMPANY}/issues`);

@@ -1,24 +1,28 @@
-// Usulan jadwal terbit artikel (deterministik, tanpa LLM). Slot: Selasa/Kamis/Sabtu 09:00 WIB (UTC+7).
-// Aturan: minimal 24 jam dari sekarang agar owner sempat menyetujui; satu artikel per slot; tenggat persetujuan = 12 jam sebelum slot.
-export const SLOT_DAYS_WIB = [2, 4, 6]; // 0=Min ... 6=Sab
-export const SLOT_HOUR_WIB = 9;
+// Usulan jadwal terbit artikel (deterministik, tanpa LLM). Keputusan owner 20 Nov 2026: artikel dibuat hari ini dijadwalkan HARI YANG SAMA.
+// Slot terbit WIB (UTC+7): 09:00, 15:00, 21:00 (jeda minimal 6 jam antar-terbit supaya tidak terbaca konten massal). Paling cepat 45 menit dari sekarang
+// (waktu bagi owner menyetujui di admin); tenggat persetujuan 30 menit sebelum slot. Pasangan terjemahan memakai jadwal yang sama dengan aslinya.
+export const SLOT_HOURS_WIB = [9, 15, 21];
+export const MIN_GAP_HOURS = 6;
 const WIB_MS = 7 * 3600 * 1000;
 
-const slotAt = (wibDayStartMs) => new Date(wibDayStartMs + SLOT_HOUR_WIB * 3600 * 1000 - WIB_MS);
-
-export function proposeSchedule(takenIso = [], now = new Date(), { minLeadHours = 24, approvalHoursBefore = 12 } = {}) {
-  const taken = new Set(takenIso.filter(Boolean).map((d) => new Date(d).getTime()));
-  const earliest = now.getTime() + minLeadHours * 3600 * 1000;
-  // Mulai dari awal hari WIB (00:00) hari ini.
-  const wibNow = now.getTime() + WIB_MS;
-  let dayStart = Math.floor(wibNow / 86400000) * 86400000;
-  for (let i = 0; i < 90; i++, dayStart += 86400000) {
-    const dow = new Date(dayStart).getUTCDay();
-    if (!SLOT_DAYS_WIB.includes(dow)) continue;
-    const slot = slotAt(dayStart);
-    if (slot.getTime() < earliest || taken.has(slot.getTime())) continue;
-    const deadline = new Date(slot.getTime() - approvalHoursBefore * 3600 * 1000);
-    return { scheduled_at: slot.toISOString(), approval_deadline: deadline.toISOString() };
+export function proposeSchedule(takenIso = [], now = new Date(), { minLeadMinutes = 45, approvalMinutesBefore = 30, minGapHours = MIN_GAP_HOURS } = {}) {
+  const taken = takenIso.filter(Boolean).map((d) => new Date(d).getTime()).filter(Number.isFinite);
+  const earliest = now.getTime() + minLeadMinutes * 60 * 1000;
+  const gap = minGapHours * 3600 * 1000;
+  let dayStart = Math.floor((now.getTime() + WIB_MS) / 86400000) * 86400000; // 00:00 WIB hari ini (dalam ms "WIB")
+  for (let i = 0; i < 30; i++, dayStart += 86400000) {
+    for (const h of SLOT_HOURS_WIB) {
+      const slot = dayStart + h * 3600 * 1000 - WIB_MS;
+      if (slot < earliest) continue;
+      if (taken.some((t) => Math.abs(t - slot) < gap)) continue;
+      return { scheduled_at: new Date(slot).toISOString(), approval_deadline: new Date(slot - approvalMinutesBefore * 60 * 1000).toISOString() };
+    }
   }
-  throw new Error('tidak ada slot jadwal dalam 90 hari');
+  throw new Error('tidak ada slot jadwal dalam 30 hari');
+}
+
+/** Jadwal pasangan terjemahan = jadwal artikel asli (keduanya tayang bersamaan agar hreflang saling menunjuk ke halaman yang sudah terbit). */
+export function twinSchedule(original, approvalMinutesBefore = 30) {
+  if (!original?.scheduled_at) return null;
+  return { scheduled_at: original.scheduled_at, approval_deadline: new Date(new Date(original.scheduled_at).getTime() - approvalMinutesBefore * 60 * 1000).toISOString() };
 }

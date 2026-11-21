@@ -93,9 +93,9 @@ export async function enrichSite(website) {
   return { kontak: { email: c.email, telepon: c.telepon.map(normPhone).filter(Boolean), whatsapp: c.whatsapp.map(normPhone).filter(Boolean), sosial: cleanSocial(c.sosial) }, badanUsaha: findEntity(text), personil: findPersonnel(text) };
 }
 
-async function scrapeSearch(b, query, max, kota, kategori) {
+async function scrapeSearch(b, query, max, kota, kategori, pasar = 'id') {
   const { page } = b; const usage = readUsage(); const known = new Set(readDb().map((r) => r.key)); const saved = []; let blocked = false;
-  await page.goto(`https://www.google.com/maps/search/${encodeURIComponent(query)}?hl=id&gl=id`, { waitUntil: 'domcontentloaded', timeout: 45000 }); await page.waitForTimeout(4000);
+  await page.goto(`https://www.google.com/maps/search/${encodeURIComponent(query)}?${pasar === 'id' ? 'hl=id&gl=id' : pasar === 'eu' ? 'hl=en&gl=gb' : 'hl=en&gl=us'}`, { waitUntil: 'domcontentloaded', timeout: 45000 }); await page.waitForTimeout(4000);
   const consent = page.getByRole('button', { name: /Tolak semua|Reject all/i }).first(); if (await consent.count().catch(() => 0)) { await consent.click().catch(() => {}); await page.waitForTimeout(2000); }
   if (BLOCK_RE.test(page.url() + ' ' + (await page.title().catch(() => '')))) return { saved, blocked: true, note: 'diblokir/captcha pada pencarian; berhenti' };
   const links = new Set(); const feed = page.locator('div[role="feed"]').first();
@@ -117,7 +117,7 @@ async function scrapeSearch(b, query, max, kota, kategori) {
     if (!d?.nama) continue; const rawUrl = page.url(); const mapsUrl = cleanMapsUrl(rawUrl); const key = placeKey(rawUrl, d.nama, d.alamat); d.nama = cleanName(d.nama); if (known.has(key)) continue; known.add(key);
     const site = d.website ? await enrichSite(d.website) : null; const tel = normPhone(d.telepon);
     const row = { key, nama: d.nama, badanUsaha: site?.badanUsaha ?? [], personil: site?.personil ?? [], kategori: d.kategori ?? kategori, kota, alamat: d.alamat, mapsUrl, website: d.website ?? null,
-      kontak: { telepon: [...new Set([tel, ...(site?.kontak.telepon ?? [])].filter(Boolean))], whatsapp: site?.kontak.whatsapp ?? [], email: site?.kontak.email ?? [], sosial: site?.kontak.sosial ?? [] }, sumber: 'maps', diambil: new Date().toISOString() };
+      kontak: { telepon: [...new Set([tel, ...(site?.kontak.telepon ?? [])].filter(Boolean))], whatsapp: site?.kontak.whatsapp ?? [], email: site?.kontak.email ?? [], sosial: site?.kontak.sosial ?? [] }, sumber: 'maps', pasar, diambil: new Date().toISOString() };
     fs.appendFileSync(DB, JSON.stringify(row) + '\n'); saved.push(row);
   }
   return { saved, blocked, note: blocked ? 'captcha/blokir saat membuka tempat; berhenti' : null };
@@ -131,11 +131,14 @@ async function main() {
     const rows = readDb(); let filled = 0; for (const r of rows) { if (!r.website || r.kontak?.email?.length || r.enrichedAt) continue; const site = await enrichSite(r.website).catch(() => null); r.enrichedAt = new Date().toISOString(); if (site?.kontak.email.length) { r.kontak.email = site.kontak.email; filled++; } for (const k of ['telepon', 'whatsapp']) r.kontak[k] = [...new Set([...(r.kontak[k] ?? []), ...(site?.kontak[k] ?? [])])]; }
     fs.writeFileSync(DB, rows.map((r) => JSON.stringify(r)).join('\n') + '\n'); fs.writeFileSync(CSV, '﻿' + toCsv(rows)); return out({ baris: rows.length, emailBaru: filled }); }
   if (cmd !== 'search' || !rest[0]) return out({ galat: 'pakai: search "<kueri>" [--max N] | export | status' });
-  const mi = rest.indexOf('--max'); const max = mi > -1 ? Number(rest[mi + 1]) || 10 : 10; const query = rest[0]; const kota = (query.match(/\bdi\s+(.+)$/i) ?? [])[1] ?? null; const kategori = kota ? query.replace(/\s+di\s+.+$/i, '') : query;
+  const mi = rest.indexOf('--max'); const max = mi > -1 ? Number(rest[mi + 1]) || 10 : 10; const query = rest[0];
+  const pi = rest.indexOf('--pasar'); const pasar = pi > -1 && ['eu', 'us'].includes(rest[pi + 1]) ? rest[pi + 1] : 'id'; // pasar luar negeri: kueri Inggris "<kategori> in <kota>"
+  const sep = pasar === 'id' ? /\bdi\s+(.+)$/i : /\bin\s+(.+)$/i; const sepCut = pasar === 'id' ? /\s+di\s+.+$/i : /\s+in\s+.+$/i;
+  const kota = (query.match(sep) ?? [])[1] ?? null; const kategori = kota ? query.replace(sepCut, '') : query;
   const lock = acquireBrowser('maps-scrape', Date.now(), 'maps-scrape'); if (lock === false) return out({ galat: 'browser sedang dipakai proses lain; coba lagi nanti' });
   let b; try {
     b = await openChromeProfile({ dir: PROFILE.dir, port: PROFILE.port, url: 'about:blank', headless: false, offscreen: true });
-    const r = await scrapeSearch(b, query, max, kota, kategori); fs.writeFileSync(CSV, '﻿' + toCsv(readDb()));
+    const r = await scrapeSearch(b, query, max, kota, kategori, pasar); fs.writeFileSync(CSV, '﻿' + toCsv(readDb()));
     out({ kueri: query, tersimpan: r.saved.length, diblokir: r.blocked, catatan: r.note, contoh: r.saved.slice(0, 3).map((x) => ({ nama: x.nama, badanUsaha: x.badanUsaha, personil: x.personil, mapsUrl: x.mapsUrl, website: x.website, kontak: x.kontak })) });
   } finally { await b?.close?.().catch(() => {}); releaseBrowser('maps-scrape', 'maps-scrape'); }
 }

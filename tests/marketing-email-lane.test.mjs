@@ -27,9 +27,9 @@ describe('email-lane', () => {
     expect(shouldStart({ ...ok, enabled: false }).go).toBe(false);
     expect(shouldStart({ ...ok, st: { issueId: 'x' } }).go).toBe(false);
     expect(shouldStart({ ...ok, freeMemMB: 300 }).go).toBe(false);
-    expect(shouldStart({ ...ok, ready: 6 }).go).toBe(false);
+    expect(shouldStart({ ...ok, ready: 10 }).go).toBe(false);
     expect(shouldStart({ ...ok, candidates: [] }).go).toBe(false);
-    expect(shouldStart({ ...ok, runsToday: 3 }).go).toBe(false);
+    expect(shouldStart({ ...ok, runsToday: 6 }).go).toBe(false);
   });
   it('emailTask memuat kandidat dan berkas keluaran', () => {
     const t = emailTask({ draftPath: 'X/draft.json', candidates: pickEmailCandidates(db, [], [], 2) });
@@ -62,5 +62,42 @@ describe('email-lane', () => {
     expect(r.accepted.map((x) => x.to)).toEqual(['info@a.id']); expect(r.rejected.map((x) => x.to)).toEqual(['lain@x.id', 'b@gmail.com']);
     expect(fs.readFileSync(path.join(dir, 'queue.jsonl'), 'utf8')).toMatch(/"status":"siap"/);
     const r2 = intake({ draftFile: f, emailDir: dir, suppressionFile: path.join(dir, 'none.json'), allowed: ['info@a.id'] }); expect(r2.accepted).toHaveLength(0); // sudah pernah dihubungi
+  });
+});
+
+describe('pasar luar negeri di lane email', () => {
+  it('kandidat dipisah per pasar dan domain .de/.at dibuang', () => {
+    const db = [
+      { nama: 'A', pasar: 'eu', website: 'https://a.co.uk', kontak: { email: ['hello@a.co.uk'] } },
+      { nama: 'B', pasar: 'eu', website: 'https://b.de', kontak: { email: ['info@b.de'] } },
+      { nama: 'C', website: 'https://c.id', kontak: { email: ['cs@c.id'] } },
+      { nama: 'D', pasar: 'us', website: 'https://d.com', kontak: { email: ['hi@d.com'] } },
+    ];
+    expect(pickEmailCandidates(db, [], [], 5, 'eu').map((x) => x.email)).toEqual(['hello@a.co.uk']);
+    expect(pickEmailCandidates(db, [], [], 5, 'us').map((x) => x.email)).toEqual(['hi@d.com']);
+    expect(pickEmailCandidates(db, [], [], 5).map((x) => x.email)).toEqual(['cs@c.id']);
+  });
+  it('tugas luar negeri berbahasa Inggris dan meminta email dalam bahasa Inggris', () => {
+    const t = emailTask({ draftPath: 'x.json', candidates: [{ nama: 'A', kategori: 'dental clinic', kota: 'London', email: 'hello@a.co.uk', website: 'https://a.co.uk', personil: [] }], market: 'eu' });
+    expect(t.description).toMatch(/ENGLISH/); expect(t.description).toMatch(/EXACTLY ONE question mark/);
+  });
+});
+
+import { badTarget, regDomain, pickEmailCandidates as pick2 } from '../scripts/marketing/email-lane.mjs';
+import { validateEmailDraft as vd2 } from '../scripts/marketing/email-core.mjs';
+describe('kualitas target dan klaim (audit 20 Nov 2026)', () => {
+  it('regDomain memahami domain bertingkat', () => { expect(regDomain('http://www.eagletree.co.id/x')).toBe('eagletree.co.id'); expect(regDomain('a.example.com')).toBe('example.com'); });
+  it('badTarget: portal, nirlaba luar negeri, domain beda dari situs', () => {
+    expect(badTarget('infopengaduan@rumah123.com', null)).toMatch(/portal/); expect(badTarget('x@clinic.org', null, 'us')).toMatch(/nirlaba/); expect(badTarget('x@clinic.org', null, 'id')).toBeNull();
+    expect(badTarget('info@apushome.com', 'https://eagletree.co.id')).toMatch(/beda/); expect(badTarget('info@eagletree.co.id', 'https://www.eagletree.co.id')).toBeNull(); expect(badTarget('x@gmail.com', 'https://a.com')).toBeNull();
+  });
+  it('satu alamat per domain bisnis', () => {
+    const db = [{ nama: 'A', pasar: 'us', website: 'https://clinic.com', kontak: { email: ['a@clinic.com'] } }, { nama: 'B', pasar: 'us', website: 'https://clinic.com', kontak: { email: ['b@clinic.com'] } }];
+    expect(pick2(db, [], [], 5, 'us')).toHaveLength(1);
+  });
+  it('validator menolak klaim yang tidak bisa dibuktikan', () => {
+    const body = 'Saya lihat booking di situs Anda harus lewat WhatsApp. Banyak pembeli jadi batal karena menunggu. Saya Farrel dari Mega Class Digital, kami membuat website custom dan sistem booking untuk usaha lokal agar pemesanan masuk sendiri sepanjang hari. Siapa yang mengurus pemesanan sekarang?';
+    expect(vd2({ to: 'a@b.com', subject: 'booking langsung di situs', body, temuan: 'booking harus lewat WhatsApp saja' }).ok).toBe(false);
+    expect(vd2({ to: 'a@b.com', market: 'us', subject: 'phone-only scheduling', body: 'Your clinic schedules by phone only. I build booking systems that increase clinic efficiency. I am Farrel from Mega Class Digital and I build websites and booking pages for small clinics so patients can book at night. Would a simple online form be worth trying?', temuan: 'No online appointment booking available' }).ok).toBe(false);
   });
 });

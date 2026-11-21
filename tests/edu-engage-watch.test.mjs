@@ -21,3 +21,10 @@ describe('pickAutoApprovals', () => {
     expect(pickAutoApprovals({ queue: many, decisions: kemarin, nowMs: NOW })).toHaveLength(EDU_ENGAGE.maxPerRound);
   });
 });
+
+describe('cakupan dan kecepatan deteksi komentar', () => {
+  it('membaca TikTok dan Instagram, ronde paling lambat tiap 30 menit', () => {
+    expect(EDU_ENGAGE.platforms).toEqual(['tiktok', 'instagram']);
+    expect(EDU_ENGAGE.intervalMs).toBeLessThanOrEqual(30 * 60e3);
+  });
+});

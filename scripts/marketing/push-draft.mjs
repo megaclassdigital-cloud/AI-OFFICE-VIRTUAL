@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { buildAgentPayload, wordCount } from '../megaweb/core.mjs';
 import { pathToFileURL } from 'node:url';
-import { proposeSchedule } from './schedule.mjs';
+import { proposeSchedule, twinSchedule } from './schedule.mjs';
 import { enrichPayload, parseMeta } from './enrich.mjs';
 import { humanize, fixPunctuation } from './humanize.mjs';
 
@@ -69,12 +69,14 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
   }
   const dup = (ex.data ?? []).find((x) => String(x.title).trim().toLowerCase() === d.title.trim().toLowerCase());
   if (dup) { console.error(`DITOLAK: artikel berjudul sama sudah ada (/${dup.slug}); tidak membuat duplikat.`); process.exit(3); }
-  const sched = proposeSchedule((ex.data ?? []).map((x) => x.scheduled_at));
+  const origRow = twinId ? (ex.data ?? []).find((x) => x.id === twinId) : null;
+  const sched = (origRow && twinSchedule(origRow)) || proposeSchedule((ex.data ?? []).map((x) => x.scheduled_at)); // kembaran terbit bersama aslinya
   // Anti AI-slop: perbaikan mekanis tanda baca/emoji/nomor subjudul/tebal berlebihan oleh KODE; sisa pola (kata pengisi) dilaporkan.
   const hz = humanize(d.content);
   d.content = hz.content; d.excerpt = fixPunctuation(d.excerpt ?? '');
   d.title = fixPunctuation(d.title);
   console.log(`anti-slop: skor ${hz.before.score} -> ${hz.after.score}; sisa pengisi: ${hz.after.fillers.map((x) => x.phrase).join(', ') || 'tidak ada'}`);
+  if (hz.after.score < 70 && !args.includes('--force')) { console.error(`DITOLAK anti-slop: skor ${hz.after.score} (< 70) setelah perbaikan mekanis. Tulis ulang tanpa kata pengisi: ${hz.after.fillers.map((x) => x.phrase).join(', ') || 'kurangi em dash, tebal, dan awalan titik dua'}.`); process.exit(2); }
   const { payload, check } = buildAgentPayload({ draft: { title: d.title, excerpt: d.excerpt, content: d.content }, runId, existingSlugs: (ex.data ?? []).map((x) => x.slug) });
   // Pengayaan: kode mengisi sumber/tautan internal/penulis/kategori; meta AI (kalau ada) divalidasi dulu.
   let rawMeta = null;
