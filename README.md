@@ -1,6 +1,6 @@
 # AI Agent Office
 
-Digital office berbasis AI agent. Division pertama: **EdukasiAI** (carousel berita AI: copywriting + desain).
+Digital office berbasis AI agent. Divisi yang dikelola repo ini mencakup **EdukasiAI**, **Marketing Mega Class Digital**, dan **Mega Class Digital**.
 Core platform: Paperclip (upstream, tanpa fork). Folder ini adalah repo kita sekaligus memori bersama
 antara owner, Claude Code (builder), dan Claude chat (reviewer).
 
@@ -43,5 +43,9 @@ Owner melanjutkan dengan mengetik `lanjutkan`. Tidak ada hook atau script yang m
 - Bukti: `docs/evidence/<ID>/`
 - KPI: `reports/kpi/kpi-YYYY-Www.md` (contoh `kpi-2026-W42.md`)
 - ADR: `docs/decisions/ADR-NNNN-judul-singkat.md`
+
+## Catatan optimasi dan handoff
+
+Untuk perubahan optimasi lintas divisi, bukti pemeriksaan, batasan yang belum dapat dituntaskan dari repo ini, dan instruksi handoff ke Claude Code, baca [`docs/OPTIMIZATION-LEDGER.md`](docs/OPTIMIZATION-LEDGER.md).
 
 PRD live: https://claude.ai/code/artifact/f0ba044d-9bf2-4335-a370-35588670764b

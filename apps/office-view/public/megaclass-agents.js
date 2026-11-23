@@ -16,7 +16,7 @@ const PHASE = { queued: 'antre', running: 'dikerjakan', rendering: 'dirender kod
 const STAGE_NAME = { scriptwriter: 'Scriptwriter', designer: 'Designer', 'video-editor': 'Video Editor', qa: 'QA' };
 const ST_TONE = { rencana: '', produksi: 'run', menunggu: 'ok', disetujui: 'ok', ditolak: 'warn', tayang: 'ok', dinilai: 'ok' };
 
-export const MEGA_TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['live', '🔴 Live'], ['manager', '🧭 Manager'], ['scriptwriter', '✍️ Scriptwriter'], ['designer', '🎨 Designer'], ['videoeditor', '🎬 Video Editor'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['megaclass', '🏢 Ringkasan']];
+export const MEGA_TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['live', '🔴 Live'], ['manager', '🧭 Manager'], ['scriptwriter', '✍️ Scriptwriter'], ['designer', '🎨 Designer'], ['videoeditor', '🎬 Video Editor'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['megaclass', '🏢 Ringkasan'], ['token', '🔢 Token']];
 
 function statusBar(c) {
   const j = c.job;

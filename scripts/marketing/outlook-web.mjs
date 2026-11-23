@@ -49,11 +49,11 @@ export async function sendViaOutlookWeb({ to, subject, body }) {
     await page.goto(COMPOSE(to, subject, body), { waitUntil: 'domcontentloaded', timeout: 60000 });
     if (/login\.(live|microsoftonline)\.com/.test(page.url())) return { outcome: 'auth', detail: 'sesi Outlook habis; owner login ulang' };
     // Halaman tulis-pesan lambat (sering 15-30 dtk, lebih lambat di jendela di luar layar): tunggu tombol Kirim sampai 100 dtk.
-    const send = page.locator('button[aria-label="Kirim"], button[aria-label="Send"], button:has-text("Kirim"), button:has-text("Send")').first();
-    await send.waitFor({ state: 'visible', timeout: 100000 }).catch(() => {});
+    const send = page.locator('button[aria-label="Kirim"]:visible, button[aria-label="Send"]:visible, button:has-text("Kirim"):visible, button:has-text("Send"):visible').first();
+    const sendReady = await send.waitFor({ state: 'visible', timeout: 100000 }).then(() => true).catch(() => false);
     const text = await page.evaluate(() => document.body?.innerText ?? '').catch(() => '');
     if (LOCK_RE.test(text)) return { outcome: 'block', detail: 'Outlook menampilkan pembatasan/verifikasi akun' };
-    if (!(await send.count())) return { outcome: 'error', detail: 'tombol Kirim tidak muncul dalam 100 dtk (halaman lambat atau tampilan berubah)' };
+    if (!sendReady) return { outcome: 'error', detail: 'tombol Kirim yang terlihat tidak muncul dalam 100 dtk (halaman lambat atau tampilan berubah)' };
     // Penerima dan subjek terisi dari tautan, tetapi ISI tidak: kode mengetik isi sendiri ke kolom isi, lalu memeriksanya sebelum Kirim.
     // Kolom "Kepada" juga contenteditable (uji 18 Nov: isi masuk ke Kepada). Kolom isi = yang tertinggi di antara semuanya.
     // Editor isi dimuat belakangan dari tombol Kirim: tunggu sampai ada kolom edit tinggi (maks 60 dtk).

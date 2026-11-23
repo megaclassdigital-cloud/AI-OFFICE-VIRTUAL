@@ -1,5 +1,5 @@
 {
-  "_catatan": "Rantai model per agent, urut prioritas. scripts/manager-failover.mjs (nama lama, kini untuk semua agent) berpindah ke entri berikutnya HANYA saat run gagal karena kuota/autentikasi/model tidak tersedia, dan tidak pernah saat agent sedang menjalankan run. Hari baru (WIB) kembali ke prioritas utama. Kuota gratis Gemini 20 request/hari per MODEL, jadi model berbeda dipakai berurutan. Researcher, Verifier, dan QA memakai Claude Haiku 4.5 (OAuth, effort medium) sebagai prioritas utama; model gratis di bawahnya menjadi cadangan saat kuota/autentikasi gagal. Copywriter dan Designer tetap di model gratis.",
+  "_catatan": "Rantai model per agent, urut prioritas. scripts/manager-failover.mjs berpindah ke entri berikutnya HANYA saat run gagal karena kuota/autentikasi/model tidak tersedia, dan tidak pernah saat agent sedang menjalankan run. Hari baru (WIB) kembali ke prioritas utama. Kuota gratis Gemini 20 request/hari per MODEL, jadi model berbeda dipakai berurutan. Researcher, Verifier, QA, dan Copywriter memakai Claude Haiku 4.5 sebagai prioritas utama. Designer memakai Gemini terlebih dahulu; Claude Haiku hanya cadangan setelah beberapa model Gemini gagal.",
   "exclusiveProviders": [
     "chatgpt",
     "claude"
@@ -178,6 +178,17 @@
         ]
       },
       {
+        "id": "g31lite",
+        "label": "Gemini 3.1 flash-lite",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "google/gemini-3.1-flash-lite"
+        },
+        "envFromDotenv": [
+          "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
+        ]
+      },
+      {
         "id": "g3prev",
         "label": "Gemini 3 flash-preview",
         "adapterType": "opencode_local",
@@ -197,6 +208,14 @@
           "model": "claude-haiku-4-5",
           "effort": "medium",
           "engine": "cli"
+        }
+      },
+      {
+        "id": "nemotron",
+        "label": "OpenCode Nemotron 3.5 Lightning (cadangan terakhir)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "opencode/nemotron-3.5-lightning-free"
         }
       }
     ],

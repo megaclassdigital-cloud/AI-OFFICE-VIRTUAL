@@ -119,7 +119,14 @@ async function main() {
   const writeState = (name, st) => { const all = readAll(); all[name] = st; writeJsonAtomic(stateFile, all); };
   const log = (m) => { const l = `${new Date().toISOString()} ${m}`; console.log(l); mkdirSync(path.dirname(logFile), { recursive: true }); appendFileSync(logFile, l + '\n'); };
 
-  const j = async (p, o) => { const r = await fetch(API + p, o); const t = await r.text(); try { return JSON.parse(t); } catch { return t; } };
+  const j = async (p, o, { allowError = false } = {}) => {
+    const r = await fetch(API + p, o);
+    const t = await r.text();
+    let data;
+    try { data = JSON.parse(t); } catch { data = t; }
+    if (!r.ok && !allowError) throw new Error(`HTTP ${r.status} ${p}: ${typeof data === 'string' ? data : JSON.stringify(data)}`);
+    return data;
+  };
   const jb = (method, body) => ({ method, headers: { 'content-type': 'application/json' }, body: Buffer.from(JSON.stringify(body)) });
   if (!(await waitForPaperclip(API, { log, maxMs: a.includes('--watch') ? 20 * 60_000 : 0 })) && a.includes('--watch')) { log('Paperclip tidak siap dalam 20 menit; keluar agar pengawas memulai ulang'); process.exit(1); }
   const companyName = division === 'edukasiai' ? null : JSON.parse(readFileSync(path.join(ROOT, 'divisions', division, 'division.json'), 'utf8')).companyName;
@@ -164,10 +171,12 @@ async function main() {
     const de = dotenv();
     for (const spec of entry.envFromDotenv ?? []) { const [k, src = k] = spec.split('='); if (!de.has(src)) throw new Error(`${src} tidak ada di .env`); env[k] = de.get(src); }
     // PATCH menggabungkan config lama; kunci model dari adapter sebelumnya harus dikosongkan bila entri tidak menyebut model.
-    const adapterConfig = { ...base, ...(entry.adapterConfig.model ? {} : { model: null }), ...entry.adapterConfig, ...(Object.keys(env).length ? { env } : {}), command: commandFor(entry.adapterType) };
+    const adapterConfig = { ...base, ...(entry.adapterConfig.model ? {} : { model: null }), ...entry.adapterConfig, env, command: commandFor(entry.adapterType) };
     await j(`/agents/${agent.id}`, jb('PATCH', { adapterType: entry.adapterType, adapterConfig }));
-    await j(`/agents/${agent.id}/runtime-state/reset-session`, jb('POST', {})).catch(() => {}); // sesi model/engine lama tidak bisa dilanjutkan oleh yang baru
+    await j(`/agents/${agent.id}/runtime-state/reset-session`, jb('POST', {})); // sesi lama harus dibersihkan sebelum failover dinyatakan selesai
     await j(`/agents/${agent.id}/resume`, jb('POST', {}));
+    const confirmed = await j(`/agents/${agent.id}`);
+    if (confirmed.adapterType !== entry.adapterType || (confirmed.adapterConfig?.model ?? null) !== (entry.adapterConfig.model ?? null)) throw new Error(`Konfigurasi failover ${name} belum terkonfirmasi oleh Hub`);
     writeState(name, { ...readState(name), switchedAtMs: Date.now(), entry: entry.id });
     log(`${name} -> ${entry.label} (${entry.adapterType}) — ${why}`);
     return true;
@@ -303,7 +312,7 @@ async function main() {
       const bl = Object.entries(pruneBlocked(readState(name).blocked, Date.now())).map(([id, until]) => `${id} sampai ${new Date(until).toISOString().slice(11, 16)}Z`);
       console.log(`${name}: ${agent.adapterType}${agent.adapterConfig?.model ? ' ' + agent.adapterConfig.model : ''} (${agent.status}), ${ix < 0 ? 'DI LUAR rantai' : `urutan ${ix + 1}/${cfg.agents[name].length}`}${bl.length ? ' · diblokir: ' + bl.join(', ') : ''}`);
     }
-    for (const t of ['codex_local', 'gemini_local', 'claude_local']) console.log(`- auth ${t}: ${JSON.stringify(await j(`/companies/${company.id}/adapters/${t}/auth-signal`))}`);
+    for (const t of ['codex_local', 'gemini_local', 'claude_local']) console.log(`- auth ${t}: ${JSON.stringify(await j(`/companies/${company.id}/adapters/${t}/auth-signal`, undefined, { allowError: true }))}`);
   } else if (a.includes('--block') || a.includes('--unblock')) {
     // Penyedia sedang dipakai owner (mis. sesi Claude Code/ChatGPT pribadi): blokir sementara agar agent memakai yang lain.
     const name = arg('--agent', 'Manager');

@@ -89,7 +89,11 @@ export const server = http.createServer(async (req, res) => {
     // Gerbang akses PALING DEPAN: lokal = perilaku lama; tautan review = hanya-baca + data disaring; selain itu ditolak.
     const g = gate(req, res, u, json); if (g.handled) return;
     const J = g.json;
-    if (await (u.pathname === '/api/inspect/agent' && u.searchParams.get('division') === 'mega' ? inspectorMega : u.pathname === '/api/inspect/agent' && u.searchParams.get('division') === 'marketing' ? inspectorMarketing : inspector)(req, res, u, J, sendBuffer)) return;
+    const division = u.searchParams.get('division');
+    const scopedInspect = ['/api/inspect/agent', '/api/inspect/division-summary', '/api/inspect/usage'].includes(u.pathname);
+    const selectedInspector = scopedInspect && division === 'mega' ? inspectorMega
+      : scopedInspect && division === 'marketing' ? inspectorMarketing : inspector;
+    if (await selectedInspector(req, res, u, J, sendBuffer)) return;
     if (owner && (await owner(req, res, u, J))) return;
     if (u.pathname === '/api/owner/info' && !owner) return J(res, 200, { enabled: false });
     if (megaTalk && (await megaTalk(req, res, u, J))) return;

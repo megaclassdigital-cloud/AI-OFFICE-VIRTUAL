@@ -77,7 +77,7 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
     const company = (await api('/companies')).find((c) => companyMatch.test(c.name));
     if (!company) throw new Error('company EdukasiAI tidak ditemukan');
     const agents = await api(`/companies/${company.id}/agents`);
-    cache = { companyId: company.id, agents, names: new Map(agents.map((a) => [a.id, a.name])) };
+    cache = { companyId: company.id, companyName: company.name, agents, names: new Map(agents.map((a) => [a.id, a.name])) };
     cachedAt = now();
     return cache;
   }
@@ -113,6 +113,28 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
         comments,
       },
     };
+  }
+
+  async function divisionSummaryView() {
+    const { companyId, companyName, agents } = await ctx();
+    const [runs, issues] = await Promise.all([
+      api(`/companies/${companyId}/heartbeat-runs?limit=200`),
+      issuesCached(),
+    ]);
+    const mapped = agents.map((agent) => {
+      const ownRuns = runs.filter((r) => r.agentId === agent.id).sort((a, b) => Date.parse(b.startedAt ?? b.createdAt ?? 0) - Date.parse(a.startedAt ?? a.createdAt ?? 0));
+      const active = ownRuns.find((r) => ['queued', 'running'].includes(r.status)) ?? null;
+      const latest = ownRuns.find((r) => r.status !== 'scheduled_retry') ?? null;
+      const issue = issues.filter((i) => i.assigneeAgentId === agent.id).sort((a, b) => Date.parse(b.updatedAt ?? 0) - Date.parse(a.updatedAt ?? 0)).find((i) => ['in_progress', 'todo', 'in_review'].includes(i.status)) ?? null;
+      return {
+        name: agent.name, role: agent.role, title: agent.title, status: agent.status,
+        adapterType: agent.adapterType, model: agent.adapterConfig?.model ?? null,
+        working: active ? { status: active.status, startedAt: active.startedAt ?? active.createdAt ?? null } : null,
+        issue: issue ? { identifier: issue.identifier, title: String(issue.title ?? '').slice(0, 180), status: issue.status } : null,
+        latestRun: latest ? { status: latest.status, startedAt: latest.startedAt ?? latest.createdAt ?? null, error: latest.error ? String(latest.error).slice(0, 160) : null } : null,
+      };
+    });
+    return { status: 200, body: { company: companyName, generatedAt: new Date(now()).toISOString(), agents: mapped } };
   }
 
   async function approvalsView() {
@@ -167,12 +189,13 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
   // Pemakaian token seluruh divisi sejak run pertama. Agregasi mahal (ratusan run), jadi di-cache 2 menit.
   let usageMemo = null; let usageAt = 0;
   // period = hari|minggu|bulan (pengelompokan deret waktu); range = hari-ini|7|30|semua (batas untuk daftar per konten). Baris mentah tidak dikirim ke browser.
-  async function usageView(period = 'hari', range = 'semua') {
+  async function usageView(period = 'hari', range = 'semua', division = '') {
     if (!usageMemo || now() - usageAt > 120_000) { usageMemo = await buildUsageReport(base + '/api'); usageAt = now(); }
     const per = ['hari', 'minggu', 'bulan'].includes(period) ? period : 'hari';
     const back = { 'hari-ini': 0, 7: 6, 30: 29 }[range];
     const fromDay = back === undefined ? '' : dayOf(new Date(now() - back * 86_400_000).toISOString());
-    const divisions = usageMemo.divisions.map(({ rows, ...v }) => ({ ...v, period: per, range, series: groupByPeriod(rows ?? [], per).slice(-60), contents: perContent(rows ?? [], fromDay).slice(0, 200), inRange: groupByPeriod((rows ?? []).filter((r) => !fromDay || r.d >= fromDay), 'bulan').reduce((a, x) => ({ total: a.total + x.total, runs: a.runs + x.runs, wasted: a.wasted + x.wasted }), { total: 0, runs: 0, wasted: 0 }) }));
+    const scoped = division ? usageMemo.divisions.filter((d) => companyMatch.test(d.division)) : usageMemo.divisions;
+    const divisions = scoped.map(({ rows, ...v }) => ({ ...v, period: per, range, series: groupByPeriod(rows ?? [], per).slice(-60), contents: perContent(rows ?? [], fromDay).slice(0, 200), inRange: groupByPeriod((rows ?? []).filter((r) => !fromDay || r.d >= fromDay), 'bulan').reduce((a, x) => ({ total: a.total + x.total, runs: a.runs + x.runs, wasted: a.wasted + x.wasted }), { total: 0, runs: 0, wasted: 0 }) }));
     return { status: 200, body: { ...usageMemo, divisions } };
   }
   async function autonomyView() {
@@ -445,6 +468,7 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
       const p = u.pathname; const q = (k) => u.searchParams.get(k) ?? '';
       let r;
       if (p === '/api/inspect/agent') r = await agentView(q('name'));
+      else if (p === '/api/inspect/division-summary') r = await divisionSummaryView();
       else if (p === '/api/inspect/approvals') r = await approvalsView();
       else if (p === '/api/inspect/autopost') r = await autopostView();
       else if (p === '/api/inspect/mega-publisher') r = await megaPublisherView();
@@ -462,7 +486,7 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
         if (!st || !st.isFile() || st.size > 40 * 1024 * 1024) r = { status: 404, body: { error: 'video tidak ada' } };
         else { sendBuffer(res, 200, /\.mp4$/i.test(abs) ? 'video/mp4' : 'video/webm', await readFile(abs)); return true; }
       }
-      else if (p === '/api/inspect/usage') r = await usageView(q('period'), q('range'));
+      else if (p === '/api/inspect/usage') r = await usageView(q('period'), q('range'), q('division'));
       else if (p === '/api/inspect/issue') r = await issueView(q('id'));
       else if (p === '/api/inspect/files') r = await filesView(q('prod'), q('rev'));
       else if (p === '/api/inspect/board') r = await boardView(Math.min(50, Math.max(0, parseInt(q('limit'), 10) || 0)));
