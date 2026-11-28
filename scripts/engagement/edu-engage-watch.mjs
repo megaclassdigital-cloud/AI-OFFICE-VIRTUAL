@@ -14,6 +14,7 @@ import { checkTurn } from '../turn.mjs';
 import { writeHeartbeat, acquireLock, releaseLock } from '../heartbeat.mjs';
 import { collectComments } from './collect-comments.mjs';
 import { loadQueue, DECISION_FILE } from './reply-queue.mjs';
+import { tickInsight } from '../insight/insight-lane.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const EDU_ENGAGE = Object.freeze({ intervalMs: 30 * 60e3, minFreeMB: 600, platforms: ['tiktok', 'instagram'], igMaxPosts: 5, maxAutoPerDay: 6, maxPerRound: 3, autoKinds: ['pertanyaan', 'pujian', 'lain'] });
@@ -44,6 +45,7 @@ const run = (script, args = [], timeoutMs = 360000) => {
 export async function round() {
   const out = { collect: null, draft: null, approved: 0, publish: null };
   if (statsDue(Date.now(), statsDay)) { statsDay = dayKey(Date.now()); const r = run('social-stats.mjs', [], 900000); out.stats = r.out || r.err; }
+  out.insight = await tickInsight({ log }).catch((e) => 'galat: ' + String(e.message).split('\n')[0]);
   const c = await collectComments({ platforms: EDU_ENGAGE.platforms, maxPosts: EDU_ENGAGE.igMaxPosts, brand: 'edukasiai' }).catch((e) => ({ ok: false, reason: String(e.message).split('\n')[0] }));
   out.collect = c.ok === false ? `ditunda: ${c.reason ?? '-'}` : Object.entries(c.platforms ?? {}).map(([k, v]) => `${k} ${v.status}${v.read != null ? ` baca ${v.read} baru ${v.new}` : ''}${v.reason ? ' ' + v.reason : ''}`).join('; ');
   out.draft = run('reply-draft.mjs', ['--max', '5']).out;

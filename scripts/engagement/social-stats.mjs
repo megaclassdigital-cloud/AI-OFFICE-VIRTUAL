@@ -40,14 +40,16 @@ async function tiktok(page) {
   return { posts, home };
 }
 
-async function instagram(page, maxPosts = 12) {
-  await open(page, 'https://www.instagram.com/', 'Instagram');
-  const profile = await page.evaluate(() => [...document.querySelectorAll('a[role=link]')].find((x) => /^\s*(Profile|Profil)\s*$/i.test(x.innerText))?.getAttribute('href') ?? [...document.querySelectorAll('a[role=link] img[alt*="profile picture" i]')].at(-1)?.closest('a')?.getAttribute('href') ?? null);
-  if (!profile) return { error: 'tautan profil tidak terbaca' };
+// Alamat akun ditulis tetap: menebak tautan "Profil" di beranda pernah membuka akun orang lain (28 Nov 2026).
+const IG_HANDLE = { edukasiai: 'edukasiai.co.id', megaclass: 'megaclassdigital' };
+async function instagram(page, brand, maxPosts = 12) {
+  const profile = `/${IG_HANDLE[brand]}/`;
   await open(page, `https://www.instagram.com${profile}`, 'IG profil');
+  await page.waitForSelector('a[href*="/p/"],a[href*="/reel/"]', { timeout: 20000 }).catch(() => {});
   const header = (await page.evaluate(() => document.querySelector('header')?.innerText ?? '')).replace(/\n+/g, ' / ').slice(0, 300);
   const links = (await page.evaluate(() => [...new Set([...document.querySelectorAll('a[href*="/p/"],a[href*="/reel/"]')].map((a) => a.getAttribute('href')))])).slice(0, maxPosts);
-  await open(page, `https://www.instagram.com${profile.replace(/\/?$/, '/')}reels/`, 'IG reels');
+  if (!links.length) throw new Error('IG: daftar posting tidak termuat; data lama dipertahankan');
+  await open(page, `https://www.instagram.com${profile}reels/`, 'IG reels');
   const reels = await page.evaluate(() => [...document.querySelectorAll('a[href*="/reel/"]')].map((a) => ({ href: a.getAttribute('href'), views: a.innerText.replace(/\s+/g, ' ').trim() })));
   const posts = [];
   for (const l of links) {
@@ -76,7 +78,9 @@ for (const [brand, platform, fn] of JOBS) {
   let b;
   try {
     b = await openSocialChrome(platform, { brand, headless: false });
-    out[key] = { at: new Date().toISOString(), ...(await fn(b.page)) }; save();
+    const data = await fn(b.page, brand);
+    if (data.posts && !data.posts.length) throw new Error('hasil kosong; data lama dipertahankan');
+    out[key] = { at: new Date().toISOString(), ...data }; save();
     fs.appendFileSync(OUT.replace(/json$/, 'jsonl'), `${JSON.stringify({ key, ...out[key] })}
 `);
     const r = out[key];

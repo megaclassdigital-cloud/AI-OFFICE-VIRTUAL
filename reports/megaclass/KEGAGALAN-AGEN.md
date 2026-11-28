@@ -1,6 +1,6 @@
 # Kegagalan agen Mega Class (otomatis, dari penolakan kode)
 
-Diperbarui: 2026-11-27T17:32:12.128Z · 1 penolakan tercatat.
+Diperbarui: 2026-11-28T01:55:22.792Z · 1 penolakan tercatat.
 
 BACA sebelum menulis. Tiap baris = kesalahan yang BERULANG; jangan mengulanginya. Rincian aturan: skill `pelajaran-kegagalan` dan `bahasa-audiens`.
 

@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { uuid } from './store.mjs';
+import { directiveBlock } from '../insight/insight-core.mjs';
+const DIRECTIVES_FILE = new URL('../../workspace/insight/directives.json', import.meta.url);
 
 const REDACTED = '***REDACTED***';
 const CODEX_VENDORED = path.resolve(import.meta.dirname, '../../tools/codex/codex.exe'); // salinan codex-cli 0.156.1 (dulu hanya ada di cache npx Paperclip)
@@ -167,8 +169,10 @@ export function createRunner({ store, dataDir, log = () => {}, minFreeMB = Numbe
     const cfg = agent.adapterConfig ?? {};
     let instructions = ''; try { if (cfg.instructionsFilePath) instructions = fs.readFileSync(cfg.instructionsFilePath, 'utf8'); } catch { /* tanpa instruksi */ }
     const comments = issue ? store.byRef('comment', issue.id).slice(-8) : [];
+    let strategy = ''; // update strategi dari rapat insight mingguan (kedaluwarsa sendiri)
+    try { strategy = directiveBlock(JSON.parse(fs.readFileSync(DIRECTIVES_FILE, 'utf8')), store.get('company', agent.companyId)?.name, now().getTime()); } catch { /* belum ada rapat */ }
     const prompt = issue
-      ? `Tugas ${issue.identifier ?? ''}: ${issue.title}\n\n${issue.description ?? ''}${comments.length ? '\n\nKomentar sebelumnya:\n' + comments.map((c) => `- ${String(c.body).slice(0, 1500)}`).join('\n') : ''}\n\nBalas dengan hasil akhir; hasil akhir Anda dicatat sebagai komentar pada tugas ini.`
+      ? `Tugas ${issue.identifier ?? ''}: ${issue.title}\n\n${issue.description ?? ''}${comments.length ? '\n\nKomentar sebelumnya:\n' + comments.map((c) => `- ${String(c.body).slice(0, 1500)}`).join('\n') : ''}\n\nBalas dengan hasil akhir; hasil akhir Anda dicatat sebagai komentar pada tugas ini.${strategy}`
       : 'Periksa pekerjaan yang menunggu dan laporkan ringkas.';
     let inv; try { inv = buildInvocation(agent, { prompt, instructions }); } catch (e) { return finish(run, { status: 'failed', error: e.message, errorCode: 'adapter_unsupported' }, issueId, { status: 'error', errorReason: e.message }); }
     const env = { ...baseEnv, PAPERCLIP_API_URL: apiUrl, PAPERCLIP_RUN_ID: run.id, PAPERCLIP_TASK_ID: issueId ?? '', PAPERCLIP_AGENT_ID: agent.id, PAPERCLIP_COMPANY_ID: agent.companyId };
