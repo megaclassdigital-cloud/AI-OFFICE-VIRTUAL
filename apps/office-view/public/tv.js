@@ -274,6 +274,12 @@ async function loadMegaContent() {
 function renderMega() {
   if (st.tab === 'token') { setKids(main, tokenTab()); loadUsage(); return; }
   for (const b of tabs.children) b.classList.toggle('on', b.dataset.tab === st.tab);
+  // Data konten tidak berubah: jangan bangun ulang (video yang sedang diputar, layar penuh, dan isian PIN tetap utuh).
+  const perContent = st.tab === 'show' || Boolean(MEGA_VIEWS[st.tab]);
+  const sig = perContent && st.megaContent ? JSON.stringify([st.tab, st.megaId, st.slide, st.megaContent, st.megaOwner, (st.mega?.queue ?? []).find((x) => x.id === st.megaId)]) : '';
+  if (sig && sig === st.megaSig && main.firstElementChild === st.megaNode) return;
+  st.megaSig = sig;
+  queueMicrotask(() => { st.megaNode = main.firstElementChild; });
   chip.textContent = ''; chip.className = 'tv-chip'; setKids(stages, st.tab === 'show' ? stageBar(st.megaContent) : []);
   const mctx = { thumbImg, owner: st.megaOwner, post: megaPost, reload: () => loadMega(true), slide: st.slide, setSlide: (n) => { st.slide = n; renderMega(); } };
   if (st.tab === 'show') {

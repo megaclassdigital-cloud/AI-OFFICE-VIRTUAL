@@ -71,7 +71,7 @@
   },
   "cadence": {
     "postEveryDays": 2,
-    "maxPerWeek": 4,
+    "maxPerWeek": 2,
     "note": "Keputusan owner 6 Nov 2026: jeda 2 hari agar tidak menumpuk (menggantikan 5/minggu)."
   },
   "agents": {

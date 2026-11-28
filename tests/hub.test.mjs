@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { createHub } from '../scripts/hub/server.mjs';
 import { importSnapshot } from '../scripts/hub/store.mjs';
-import { buildInvocation, parseClaude, parseCodex } from '../scripts/hub/runner.mjs';
+import { buildInvocation, parseClaude, parseCodex, parseOpencode } from '../scripts/hub/runner.mjs';
 
 const SNAP = path.resolve(import.meta.dirname, '../workspace/migration/snapshot');
 const haveSnap = fs.existsSync(path.join(SNAP, 'companies.json'));
@@ -35,6 +35,18 @@ test('parser claude/codex', () => {
   assert.equal(parseClaude(JSON.stringify({ type: 'result', result: 'halo', is_error: false })).summary, 'halo');
   assert.equal(parseClaude(JSON.stringify({ type: 'result', result: 'You\'ve hit your limit', is_error: true })).isError, true);
   assert.equal(parseCodex(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'ok' } })).summary, 'ok');
+});
+
+test('parser opencode menghitung token dan biaya dari setiap step', () => {
+  const out = [
+    { type: 'text', part: { text: 'hasil' } },
+    { type: 'step_finish', part: { tokens: { input: 100, output: 12, cache: { read: 20 } }, cost: 0.001 } },
+    { type: 'step_finish', part: { tokens: { input: 80, output: 8, cache: { read: 10 } }, cost: 0.0005 } },
+  ].map(JSON.stringify).join('\n');
+  const parsed = parseOpencode(out);
+  assert.equal(parsed.summary, 'hasil');
+  assert.deepEqual(parsed.usage, { inputTokens: 180, outputTokens: 20, cachedInputTokens: 30, costUsd: 0.0015, costStatus: 'reported' });
+  assert.equal(parsed.costUsd, 0.0015);
 });
 
 test('adapter: argumen claude sesuai Paperclip', () => {
@@ -122,5 +134,32 @@ test('PATCH agen mengganti adapterType dan menggabung adapterConfig (dipakai fai
     h.hub.store.put('agent', { id: 'a1', companyId: 'c1', name: 'R', status: 'idle', adapterType: 'codex_local', adapterConfig: { cwd: 'x', model: null }, createdAt: new Date().toISOString() });
     const { data } = await h.api('/agents/a1', { method: 'PATCH', body: { adapterType: 'claude_local', adapterConfig: { model: 'claude-sonnet-5' } } });
     assert.equal(data.adapterType, 'claude_local'); assert.equal(data.adapterConfig.model, 'claude-sonnet-5'); assert.equal(data.adapterConfig.cwd, 'x');
+  } finally { await h.close(); }
+});
+
+test('run opencode menerima batas OpenRouter dan usage tersimpan per model', async () => {
+  let childEnv = null;
+  const spawnImpl = (cmd, args, opts) => {
+    childEnv = opts.env;
+    const child = new EventEmitter(); child.pid = 4242; child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.stdin = new PassThrough();
+    child.stdin.on('data', () => {});
+    setImmediate(() => {
+      child.stdout.write([
+        { type: 'text', part: { text: 'ok' } },
+        { type: 'step_finish', part: { tokens: { input: 123, output: 7, cache: { read: 40 } }, cost: 0.0004 } },
+      ].map(JSON.stringify).join('\n') + '\n');
+      child.emit('close', 0, null);
+    });
+    return child;
+  };
+  const h = await mkHub(spawnImpl);
+  try {
+    h.hub.store.put('company', { id: 'c1', name: 'Marketing Mega Class Digital', issuePrefix: 'T', issueCounter: 0, createdAt: new Date().toISOString() });
+    h.hub.store.put('agent', { id: 'a1', companyId: 'c1', name: 'Manager', status: 'idle', adapterType: 'opencode_local', adapterConfig: { model: 'openrouter/aao-haiku-5.5' }, createdAt: new Date().toISOString() });
+    const { data: issue } = await h.api('/companies/c1/issues', { method: 'POST', body: { title: 'smoke', status: 'todo', assigneeAgentId: 'a1' } });
+    const run = await waitFor(async () => (await h.api('/companies/c1/heartbeat-runs')).data.find((r) => r.contextSnapshot?.issueId === issue.id && r.status === 'succeeded'));
+    const limits = JSON.parse(childEnv.OPENCODE_CONFIG_CONTENT).providers.openrouter.models['aao-haiku-5.5'];
+    assert.equal(limits.limit.output, 8192); assert.equal(limits.body.max_tokens, 8192);
+    assert.deepEqual(run.usageJson, { inputTokens: 123, outputTokens: 7, cachedInputTokens: 40, costUsd: 0.0004, costStatus: 'reported', model: 'openrouter/aao-haiku-5.5', provider: 'opencode_local' });
   } finally { await h.close(); }
 });

@@ -1,12 +1,12 @@
 # STATUS
 
 > File ini dibuat otomatis oleh `node scripts/loop-status.js --write-status`. Jangan diedit manual.
-> Terakhir diperbarui: 2026-11-05T01:24:42.527Z
+> Terakhir diperbarui: 2026-11-27T17:27:07.099Z
 
 **Status loop:** DONE — Selesai sejauh dapat tanpa owner. MVP BELUM terbukti (AC1.2, AC1.3, AC2.4): lihat reports/LOOP-FINAL.md dan loop/OWNER-QUEUE.md
 **Task berikutnya:** E5.2 — Collector Instagram (hanya baca) dengan bukti tangkapan layar
-**Ringkasan:** 65 DONE · 0 IN_PROGRESS · 6 TODO · 7 BLOCKED · 2 OWNER · 1 SKIPPED
-**Antrian owner:** 10 item terbuka (loop/OWNER-QUEUE.md) · **Keputusan tercatat:** 21 (loop/DECISIONS.md)
+**Ringkasan:** 65 DONE · 0 IN_PROGRESS · 7 TODO · 7 BLOCKED · 1 OWNER · 1 SKIPPED
+**Antrian owner:** 9 item terbuka (loop/OWNER-QUEUE.md) · **Keputusan tercatat:** 25 (loop/DECISIONS.md)
 
 ## Progres per fase
 
@@ -36,5 +36,4 @@
 | FIX-G1-07 | Buktikan API Paperclip menolak done/cancelled dari kredensial agent (uji dengan agent nyata) | BLOCKED | Butuh run agent nyata (E1.2/O-004): uji bahwa API Paperclip menolak done dari kredensial agent |
 | FIX-G1-10 | Kebijakan kandidat 403 (D-009): putusan owner | BLOCKED | Keputusan owner (O-008, D-009) |
 | FIX-G3-02 | Token owner dan tool-roles.json di luar jangkauan tulis agent + reload plugin live + uji sandbox (gabung FIX-G2-01b) | BLOCKED | Digabung dengan FIX-G2-01b (O-007) |
-| E5.10 | Mekanisme pemenuhan CTA kata kunci (keputusan owner O-011) | OWNER | Menunggu owner: balas manual / Graph API / tidak dipakai |
 

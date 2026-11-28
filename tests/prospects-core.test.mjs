@@ -6,7 +6,7 @@ import { consolidate, normalizeWa, pickNext, readyCount, validateDraft } from '.
 import { intake, shouldStart } from '../scripts/marketing/coldreach-lane.mjs';
 
 const ok = (o = {}) => ({ nama: 'Klinik Cantik Sari', kategori: 'klinik', kota: 'Tangerang', whatsapp: '0812-3456-7890', website: null, temuan: 'Belum punya website, hanya Instagram dengan link kosong.', sumberUrl: 'https://instagram.com/kliniksari', source: 'web',
-  pesanPertama: 'Siang Bu, saya Farrel dari Mega Class Digital. Klinik Cantik Sari sejauh ini hanya punya Instagram dan belum ada website sendiri. Sekarang pasien baru menemukan jadwal praktiknya dari mana ya?', ...o });
+  pesanPertama: 'Selamat siang Bapak/Ibu, perkenalkan saya Farrel dari Mega Class Digital. Mohon maaf mengganggu waktunya. Kami membantu klinik membuat website. Saya sempat melihat Instagram Klinik Cantik Sari yang menampilkan layanan klinik. Kalau berkenan, boleh saya kirimkan contoh tampilannya? Jika belum diperlukan, tidak apa-apa.', ...o });
 
 describe('prospek: nomor dan validasi', () => {
   it('menormalkan nomor Indonesia', () => {
@@ -38,7 +38,7 @@ describe('lane riset prospek', () => {
   it('mulai bila stok kurang dan sumber daya cukup', () => expect(shouldStart(base).go).toBe(true));
   it('menahan: masih berjalan, jam sepi, RAM tipis, batas harian, stok cukup', () => {
     expect(shouldStart({ ...base, st: { issueId: 'x' } }).go).toBe(false); expect(shouldStart({ ...base, hourWib: 2 }).go).toBe(false);
-    expect(shouldStart({ ...base, freeMemMB: 300 }).go).toBe(false); expect(shouldStart({ ...base, runsToday: 2 }).go).toBe(false); expect(shouldStart({ ...base, ready: 25 }).go).toBe(false);
+    expect(shouldStart({ ...base, freeMemMB: 300 }).go).toBe(false); expect(shouldStart({ ...base, runsToday: 4 }).go).toBe(false); expect(shouldStart({ ...base, ready: 45 }).go).toBe(false);
   });
   it('intake menulis prospek dan ledger research dari draf agen', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cr-')); const f = path.join(dir, 'd.json'); fs.writeFileSync(f, JSON.stringify({ prospects: [ok()] }));

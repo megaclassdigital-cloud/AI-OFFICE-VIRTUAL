@@ -1,5 +1,5 @@
 import { validateEmailDraftEn } from './email-en.mjs';
-import { FILLERS, fixPunctuation, SERVILE_RE, FLATTERY_RE, JARGON_RE } from './humanize.mjs';
+import { FILLERS, fixPunctuation, BOT_RE, JUDGE_RE, OBSERVATION_RE, FLATTERY_RE, JARGON_RE } from './humanize.mjs';
 // email-core.mjs — logika MURNI pengiriman email cold (dites). Tidak mengirim apa pun.
 // Prinsip: batas harian naik bertahap (pemanasan), waktu kirim diacak tiap hari, dan batas TURUN otomatis bila ada tanda diblokir/ditahan (adaptif).
 // Pengaturan owner dari admin (outreach-settings.json) hanya boleh menurunkan batas atau mematikan, tidak pernah menaikkan di atas tangga pemanasan.
@@ -9,12 +9,12 @@ export const EMAIL_CFG = Object.freeze({
   // Jam emas per pasar (WIB, UTC+7). Penerima paling responsif sekitar 09:00-11:30 jam setempat, Selasa-Kamis. ID: jam kerja; EU: 09:00-11:30 CET = 15:00-17:30 WIB; US Timur: 09:00-11:30 EST = 21:00-23:30 WIB.
   // share = bagian kuota harian (keputusan owner 20 Nov: separuh Indonesia, separuh luar negeri). Kuota pasar tanpa antrean tidak dipindah ke pasar lain di luar jendelanya.
   phases: [
-    { market: 'id', start: '09:00', end: '16:30', share: 0.5 },
-    { market: 'eu', start: '15:00', end: '17:30', share: 0.2 },
-    { market: 'us', start: '21:00', end: '23:30', share: 0.3 },
+    { market: 'id', start: '09:00', end: '16:30', share: 0.65 },
+    { market: 'eu', start: '15:00', end: '17:30', share: 0.25 },
+    { market: 'us', start: '21:00', end: '23:30', share: 0.1 },
   ],
-  minGapMinutes: 20,
-  gapJitterMinutes: 18,
+  minGapMinutes: 15,
+  gapJitterMinutes: 12,
   ramp: [{ fromDay: 0, max: 5 }, { fromDay: 3, max: 8 }, { fromDay: 7, max: 12 }, { fromDay: 10, max: 18 }, { fromDay: 14, max: 24 }, { fromDay: 21, max: 30 }],
   // Kesehatan: tiap kejadian buruk memotong batas; hari bersih memulihkan bertahap. Berhenti total 24 jam saat diblokir jelas.
   throttleFactor: 0.5, blockPauseHours: 24, maxBadStreakBeforePause: 3,
@@ -122,7 +122,7 @@ export function validateEmailDraft(d, { suppression = [], existing = [], tahap =
   if (subject.length < 6 || subject.length > 45) return { ok: false, alasan: 'subjek harus 6-45 karakter (pendek seperti email biasa)' };
   if (/mega class digital/i.test(subject)) return { ok: false, alasan: 'subjek tidak boleh memuat nama perusahaan pengirim (terbaca iklan)' };
   if (/\?/.test(subject)) return { ok: false, alasan: 'subjek bukan pertanyaan (terbaca iklan)' };
-  const [lo, hi] = tahap === 2 ? [80, 500] : [250, 800];
+  const [lo, hi] = tahap === 2 ? [150, 600] : [280, 800];
   if (body.length < lo || body.length > hi) return { ok: false, alasan: `isi harus ${lo}-${hi} karakter` };
   if (/https?:\/\//i.test(body)) return { ok: false, alasan: 'isi tidak boleh memuat tautan (tautan hanya di tanda tangan yang ditambah kode)' };
   if (SPAM.test(subject + ' ' + body)) return { ok: false, alasan: 'memuat kata pemicu spam' };
@@ -131,7 +131,17 @@ export function validateEmailDraft(d, { suppression = [], existing = [], tahap =
   const low = (subject + ' ' + body).toLowerCase(); const filler = FILLERS.find((f) => low.includes(f)); if (filler) return { ok: false, alasan: `kata pengisi khas AI: "${filler}"` };
   if (!/mega class digital/i.test(body)) return { ok: false, alasan: 'isi wajib menyebut Mega Class Digital' };
   if (!/(website|situs|landing page|booking|sistem|aplikasi|seo|toko online|pemesanan)/i.test(body)) return { ok: false, alasan: 'isi wajib menyebut apa yang ditawarkan (website, booking, sistem, SEO, dst)' };
-  if (SERVILE_RE.test(body)) return { ok: false, alasan: 'nada pelayan/chatbot ("mau saya bantu", "boleh saya kirim", "perkenalkan nama saya"): tulis sebagai orang yang menyampaikan pengamatan' };
+  if (BOT_RE.test(body)) return { ok: false, alasan: 'nada chatbot ("mau saya bantu", "apakah tertarik", "semoga email ini", "salam kenal")' };
+  if (!/^selamat (pagi|siang|sore) bapak\/ibu/i.test(body)) return { ok: false, alasan: 'mulai dengan salam "Selamat siang Bapak/Ibu"' };
+  if (!/terima kasih/i.test(body)) return { ok: false, alasan: 'tutup dengan "Terima kasih"' };
+  if (!/(kalau|jika|bila) berkenan[^.?]*\?/i.test(body)) return { ok: false, alasan: 'pertanyaan harus minta izin: "Kalau berkenan, boleh saya kirimkan contoh ...?"' };
+  if (!/tidak (apa-apa|masalah)/i.test(body)) return { ok: false, alasan: 'beri ruang menolak: "Jika belum diperlukan, tidak apa-apa."' };
+  if (tahap === 1) {
+    if (!/perkenalkan,? saya farrel/i.test(body)) return { ok: false, alasan: 'wajib "perkenalkan, saya Farrel dari Mega Class Digital"' };
+    if (!/mohon maaf mengganggu/i.test(body)) return { ok: false, alasan: 'wajib "Mohon maaf mengganggu waktunya"' };
+    const seen = body.match(OBSERVATION_RE)?.[0]; if (!seen) return { ok: false, alasan: 'pengamatan ditulis sebagai "Saya sempat membuka ... dan melihat ..."' };
+    if (JUDGE_RE.test(seen)) return { ok: false, alasan: 'pengamatan harus netral, tanpa menilai kekurangan (masih, belum, hanya, tidak bisa, manual)' };
+  }
   if (FLATTERY_RE.test(body)) return { ok: false, alasan: 'jangan membuka dengan pujian (terbaca templat)' };
   if (OVERCLAIM_ID.test(body)) return { ok: false, alasan: 'klaim yang tidak bisa dibuktikan (banyak pembeli, persen, "terintegrasi dengan sistem", "tadi pagi", "batal karena"): tulis hanya yang terlihat di situs mereka' };
   if (JARGON_RE.test(body)) return { ok: false, alasan: 'jargon pemasaran (conversion, online presence, optimalkan, solusi): pakai bahasa pemilik usaha' };

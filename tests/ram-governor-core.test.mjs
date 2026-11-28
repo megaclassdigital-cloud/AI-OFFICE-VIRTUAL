@@ -7,12 +7,12 @@ describe('ram-governor-core', () => {
     const s = snapshot({ freeMB: 2000, prev: null, nowMs: T });
     expect(s.allowed).toEqual({ marketing: true, mega: true, edukasiai: true }); expect(s.held).toEqual([]);
   });
-  it('RAM menipis: yang ditahan lebih dulu edukasiai saja, bukan semuanya', () => {
+  it('RAM menipis: yang ditahan lebih dulu mega saja, bukan semuanya', () => {
     const a = snapshot({ freeMB: 2000, prev: null, nowMs: T });
-    const b = snapshot({ freeMB: 1000, prev: a, nowMs: T + 30_000 });
-    expect(b.allowed).toEqual({ marketing: true, mega: true, edukasiai: false });
+    const b = snapshot({ freeMB: 800, prev: a, nowMs: T + 30_000 }); // 700 <= 800 < 900 (GOV.allMB): hanya mega ditahan
+    expect(b.allowed).toEqual({ marketing: true, mega: false, edukasiai: true });
   });
-  it('turun satu tingkat per langkah walau RAM sangat tipis; baru mega ditahan setelah jeda', () => {
+  it('turun satu tingkat per langkah walau RAM sangat tipis; baru edukasiai ditahan setelah jeda', () => {
     const a = snapshot({ freeMB: 2000, prev: null, nowMs: T });
     const b = snapshot({ freeMB: 300, prev: a, nowMs: T + 30_000 }); expect(b.level).toBe(2);
     const c = snapshot({ freeMB: 300, prev: b, nowMs: T + 35_000 }); expect(c.level).toBe(2); // belum lewat jeda
@@ -30,9 +30,9 @@ describe('ram-governor-core', () => {
     expect(snapshot({ freeMB: 3000, prev: up, nowMs: T + 120_000 + GOV.dwellMs }).level).toBe(3);
   });
   it('gate: ditahan, diizinkan, dan basi/tak dikenal kembali ke aturan lama', () => {
-    const s = snapshot({ freeMB: 1000, prev: snapshot({ freeMB: 2000, prev: null, nowMs: T }), nowMs: T + 30_000 });
-    expect(gate(s, 'edukasiai', s.at + 1000)).toMatchObject({ known: true, allow: false, code: 'ram-prioritas' });
-    expect(gate(s, 'mega', s.at + 1000)).toMatchObject({ known: true, allow: true });
+    const s = snapshot({ freeMB: 800, prev: snapshot({ freeMB: 2000, prev: null, nowMs: T }), nowMs: T + 30_000 });
+    expect(gate(s, 'mega', s.at + 1000)).toMatchObject({ known: true, allow: false, code: 'ram-prioritas' });
+    expect(gate(s, 'edukasiai', s.at + 1000)).toMatchObject({ known: true, allow: true });
     expect(gate(s, 'mega', s.at + GOV.staleMs + 1)).toEqual({ known: false, allow: true });
     expect(gate(null, 'mega', T)).toEqual({ known: false, allow: true });
   });

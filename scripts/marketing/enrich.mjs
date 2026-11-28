@@ -107,6 +107,15 @@ export function ensureInternalLinks(content, { related = [], min = 3 } = {}) {
   return `${String(content).replace(/\s+$/, '')}\n\n## Baca juga dan langkah berikutnya\n\n${lines.join('\n')}\n`;
 }
 
+// Meta description cadangan 110-160 karakter dari isi (dipotong di batas kata), bila AI tidak memberi yang valid.
+export function deriveDescription({ excerpt = '', content = '' }) {
+  const prose = String(content).split(/\n\n/).map((p) => p.trim()).filter((p) => p && !/^[#\-|>!\d]/.test(p)).join(' ');
+  const text = `${prose || excerpt}`.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+|[*_`]/g, '').replace(/\s+/g, ' ').trim();
+  if (text.length <= 160) return text.length >= 110 ? text : '';
+  const cut = text.slice(0, 158);
+  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:.\s]+$/, '')}.`;
+}
+
 // Rakit pengayaan: payload dari buildAgentPayload + meta AI (opsional) + data DB. Hasil: payload baru (tidak memutasi input).
 export function enrichPayload(payload, { meta = null, existing = [] } = {}) {
   const fb = deriveFallbacks({ title: payload.title, content: payload.content });
@@ -134,6 +143,12 @@ export function enrichPayload(payload, { meta = null, existing = [] } = {}) {
   const keep = (field, v) => { if (v) p[field] = v; };
   keep('meta_title', m.meta_title);
   keep('meta_description', m.meta_description);
+  // Judul SEO yang kepanjangan atau tanpa kata kunci: potong di batas kata dari usulan AI/judul asli, asalkan hasilnya 30-60 dan memuat kata kunci.
+  const fits = (t) => t.length >= 30 && t.length <= 60 && t.toLowerCase().includes(kw.toLowerCase());
+  const cutTitle = (t) => { const s = String(t ?? '').trim(); return s.length <= 60 ? s : s.slice(0, 61).replace(/\s+\S*$/, '').replace(/[\s,;:|-]+$/, ''); };
+  if (!fits(String(p.meta_title ?? p.title))) keep('meta_title', [meta?.meta_title, payload.title].map(cutTitle).find(fits));
+  const d = String(p.meta_description ?? '').length;
+  if (d < 110 || d > 160) keep('meta_description', deriveDescription(p));
   if (!(p.meta_title || '').toLowerCase().includes(kw.toLowerCase())) {
     const t = `${kw.charAt(0).toUpperCase()}${kw.slice(1)}: ${payload.title}`;
     p.meta_title = t.length <= 60 && t.length >= 30 ? t : p.meta_title;

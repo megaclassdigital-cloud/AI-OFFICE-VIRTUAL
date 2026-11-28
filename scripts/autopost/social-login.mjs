@@ -34,7 +34,7 @@ const assertBrand = (brand) => { if (!Object.hasOwn(BRANDS, brand)) throw new Er
 export const profileDirFor = (platform, brand = DEFAULT_BRAND) => (assertBrand(brand) === DEFAULT_BRAND ? path.join(SOCIAL_PROFILE_ROOT, platform) : path.join(SOCIAL_PROFILE_ROOT, brand, platform));
 export const portFor = (platform, brand = DEFAULT_BRAND) => { const p = PLATFORMS[platform]; if (!p) throw new Error(`platform tidak dikenal: ${platform}`); return p.port + BRANDS[assertBrand(brand)].portOffset; };
 /** Profil Chrome untuk PENCARIAN GAMBAR Designer (capture-asset): dibuka dengan cara yang SAMA dengan publisher (Chrome biasa + CDP, tanpa penanda otomatisasi). */
-export const SEARCH_PROFILE = Object.freeze({ dir: path.join(SOCIAL_PROFILE_ROOT, 'search'), port: 9343 });
+export const SEARCH_PROFILE = Object.freeze({ dir: path.join(SOCIAL_PROFILE_ROOT, 'search'), port: 9340 }); // 9340: tidak boleh sama dengan port platform mana pun (Threads memakai 9343; tabrakan ditemukan 25 Nov 2026)
 
 /** Murni: dari daftar cookie, apakah sesi masuk ada dan belum kedaluwarsa? Hanya nama dan kedaluwarsa yang dibaca. */
 export function sessionState(platform, cookies, nowSec = Date.now() / 1000) {

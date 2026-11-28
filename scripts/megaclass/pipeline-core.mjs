@@ -16,7 +16,8 @@ export const STAGE_OUTPUT = Object.freeze({
 });
 export const TRANSIENT_RE = /\b50[0-4]\b|high demand|overloaded|unavailable|temporar|timed? ?out|econnreset|etimedout|rate.?limit|too many requests|\b429\b|quota|usage limit|acpx_session_init_failed|ensure_session|cannot connect|network/i;
 /** Model kena batas pemakaian/kuota: BUKAN kegagalan tahap. Tidak menghabiskan percobaan; tahap ditahan sebentar sampai failover memindahkan agen ke model cadangan. */
-export const LIMIT_RE = /session limit|usage limit|hit your .{0,20}limit|exceeded .{0,30}quota|quota|rate.?limit|too many requests|429|resets d|credit balance|out of credits|insufficient/i;
+// Galat sisi penyedia model (server error/permintaan tinggi/protokol Gemini) diperlakukan sama: bukan kesalahan tahap, tunggu failover memindahkan ke model yang hidup (bug 25 Nov: MC-021/MC-023 habis percobaan saat Claude limit).
+export const LIMIT_RE = /session limit|usage limit|hit your .{0,20}limit|exceeded .{0,30}quota|quota|rate.?limit|too many requests|429|resets d|credit balance|out of credits|insufficient|unexpected server error|internal error|high demand|spikes in demand|overloaded|resource_exhausted|requests ending with a model turn|model.{0,40}(not found|not available|unavailable|does not exist)/i;
 export const HOLD_MS = 4 * 60_000; export const MAX_LIMIT_HITS = 8;
 export const isTransient = (t) => TRANSIENT_RE.test(String(t ?? ''));
 
@@ -125,6 +126,13 @@ function stepInner(job, facts) {
     if (j.attempts >= LIMITS.maxStageAttempts) { j.phase = 'blocked'; j.blockReason = `${STAGE_AGENT[stage]} gagal ${j.attempts}x: ${String(st.error ?? '').slice(0, 200)}`; actions.push({ type: 'block', reason: j.blockReason }); return { job: j, actions }; }
     actions.push({ type: 'retryStage', stage, reason: String(st.error ?? 'gagal').slice(0, 120), transient: isTransient(st.error) });
     j.stageIssueId = null; j.stageStartedMs = facts.nowMs; return { job: j, actions };
+  }
+  // Issue tahap sudah selesai/ditinjau tetapi TIDAK ada keluaran sah sampai batas waktu: agen menutup tahap tanpa menulis berkas (MC-019 macet 4 hari, 21-25 Nov 2026). Anggap gagal dan ulang, jangan menunggu selamanya.
+  if (waited > LIMITS.stageTimeoutMs && ['in_review', 'done'].includes(st?.status) && !out) {
+    j.attempts += 1;
+    if (j.attempts >= LIMITS.maxStageAttempts) { j.phase = 'blocked'; j.blockReason = `${STAGE_AGENT[stage]} menutup tahap ${j.attempts}x tanpa menulis keluaran`; actions.push({ type: 'block', reason: j.blockReason }); return { job: j, actions }; }
+    note(j, `${STAGE_AGENT[stage]} menutup tahap tanpa keluaran; diulang (${j.attempts}/${LIMITS.maxStageAttempts})`, facts.nowMs);
+    actions.push({ type: 'retryStage', stage, reason: 'tahap selesai tanpa keluaran' }); j.stageIssueId = null; j.stageStartedMs = facts.nowMs; return { job: j, actions };
   }
   if (waited > LIMITS.stageTimeoutMs && !['in_review', 'done'].includes(st?.status)) { j.phase = 'blocked'; j.blockReason = `${STAGE_AGENT[stage]} melewati batas waktu ${LIMITS.stageTimeoutMs / 60000} menit`; actions.push({ type: 'block', reason: j.blockReason }); }
   return { job: j, actions };

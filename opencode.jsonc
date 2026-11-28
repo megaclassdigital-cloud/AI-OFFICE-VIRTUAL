@@ -3,13 +3,17 @@
   "providers": {
     "openrouter": {
       "models": {
-        "anthropic/claude-haiku-5.5": {
-          "name": "Claude Haiku 5.5 via OpenRouter (output capped)",
-          "limit": { "context": 1000000, "output": 16384 }
+        "aao-haiku-5.5": {
+          "modelID": "anthropic/claude-haiku-5.5",
+          "name": "Claude Haiku 5.5 via OpenRouter (AAO output capped)",
+          "limit": { "context": 65536, "output": 8192 },
+          "body": { "max_tokens": 8192 }
         },
-        "deepseek/deepseek-v4.1-flash": {
-          "name": "DeepSeek V4.1 Flash via OpenRouter (output capped)",
-          "limit": { "context": 1048576, "output": 16384 }
+        "aao-deepseek-v4.1-flash": {
+          "modelID": "deepseek/deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash via OpenRouter (AAO output capped)",
+          "limit": { "context": 65536, "output": 8192 },
+          "body": { "max_tokens": 8192 }
         }
       }
     }

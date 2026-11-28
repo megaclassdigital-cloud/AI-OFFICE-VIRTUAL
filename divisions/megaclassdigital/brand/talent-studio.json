@@ -4,6 +4,7 @@
   "memorableThing": "Studio konten malam yang tenang dan profesional; talent berhoodie biru Mega Class dengan lampu cyan di belakangnya. Orang harus ingat: ini agensi digital yang rapi, bukan konten ramai.",
   "talents": {
     "cowok": { "nama": "Rafi", "hoodie": "#1d4ed8", "hoodieGelap": "#1e3a8a", "trim": "#22d3ee", "rambut": "#17171c", "kulit": "#f2bf95", "kulitGelap": "#dca274", "bibir": "#b05a4a" },
+    "stickman": { "nama": "Mega", "hoodie": "#1d4ed8", "hoodieGelap": "#1e3a8a", "trim": "#22d3ee", "rambut": "#111827", "kulit": "#ffffff", "kulitGelap": "#e5e7eb", "bibir": "#b05a4a" },
     "cewek": { "nama": "Nadia", "hoodie": "#1d4ed8", "hoodieGelap": "#1e3a8a", "trim": "#22d3ee", "rambut": "#43261f", "kulit": "#f6cba7", "kulitGelap": "#e2a67c", "bibir": "#c2455f" }
   },
   "studio": {

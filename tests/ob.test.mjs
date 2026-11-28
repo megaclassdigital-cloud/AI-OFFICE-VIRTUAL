@@ -60,3 +60,39 @@ describe('jadwal dan laporan', () => {
     expect(summarize({ rules: [], freeAfter: GB })).toMatch(/tidak ada yang perlu/);
   });
 });
+
+describe('OB ketat (darurat < 1 GB)', () => {
+  it('temp: normal 2 hari, menipis 4 jam, darurat tanpa batas umur; folder claude tetap dijaga', () => {
+    const mk = (free) => buildRules({ ...ctx, freeBytes: free }).find((r) => r.id === 'temp-user');
+    expect(mk(10 * GB).minAgeMs).toBe(2 * DAY);
+    expect(mk(2 * GB).minAgeMs).toBe(4 * 3_600_000);
+    const crit = mk(0.5 * GB);
+    expect(crit.minAgeMs).toBe(0);
+    const { remove, keep } = selectDeletions(crit, [child(crit.root, 'x', 0.01), child(crit.root, 'claude', 90)], NOW, '', [crit.root]);
+    expect(remove.map((c) => c.name)).toEqual(['x']);
+    expect(keep.map((k) => k.reason)).toEqual(['dikecualikan']);
+  });
+  it('cadangan state Mega: hanya pipeline-state/plan *.bak*, dan hanya yang tua', () => {
+    const r = buildRules({ ...ctx, megaDir: 'D:\AI-Memory\AI-Agent-Office\workspace\agent\megaclass' }).find((x) => x.id === 'megaclass-bak');
+    const kids = ['pipeline-state.json', 'plan.json', 'pipeline-state.bak-20261120-redo5.json', 'pipeline-state.json.bak-qa', 'plan.bak-x.json', 'mega-ledger.json.bak'].map((n) => child(r.root, n, 20));
+    const { remove } = selectDeletions(r, kids, NOW, '', [r.root]);
+    expect(remove.map((c) => c.name)).toEqual(['pipeline-state.bak-20261120-redo5.json', 'pipeline-state.json.bak-qa', 'plan.bak-x.json']);
+    expect(selectDeletions(r, [child(r.root, 'plan.bak-y.json', 3)], NOW, '', [r.root]).remove).toEqual([]);
+  });
+  it('ringkasan memberi peringatan bila C: masih < 1 GB', () => {
+    expect(summarize({ freedBytes: 0, removedCount: 0, freeBefore: 0.1 * GB, freeAfter: 0.1 * GB, rules: [] })).toContain('PERINGATAN');
+    expect(summarize({ freedBytes: 0, removedCount: 0, freeBefore: 5 * GB, freeAfter: 5 * GB, rules: [] })).not.toContain('PERINGATAN');
+  });
+});
+
+describe('penjaga cache C: -> D:', () => {
+  it('folder asli di C: dipindah lagi; hilang tapi ada di D: ditautkan; junction dibiarkan; nama asing diabaikan', async () => {
+    const { cacheGuardActions } = await import('../scripts/ob/ob-core.mjs');
+    const r = cacheGuardActions([
+      { name: 'puppeteer', kind: 'dir' }, { name: 'opencode', kind: 'junction' },
+      { name: 'hyperframes', kind: 'missing', dstExists: true }, { name: 'huggingface', kind: 'missing', dstExists: false },
+      { name: 'dokumen-pribadi', kind: 'dir' },
+    ]);
+    expect(r).toEqual([{ name: 'puppeteer', action: 'pindah' }, { name: 'hyperframes', action: 'tautkan' }]);
+  });
+});

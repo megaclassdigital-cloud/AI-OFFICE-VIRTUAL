@@ -8,7 +8,7 @@
 import '../playwright-env.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import { closeDialogs } from './gsc-dialog.mjs';
+import { closeDialogs, hideHelpPanel } from './gsc-dialog.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DIR = path.join(ROOT, 'workspace/marketing/seo');
@@ -59,7 +59,8 @@ async function requestOne(b, url) {
     if (/URL is on Google|URL ada di Google/i.test(t) && !/Request indexing/i.test(t)) return { ok: true, note: 'sudah di Google' };
     await shot(b, 'tanpa-tombol-indeks'); return { ok: false, note: 'tombol Minta pengindeksan tidak ditemukan' };
   }
-  await btn.click({ timeout: 10000 });
+  await hideHelpPanel(b.page); // panel bisa muncul belakangan, setelah hasil inspeksi dimuat
+  await btn.click({ timeout: 20000 });
   const done = b.page.getByText(/indexing requested|pengindeksan diminta|permintaan pengindeksan/i).first();
   await done.waitFor({ timeout: 150000 }).catch(() => {});
   const body = await b.page.evaluate(() => document.body?.innerText ?? '');
@@ -77,7 +78,7 @@ async function runBatch(targets) {
   try {
     b = await openChromeProfile({ dir: profileDirFor('tiktok', 'megaclass'), port: portFor('tiktok', 'megaclass'), url: 'about:blank', headless: false, offscreen: false });
     for (const t of targets) {
-      const r = await requestOne(b, t.loc).catch((e) => ({ ok: false, note: String(e.message).split('\n')[0].slice(0, 120) }));
+      const r = await requestOne(b, t.loc).catch(async (e) => { await shot(b, 'galat'); try { fs.appendFileSync(path.join(DIR, 'look', 'galat.log'), `${new Date().toISOString()} ${t.loc}\n${String(e.message).slice(0, 1500)}\n\n`); } catch { /* diagnosis opsional */ } return { ok: false, note: String(e.message).split('\n')[0].slice(0, 120) }; });
       const prev = state.requests[t.loc];
       state.requests[t.loc] = { at: new Date().toISOString(), ok: r.ok, note: r.note, fail: r.ok ? 0 : (prev?.fail ?? 0) + 1 };
       results.push({ url: t.loc, ...r }); saveState(state);

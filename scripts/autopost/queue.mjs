@@ -62,7 +62,7 @@ export function approvedCandidates({ outputs, approvalsDir, sinceMs }) {
 export function nextToPost({ candidates, ledger, settings, nowMs, platforms }) {
   const s = mergeAutopostSettings(settings); const blocked = [];
   const live = (platforms ?? Object.keys(s.platforms)).filter((p) => s.platforms[p]?.live === true);
-  const failCount = (content, platform) => liveFailures(ledger, content, platform).length;
+  const failCount = (content, platform) => liveFailures(ledger, content, platform, nowMs).length;
   const check = (c, platform) => canPostLive({ settings: s, platform, ledger, content: c.content, approval: { approved: true, hashMatches: c.hashMatches }, nowMs });
   for (const c of candidates) {
     if (c.hashMatches !== true) { for (const platform of live) blocked.push({ platform, content: c.content, reasons: check(c, platform).reasons }); continue; }

@@ -21,6 +21,12 @@ Standar: kita agensi konten bersungguhan. Hasil yang "lolos kode" tetapi tidak l
 | L9 | 14 Nov | Angka/fakta disebut dari ingatan tanpa sumber; ilustrasi dipakai seolah data | Researcher/Scriptwriter tak diwajibkan membuka sumber | (kini dijaga kode: kartu angka/fakta/grafik wajib sumber {nama, url https} dari halaman yang dibuka) |
 | L10 | 14 Nov | Karakter kaku: tangan tak selaras bahu, lengan bersilang di dada, tangan tertutup caption | rig lengan buatan sendiri, caption setinggi tangan | (kini karakter dari desain di brand/talent-design/ + validator struktur; caption di area badan bawah; sudut pose diuji visual) |
 | L11 | 14 Nov | Editing monoton: footage dan ilustrasi hanya kartu buatan kode, tak ada gambar nyata | tidak ada jalur gambar nyata di pipeline | (kini kartu `tangkapan`: screenshot nyata diambil kode lewat browser seperti Designer EdukasiAI; gagal = render gagal, tanpa gambar pengganti) |
+| L12 | 20 Nov 2026 | Poster MC-015 berjudul label topik "Portofolio Proses Kerja", ajakan "Lihat caranya", stiker "Studi Kasus" kosong; hook brief yang tajam dibuang | Designer menulis ulang tanpa bertolak dari hook; tak ada rumus poster | Designer (kini ditolak kode: posterCopyErrors) |
+| L13 | 20 Nov 2026 | Istilah Inggris/korporat (impersonate, end-to-end, qualified, breakdown, social proof) dan "naik signifikan" di konten yang dibaca pemilik usaha kecil | tak ada daftar bahasa audiens; pemeriksa slop tidak memuatnya | Scriptwriter, Designer (kini ditolak kode: AUDIENCE_TELLS; skill `bahasa-audiens`) |
+| L14 | 20 Nov 2026 | Judul "7 Kesalahan" hanya menyajikan 3 (MC-002); sumber bukti "Contoh ... (fiktif)" tampil di slide (MC-004) | tak ada pemeriksa janji angka dan sumber bukti | Designer (kini ditolak kode) |
+| L15 | 20 Nov 2026 | Berita (ransomware FBI, vendor IT bocor) ditarik paksa ke jualan landing page/audit tanpa hubungan jujur (MC-011, 012, 013) | aturan jembatan "Inilah pentingnya" diterapkan mekanis | Manager, Scriptwriter |
+| L16 | 20 Nov 2026 | Ajakan follow/like/komen seragam di hampir semua konten; "Anda" dan "kamu" bercampur | kalimat template; tak ada aturan sapaan | Scriptwriter (kini: pemeriksa sapaan campur + larangan frasa seragam) |
+| L17 | 20 Nov 2026 | Penolakan kode atas keluaran agen tidak tercatat, sehingga kesalahan sama terulang | tak ada catatan kegagalan | (kini otomatis: failure-log.jsonl lalu reports/megaclass/KEGAGALAN-AGEN.md, dibaca agen tiap tahap) |
 
 ## LARANGAN per peran
 ### Manager
@@ -36,9 +42,17 @@ Standar: kita agensi konten bersungguhan. Hasil yang "lolos kode" tetapi tidak l
 - Dilarang link, nomor WhatsApp, atau keyword CTA di caption (L6).
 - Dilarang kalimat generik yang bisa dipakai siapa saja ("data itu penting"); pakai kasus konkret yang terasa oleh pemilik usaha kecil.
 
+- Dilarang istilah Inggris/korporat dan hasil kabur tanpa angka; baca skill `bahasa-audiens` dan `reports/megaclass/KEGAGALAN-AGEN.md` sebelum menulis (L13, L16, L17).
+- Dilarang menarik berita ke jualan tanpa satu kalimat hubungan yang jujur bagi audiens; bila tak ada, tulis edukasi murni (L15).
+- Dilarang sapaan campur "Anda"/"kamu" (pakai "kamu") dan ajakan follow/like/komen yang seragam; beri alasan khusus konten itu (L16).
+
 ### Designer (carousel dan desain tunggal)
 - Dilarang slide yang semuanya templat sama berurutan; pakai ritme (hook besar, bukti, daftar, penutup).
 - Dilarang teks terpotong atau kontras rendah; dilarang menulis nomor WhatsApp atau URL (kode yang memasang).
+
+- Dilarang judul bernomor yang tidak tuntas ("7 Kesalahan" harus 7 butir) dan sumber bukti "fiktif/contoh"; tidak ada bukti nyata = tidak ada slide bukti (L14).
+- Dilarang poster berjudul label topik; judul = masalah/hasil dari hook brief (L12). Dilarang tiga slide berturut-turut dengan bentuk sama.
+- Jalankan audit mandiri skill `anti-slop-design` dan `bahasa-audiens` sebelum menyerahkan (L12, L13).
 
 ### Video Editor
 - Dilarang memilih semua kartu B-roll dari jenis yang sama atau shot yang sama berurutan; gunakan variasi `kartu`, `angka`, `daftar`, `pertanyaan` dan ritme potong tiap 2 sampai 4 detik (L5).

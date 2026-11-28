@@ -50,10 +50,11 @@ function freeThumbs() { for (const u of thumbUrls.splice(0)) URL.revokeObjectURL
 // Unduh SATU gambar per slide (bukan gabungan): tiap berkas diunduh terpisah dengan jeda singkat agar browser tidak memblokir.
 async function downloadAll(slides) { for (const s of slides) { const a = document.createElement('a'); a.href = dlUrl(s.image); a.download = ''; document.body.append(a); a.click(); a.remove(); await new Promise((r) => setTimeout(r, 450)); } }
 const TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['manager', '🧭 Manager'], ['researcher', '🔎 Researcher'], ['verifier', '🛡️ Verifier'], ['copywriter', '✍️ Copywriter'], ['designer', '🎨 Designer'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['komentar', '💬 Komentar'], ['megaclass', '🏢 Mega Class'], ['otonom', '🤖 Otonom'], ['token', '🔢 Token']];
+const MARKETING_TABS = TABS;
 
 // Tab yang memakai dokumen produksi (besar); 'Semua Konten', Publikasi, dan Otonom hanya butuh papan/status ringan.
 const NEEDS_PROD = (tab) => !['all', 'publikasi', 'otonom', 'token', 'komentar', 'megaclass'].includes(tab);
-const st = { mode: 'edu', megaId: null, prod: null, rev: '', tab: 'all', data: null, slide: 0, sig: '', board: [] };
+const st = { mode: 'edu', megaId: null, prod: null, rev: '', tab: 'all', data: null, slide: 0, sig: '', board: [], marketing: null, marketingAt: 0 };
 const sel = h('select', { id: 'tvProd', 'aria-label': 'Pilih produksi', onchange: () => { st.prod = sel.value; st.rev = ''; st.slide = 0; load(true); } });
 const revSel = h('select', { id: 'tvRev', 'aria-label': 'Pilih versi', hidden: true, onchange: () => { st.rev = revSel.value; st.slide = 0; load(true); } });
 const chip = h('span', { class: 'tv-chip' });
@@ -61,7 +62,7 @@ const main = h('main', { id: 'tvMain' });
 const stages = h('footer', { id: 'tvStages' });
 const retryBar = h('div', { class: 'tv-retry', hidden: true, role: 'status' });
 const tabs = h('nav', { class: 'tv-tabs', role: 'tablist' });
-function setTabList(list) { setKids(tabs, list.map(([k, l]) => h('button', { type: 'button', role: 'tab', 'data-tab': k, onclick: () => { st.tab = k; render(); if (st.mode === 'mega') loadMegaContent(); else if (NEEDS_PROD(k)) load(false); } }, l))); }
+function setTabList(list) { setKids(tabs, list.map(([k, l]) => h('button', { type: 'button', role: 'tab', 'data-tab': k, onclick: () => { st.tab = k; render(); if (st.mode === 'marketing') loadMarketing(true); else if (st.mode === 'mega') { if (k === 'token') loadUsage(); else loadMegaContent(); } else if (k === 'token') loadUsage(); else if (NEEDS_PROD(k)) load(false); } }, l))); }
 setTabList(TABS);
 let titleEl;
 const overlay = h('div', { id: 'tv', hidden: true, role: 'dialog', 'aria-label': 'Dashboard Papan Tayang' },
@@ -75,10 +76,13 @@ document.querySelector('#bar .ctl')?.prepend(tvBtn);
 let focusRoom = 'all';
 addEventListener('office:focus', (e) => { focusRoom = e.detail?.room ?? 'all'; });
 function open(room) {
-  const mega = (room ?? focusRoom) === 'mega';
-  if (mega !== (st.mode === 'mega')) { st.mode = mega ? 'mega' : 'edu'; st.tab = 'all'; setTabList(mega ? MEGA_TABS : TABS); sel.replaceChildren(); st.prod = null; st.sig = ''; }
-  revSel.hidden = true; chip.textContent = ''; titleEl.textContent = mega ? '📺 PAPAN TAYANG · MEGA CLASS' : '📺 PAPAN TAYANG';
-  overlay.hidden = false; retryBar.hidden = true; load(true); if (!mega) loadBlocked();
+  const roomId = room ?? focusRoom;
+  const nextMode = roomId === 'mega' ? 'mega' : roomId === 'marketing' ? 'marketing' : 'edu';
+  const mega = nextMode === 'mega';
+  if (nextMode !== st.mode) { st.mode = nextMode; st.tab = 'all'; st.data = null; st.usage = null; st.usageAt = 0; st.marketing = null; st.marketingAt = 0; st.offline = false; setTabList(mega ? MEGA_TABS : nextMode === 'marketing' ? MARKETING_TABS : TABS); sel.replaceChildren(); st.prod = null; st.sig = ''; }
+  sel.hidden = nextMode === 'marketing'; revSel.hidden = true; chip.textContent = ''; titleEl.textContent = mega ? '📺 PAPAN TAYANG · MEGA CLASS' : '📺 PAPAN TAYANG';
+  if (nextMode === 'marketing') titleEl.textContent = '📺 PAPAN TAYANG · MARKETING';
+  overlay.hidden = false; retryBar.hidden = true; load(true); if (nextMode === 'edu') loadBlocked();
 }
 function close() { overlay.hidden = true; main.replaceChildren(); stages.replaceChildren(); st.sig = ''; st.bsig = ''; freeThumbs(); } // melepas gambar terdekode dari memori
 addEventListener('office:select', (e) => { if (e.detail?.type === 'board') open(e.detail.room ?? 'edu'); });
@@ -91,6 +95,7 @@ overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); })
 setInterval(() => { if (!overlay.hidden && !document.hidden && st.mode !== 'mega') load(false); }, 15000);
 
 async function load(force) {
+  if (st.mode === 'marketing') { await loadMarketing(force); return; }
   if (st.mode === 'mega') { await loadMega(force); return; }
   let board = { items: [] };
   // Server tidak terjangkau/lambat: pakai daftar terakhir yang baik (memori halaman, lalu penyimpanan browser) supaya riwayat tidak hilang dari TV.
@@ -121,6 +126,14 @@ async function load(force) {
   if (vs.length >= 2) { setKids(revSel, ...vs.map((v) => h('option', { value: String(v.rev) }, v.label))); revSel.value = String(st.data.revision); }
   render();
 }
+async function loadMarketing(force = false) {
+  if (st.tab === 'token') { await loadUsage(); renderMarketing(); return; }
+  if (!force && st.marketingAt && Date.now() - st.marketingAt < 8000) { renderMarketing(); return; }
+  st.marketingAt = Date.now();
+  try { st.marketing = await jget('/api/inspect/division-summary?division=marketing'); }
+  catch { st.marketing = { error: true }; }
+  renderMarketing();
+}
 
 const tgl = (iso) => { const t = typeof iso === 'number' ? iso : Date.parse(iso ?? ''); return Number.isFinite(t) ? new Date(t).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace('.', ':') : 'tanggal tidak diketahui'; };
 const hhmm = (ms) => new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
@@ -132,11 +145,12 @@ const go = (d) => { const n = st.data?.slides?.length ?? 0; if (!n) return; st.s
 // LIVE: titik berdenyut lewat CSS; daftar platform dari posted.json (ditulis Admin Publikasi), bukan dikarang.
 const statusText = (s) => (s?.key === 'live' ? `● LIVE · ${(s.platforms ?? []).join(' + ')}` : s?.key === 'tidak_pasti' ? `⚠ POSTING TIDAK PASTI · ${(s.unsure ?? []).join(' + ')}` : (s?.label ?? ''));
 function render() {
+  if (st.mode === 'marketing') { chip.textContent = ''; stages.replaceChildren(); renderMarketing(); return; }
+  if (st.mode === 'mega') { renderMega(); return; }
   for (const b of tabs.children) b.classList.toggle('on', b.dataset.tab === st.tab);
   const d = st.data;
   chip.textContent = statusText(d?.status); chip.className = `tv-chip ${d?.status?.tone ?? ''}`;
   setKids(stages, ...(d?.stages ?? []).map((s) => h('div', { class: `stg ${s.state}`, title: s.label }, h('span', { class: 'dot' }), h('b', {}, s.agent), h('small', {}, s.state === 'done' && s.doneAt ? `selesai ${hhmm(s.doneAt)}` : s.state === 'running' ? 'sedang bekerja' : s.state === 'hold' ? 'menunggu gambar asli' : s.state === 'blocked' ? 'perlu keputusan' : s.label))));
-  if (st.mode === 'mega') { renderMega(); return; }
   if (st.tab === 'all') { setKids(main, allContents()); return; }
   if (st.tab === 'publikasi') { setKids(main, publikasi()); loadPub(); return; }
   if (st.tab === 'otonom') { setKids(main, otonom()); loadAuto(); return; }
@@ -243,7 +257,7 @@ async function loadMega(force) {
   if (!force && main.querySelector('input:focus, select:focus')) return;
   st.megaAt = Date.now();
   try { st.mega = await jget('/api/inspect/megaclass'); st.megaOwner = await jget('/api/owner/info').catch(() => null); } catch { st.mega = { error: true }; }
-  if (st.mode === 'mega' && !overlay.hidden) { syncMegaSelect(); if (!['megaclass', 'all', 'live'].includes(st.tab)) await loadMegaContent(); renderMega(); }
+  if (st.mode === 'mega' && !overlay.hidden) { syncMegaSelect(); if (!['megaclass', 'all', 'live', 'token'].includes(st.tab)) await loadMegaContent(); renderMega(); }
   else if (st.tab === 'megaclass' && !overlay.hidden) setKids(main, megaclass());
 }
 function syncMegaSelect() {
@@ -258,7 +272,14 @@ async function loadMegaContent() {
   renderMega();
 }
 function renderMega() {
+  if (st.tab === 'token') { setKids(main, tokenTab()); loadUsage(); return; }
   for (const b of tabs.children) b.classList.toggle('on', b.dataset.tab === st.tab);
+  // Data konten tidak berubah: jangan bangun ulang (video yang sedang diputar, layar penuh, dan isian PIN tetap utuh).
+  const perContent = st.tab === 'show' || Boolean(MEGA_VIEWS[st.tab]);
+  const sig = perContent && st.megaContent ? JSON.stringify([st.tab, st.megaId, st.slide, st.megaContent, st.megaOwner, (st.mega?.queue ?? []).find((x) => x.id === st.megaId)]) : '';
+  if (sig && sig === st.megaSig && main.firstElementChild === st.megaNode) return;
+  st.megaSig = sig;
+  queueMicrotask(() => { st.megaNode = main.firstElementChild; });
   chip.textContent = ''; chip.className = 'tv-chip'; setKids(stages, st.tab === 'show' ? stageBar(st.megaContent) : []);
   const mctx = { thumbImg, owner: st.megaOwner, post: megaPost, reload: () => loadMega(true), slide: st.slide, setSlide: (n) => { st.slide = n; renderMega(); } };
   if (st.tab === 'show') {
@@ -282,11 +303,41 @@ setInterval(() => { if (!overlay.hidden && st.mode === 'mega') { st.megaAt = 0; 
 async function loadMegaLive() { try { st.megaLive = await jget('/api/inspect/megalive'); } catch { st.megaLive = { error: 'Tidak bisa memuat status live (Paperclip mati?)' }; } if (!overlay.hidden && st.mode === 'mega' && st.tab === 'live') renderMega(); }
 setInterval(() => { if (!overlay.hidden && st.mode === 'mega' && st.tab === 'live' && !document.hidden) loadMegaLive(); }, 4000);
 
+function renderMarketing() {
+  if (st.tab === 'token') { setKids(main, tokenTab()); if (!st.usage || st.usageDivision !== 'marketing') loadUsage(); return; }
+  if (!st.marketing) { setKids(main, empty('Memuat status agent Marketing…')); return; }
+  if (st.marketing.error) { setKids(main, empty('Tidak bisa memuat status agent Marketing dari company yang benar.')); return; }
+  const all = st.marketing.agents ?? [];
+  const rolePattern = {
+    manager: /manager/i, researcher: /research|prospect|lead.?finder/i, verifier: /verif|qa|quality/i,
+    copywriter: /copy|writer|content/i, designer: /design|creative/i,
+    publikasi: /publish|outreach|email|whats.?app|sales/i,
+  }[st.tab];
+  const agents = st.tab === 'all' ? all : st.tab === 'show' ? all.filter((a) => a.working) : rolePattern ? all.filter((a) => rolePattern.test(`${a.name} ${a.role ?? ''} ${a.title ?? ''}`)) : [];
+  if (!agents.length) {
+    const msg = ['komentar', 'megaclass', 'otonom'].includes(st.tab)
+      ? 'Tab ini khusus EdukasiAI dan tidak tersedia sebagai laporan Marketing.'
+      : `Belum ada agent Marketing yang cocok untuk tab ${st.tab}.`;
+    setKids(main, empty(msg)); return;
+  }
+  const stateLabel = (s) => ({ running: 'Sedang bekerja', queued: 'Antrean', idle: 'Siap', paused: 'Dijeda', disabled: 'Nonaktif', error: 'Perlu perhatian', succeeded: 'Berhasil', failed: 'Gagal', cancelled: 'Dibatalkan', timed_out: 'Waktu habis' }[s] ?? s ?? 'Status tidak tersedia');
+  setKids(main, st.offline ? h('div', { class: 'tv-warn' }, '⚠ Hub tidak terjangkau; status agent yang ditampilkan mungkin belum terbaru.') : null,
+    h('p', { class: 'sub' }, `${st.marketing.company} · ${agents.length} agent ditampilkan · pembaruan ${tgl(st.marketing.generatedAt)}`),
+    h('div', { class: 'tv-grid' }, agents.map((a) => card(
+      h('div', { class: 'row' }, h('span', { class: `pill ${a.working ? 'run' : a.status === 'paused' ? 'warn' : 'ok'}` }, stateLabel(a.working?.status ?? a.status)), h('b', {}, a.name)),
+      h('p', { class: 'sub' }, [a.title, a.adapterType, a.model].filter(Boolean).join(' · ')),
+      a.issue ? h('p', {}, h('b', {}, a.issue.identifier ?? 'Tugas'), ` · ${a.issue.title}`, h('span', { class: 'sub' }, ` (${a.issue.status})`)) : h('p', { class: 'sub' }, 'Tidak ada tugas aktif.'),
+      a.latestRun ? h('p', { class: 'sub' }, `Run terakhir: ${stateLabel(a.latestRun.status)} · ${tgl(a.latestRun.startedAt)}${a.latestRun.error ? ` · ${String(a.latestRun.error).slice(0, 110)}` : ''}`) : h('p', { class: 'sub' }, 'Belum ada run tercatat.'),
+    ))));
+}
+
 // Tab Token: pemakaian token SEMUA divisi sejak run pertama (dihitung kode dari data run Paperclip), plus temuan pemborosan berbasis bukti. Baca-saja.
 async function loadUsage() {
-  if (st.usageAt && Date.now() - st.usageAt < 20000) return;
+  const division = st.mode === 'mega' ? 'mega' : st.mode === 'marketing' ? 'marketing' : 'edukasiai';
+  if (st.usageAt && st.usageDivision === division && Date.now() - st.usageAt < 20000) return;
   st.usageAt = Date.now();
-  try { st.usage = await jget(`/api/inspect/usage?period=${st.usePeriod ?? 'hari'}&range=${st.useRange ?? '30'}`); } catch { st.usage = { error: true }; }
+  st.usageDivision = division;
+  try { st.usage = await jget(`/api/inspect/usage?period=${st.usePeriod ?? 'hari'}&range=${st.useRange ?? '30'}&division=${division}`); } catch { st.usage = { error: true }; }
   if (st.tab === 'token' && !overlay.hidden) setKids(main, tokenTab());
 }
 const nf = (n) => Math.round(n ?? 0).toLocaleString('id-ID');
@@ -444,7 +495,7 @@ function qa(d) {
 // Konten terblokir (merah): satu tombol konfirmasi untuk mengulang semuanya. Hanya mengantrekan retry (aman, tanpa PIN); orkestrator menerapkannya saat ada slot.
 let retrySkip = ''; let leaveNote = '';
 async function loadBlocked() {
-  if (st.mode === 'mega') { retryBar.hidden = true; return; } // blokir EdukasiAI tidak ditampilkan di TV Mega Class
+  if (st.mode !== 'edu') { retryBar.hidden = true; return; } // blokir EdukasiAI hanya tampil pada TV EdukasiAI
   let d = null; try { d = await jget('/api/owner/blocked'); } catch { /* owner belum aktif */ }
   const todo = (d?.blocked ?? []).filter((b) => !b.queued); const waiting = (d?.blocked ?? []).filter((b) => b.queued);
   const sig = todo.map((b) => b.identifier).join(',');

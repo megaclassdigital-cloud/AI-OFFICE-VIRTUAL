@@ -1,0 +1,11 @@
+﻿
+────────────────────────────────────────────────────────────
+  Headline: Vendor Website Jangan Menjawab 5 Pertanyaan Ini? Klien Langsung Cabut
+  Score:    50/100   Grade: D
+────────────────────────────────────────────────────────────
+  Power Words          [░░░░░░░░░░]   0/100  found: none
+  Emotional Trigger    [░░░░░░░░░░]   0/100  found: none
+  Numbers/Stats        [██████████] 100/100  found: ['5']
+  Length               [██████████] 100/100  10 words — optimal (6-12)
+  Specificity          [███░░░░░░░]  34/100  signals: ['contains number']
+  Clarity              [██████████] 100/100  No jargon detected

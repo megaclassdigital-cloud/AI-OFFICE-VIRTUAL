@@ -44,10 +44,10 @@ describe('pengajuan ke owner', () => {
 
 import { dedupeSumber } from '../scripts/megaclass/plan-core.mjs';
 describe('riwayat sumber: tidak boleh sama dengan konten sebelumnya/diblokir/dihapus', () => {
-  const it = (id, judul, url) => ({ id, sumber: [{ judul, url }] });
+  const mk = (id, judul, url) => ({ id, sumber: [{ judul, url }] }); // bukan 'it': menimpa it() milik vitest sehingga tes tidak terdaftar
   it('membuang butir baru yang memakai sumber dari riwayat, tetapi tidak membuang butir dirinya sendiri', () => {
     const used = { 'ukraine fbi arrest ransomware gang members': 'MC-013', 'https example com berita satu': 'MC-099' };
-    const r = dedupeSumber([it('MC-013', 'Ukraine, FBI arrest ransomware gang members', ''), it('MC-030', 'Ukraine FBI arrest ransomware gang members', ''), it('MC-031', 'Berita lain yang benar baru', 'https://example.com/lain')], used);
+    const r = dedupeSumber([mk('MC-013', 'Ukraine, FBI arrest ransomware gang members', ''), mk('MC-030', 'Ukraine FBI arrest ransomware gang members', ''), mk('MC-031', 'Berita lain yang benar baru', 'https://example.com/lain')], used);
     expect(r.dropped).toEqual(['MC-030']); expect(r.items.map((x) => x.id)).toEqual(['MC-013', 'MC-031']);
   });
 });

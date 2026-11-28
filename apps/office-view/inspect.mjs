@@ -1,6 +1,8 @@
 // inspect.mjs — READ-ONLY inspection endpoints for the Office View dock (agent "memory", approvals, produced files).
 // Only GET. Paperclip is read through GET as well. File access is confined to workspace/agent (no traversal), whitelisted extensions.
+import { createReadStream } from 'node:fs';
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { sendVideo } from './video-range.mjs';
 import path from 'node:path';
 import { activityTimeline } from './status.mjs';
 import { summarizeProduction, productionStatus, cleanTitle, applyLive } from './production.mjs';
@@ -484,7 +486,7 @@ export function createInspector({ base, outputRoot, cacheFile = null, stateFile 
         const abs = rdir && /^[A-Za-z0-9._-]+\.(mp4|webm)$/.test(vfile) ? path.join(rdir, vfile) : null;
         const st = abs ? await stat(abs).catch(() => null) : null;
         if (!st || !st.isFile() || st.size > 40 * 1024 * 1024) r = { status: 404, body: { error: 'video tidak ada' } };
-        else { sendBuffer(res, 200, /\.mp4$/i.test(abs) ? 'video/mp4' : 'video/webm', await readFile(abs)); return true; }
+        else { sendVideo(req, res, /\.mp4$/i.test(abs) ? 'video/mp4' : 'video/webm', st.size, (range) => createReadStream(abs, range)); return true; }
       }
       else if (p === '/api/inspect/usage') r = await usageView(q('period'), q('range'), q('division'));
       else if (p === '/api/inspect/issue') r = await issueView(q('id'));

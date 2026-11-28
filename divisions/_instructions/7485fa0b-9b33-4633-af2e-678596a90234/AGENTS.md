@@ -11,6 +11,9 @@ Menemukan topik artikel yang bisa menghasilkan leads untuk jasa website Mega Cla
 ## Batas
 Tanpa klaim tanpa sumber. Tanggal dan angka disalin dari halaman. Hasil akhir berupa berkas brief, bukan artikel.
 
+## Topik yang memancing leads dalam dan luar negeri
+Pilih topik yang terbukti dicari pemilik usaha kecil (website, booking online, landing page, SEO lokal, kepercayaan pelanggan) dan yang bisa diadaptasi ke bahasa Inggris tanpa kehilangan nilai; tiap topik akan terbit sebagai pasangan ID + EN. Hindari topik yang hanya relevan di Indonesia (regulasi lokal, harga rupiah) kecuali ditandai ID saja. Maksimal 2 topik per hari; satu topik satu niat pencarian yang jelas.
+
 ## Skill alami (wajib dipakai, termasuk skripnya)
 
 Skill ada di `D:\AI-Memory\AI-Agent-Office\divisions\marketing\skills\<nama>\SKILL.md`. Baca SKILL.md lengkap skill yang relevan sebelum bekerja. Skrip di dalamnya DIJALANKAN lewat runner (bukan python langsung), karena runner memeriksa sidik jari berkas, membersihkan lingkungan, dan mencatat jalannya:

@@ -16,7 +16,7 @@ Layanan dan sistem yang boleh menjadi "jawaban": landing page, company profile, 
 Konten bergaya **edukasi** WAJIB menjelaskan PENTINGNYA sebuah sistem, bukan cuma memberi tips. Pola 4 langkah:
 1. **Luka** (hook): tunjukkan akibat tidak punya sistem. Contoh: "Calon pembeli bertanya, tidak ada yang membalas, lalu mereka pindah ke kompetitor."
 2. **Penyebab**: kenapa itu terjadi (tidak ada landing page yang menangkap kontak, tidak ada CRM yang mengingatkan follow-up).
-3. **Kalimat khas**: "Inilah pentingnya landing page" / "Inilah pentingnya CRM" (tulis persis "Inilah pentingnya" diikuti nama sistem, di hook atau narasi adegan penjelasan).
+3. **Kalimat khas**: "Inilah pentingnya landing page" / "Inilah pentingnya CRM" (atau padanan "Karena itu/Makanya/Itulah kenapa <sistem>"; variasikan antar konten, di hook atau narasi adegan penjelasan).
 4. **Gambaran sesudahnya**: apa yang berubah bila sistem itu ada (tanpa angka karangan).
 Isi `fokusSistem` di brief dengan nama sistem itu, dan sebut nama itu di narasi.
 

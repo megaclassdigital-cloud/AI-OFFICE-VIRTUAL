@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ram-governor.mjs — proses ringan (tanpa LLM) yang menulis workspace/ram-governor.json tiap 10 dtk: divisi mana yang boleh MEMULAI tugas baru
-// menurut RAM bebas dan prioritas (marketing > mega > edukasiai). Dibaca turn.mjs (Mega/EdukasiAI) dan penggerak Marketing.
+// menurut RAM bebas dan prioritas (marketing > edukasiai > mega). Dibaca turn.mjs (Mega/EdukasiAI) dan penggerak Marketing.
 //   node scripts/ram-governor.mjs --watch   |   node scripts/ram-governor.mjs --once
 import fs from 'node:fs';
 import os from 'node:os';

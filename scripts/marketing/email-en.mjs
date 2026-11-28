@@ -18,7 +18,7 @@ export function validateEmailDraftEn(d, { suppression = [], existing = [], tahap
   if (/mega class digital/i.test(subject)) return { ok: false, alasan: 'subject must not contain the sender company name' };
   if (/\?/.test(subject)) return { ok: false, alasan: 'subject must not be a question' };
   if (/^(re|fwd?):/i.test(subject)) return { ok: false, alasan: 'subject must not fake a reply' };
-  const [lo, hi] = tahap === 2 ? [80, 600] : [250, 900];
+  const [lo, hi] = tahap === 2 ? [150, 600] : [280, 900];
   if (body.length < lo || body.length > hi) return { ok: false, alasan: `body must be ${lo}-${hi} characters` };
   if (/https?:\/\//i.test(body)) return { ok: false, alasan: 'no links in body (the code adds the signature)' };
   if (EN_SPAM.test(subject + ' ' + body)) return { ok: false, alasan: 'spam trigger word' };
@@ -29,6 +29,9 @@ export function validateEmailDraftEn(d, { suppression = [], existing = [], tahap
   if (!/mega class digital/i.test(body)) return { ok: false, alasan: 'body must mention Mega Class Digital' };
   if (!/(website|web design|landing page|booking|online store|software|seo|web app|ordering system)/i.test(body)) return { ok: false, alasan: 'body must say what is offered (website, booking system, SEO...)' };
   if ((body.match(/\?/g) ?? []).length !== 1) return { ok: false, alasan: 'exactly ONE clear question as the call to action' };
+  if (!/^(hello|good (morning|afternoon|day))\b/i.test(body)) return { ok: false, alasan: 'start with a greeting ("Hello,")' };
+  if (!/thank you/i.test(body)) return { ok: false, alasan: 'close with "Thank you for your time"' };
+  if (!/no problem|no worries|that is (completely |perfectly )?fine/i.test(body)) return { ok: false, alasan: 'leave room to decline ("If not, no problem at all.")' };
   if (tahap === 1 && !(d?.temuan && String(d.temuan).trim().length >= 20)) return { ok: false, alasan: 'specific finding required (min 20 chars)' };
   return { ok: true, alasan: null };
 }

@@ -15,7 +15,7 @@ describe('sessionState (hanya nama cookie dan kedaluwarsa)', () => {
     expect(sessionState('youtube', [], NOW).loggedIn).toBe(false);
   });
   it('profil terpisah per platform di dalam workspace (bukan Chrome harian)', () => {
-    expect(Object.keys(PLATFORMS).sort()).toEqual(['instagram', 'tiktok']);
+    expect(Object.keys(PLATFORMS).sort()).toEqual(['instagram', 'threads', 'tiktok']);
     expect(profileDirFor('instagram').split(String.fromCharCode(92)).join('/')).toMatch(/workspace\/browser-profile-social\/instagram$/);
     expect(profileDirFor('tiktok')).not.toBe(profileDirFor('instagram'));
   });
@@ -49,7 +49,7 @@ describe('jendela di luar layar untuk posting otomatis', () => {
 import { SEARCH_PROFILE, SOCIAL_PROFILE_ROOT } from '../scripts/autopost/social-login.mjs';
 describe('profil Chrome pencarian gambar (cara buka sama dengan publisher)', () => {
   it('profil dan port tersendiri; tanpa penanda otomatisasi; jendela di luar layar bila diminta', () => {
-    expect(SEARCH_PROFILE.port).toBe(9343);
+    expect(SEARCH_PROFILE.port).toBe(9340);
     expect(Object.values(PLATFORMS).map((p) => p.port)).not.toContain(SEARCH_PROFILE.port);
     expect(SEARCH_PROFILE.dir.startsWith(SOCIAL_PROFILE_ROOT)).toBe(true);
     const a = chromeArgs({ dir: SEARCH_PROFILE.dir, port: SEARCH_PROFILE.port, url: 'about:blank', headless: false, offscreen: true });

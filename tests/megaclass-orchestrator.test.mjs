@@ -101,15 +101,16 @@ describe('perencanaan oleh Manager', () => {
     let s = await orch.once(); expect(s.planning.phase).toBe('running'); const mgr = fp.last('Rencana konten'); expect(mgr.description).toMatch(/=== DATA/); expect(mgr.description).toMatch(new RegExp(`minggu ${week}`));
     const ids = planning.nextIds(items, 4);
     process.env.MEGA_SKIP_URL_CHECK = '1'; // URL contoh tidak dibuka lewat jaringan
-    const mk = (id, funnel, cta, style) => ({ id, week, platforms: ['tiktok'], funnel, segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', talent: 'cewek', style, cta, sistem: 'landing page', masalahAudiens: 'lead tidak ditindaklanjuti', tren: 'belum diriset', sumber: [{ judul: 'Berita uji', url: 'https://berita.example/' + id, terbit: new Date(Date.now() - 6 * 3600_000).toISOString() }], hypothesis: plan.hypothesis });
-    // draf buruk: 4 butir tanpa BOFU
-    writeFileSync(orch.DRAFT_FILE, JSON.stringify({ items: [mk(ids[0], 'tofu', 'follow', 'edukasi'), mk(ids[1], 'tofu', 'follow', 'edukasi'), mk(ids[2], 'mofu', 'simpan', 'bukti'), mk(ids[3], 'mofu', 'simpan', 'bukti')] }));
+    const mk = (id, funnel, cta, style) => ({ id, week, platforms: ['tiktok'], funnel, segment: 'umum', angle: 'sudut-uji-' + id.toLowerCase(), format: 'video-faceless', talent: 'cewek', style, cta, sistem: 'landing page', masalahAudiens: 'lead tidak ditindaklanjuti', tren: 'belum diriset', sumber: [{ judul: 'Berita uji nomor ' + id, url: 'https://berita.example/' + id, terbit: new Date(Date.now() - 6 * 3600_000).toISOString() }], hypothesis: plan.hypothesis });
+    // draf buruk: sumber basi (BOFU tanpa sumber kini dipromosikan otomatis oleh kode, jadi 'tanpa BOFU' bukan lagi alasan penolakan)
+    const basi = { judul: 'Berita basi', url: 'https://berita.example/basi', terbit: new Date(Date.now() - 400 * 3600_000).toISOString() };
+    writeFileSync(orch.DRAFT_FILE, JSON.stringify({ items: [{ ...mk(ids[0], 'tofu', 'follow', 'edukasi'), sumber: [basi] }, mk(ids[1], 'tofu', 'follow', 'edukasi'), mk(ids[2], 'mofu', 'simpan', 'bukti'), mk(ids[3], 'mofu', 'simpan', 'bukti')].slice(0, 2) }));
     mgr.status = 'in_review'; s = await orch.once();
-    const again = fp.last('Rencana konten'); expect(again.id).not.toBe(mgr.id); expect(again.description).toMatch(/minimal 1 konten BOFU/); expect(store.readPlan().filter((i) => i.status === 'rencana')).toHaveLength(0);
+    const again = fp.last('Rencana konten'); expect(again.id).not.toBe(mgr.id); expect(again.description).toMatch(/jam lalu|batas/); expect(store.readPlan().filter((i) => i.status === 'rencana')).toHaveLength(0);
     // draf sah
-    writeFileSync(orch.DRAFT_FILE, JSON.stringify({ notes: 'belum cukup data', items: [mk(ids[0], 'tofu', 'follow', 'edukasi'), mk(ids[1], 'tofu', 'follow', 'edukasi'), mk(ids[2], 'mofu', 'simpan', 'bukti'), mk(ids[3], 'bofu', 'wa', 'lead')] }));
+    writeFileSync(orch.DRAFT_FILE, JSON.stringify({ notes: 'belum cukup data', items: [mk(ids[0], 'tofu', 'follow', 'edukasi'), mk(ids[1], 'tofu', 'follow', 'edukasi'), mk(ids[2], 'mofu', 'simpan', 'bukti'), mk(ids[3], 'bofu', 'wa', 'lead')].filter((_, i) => i === 0 || i === 3) }));
     again.status = 'in_review'; s = await orch.once();
-    const queued = store.readPlan().filter((i) => i.status === 'rencana'); expect(queued.length).toBeGreaterThanOrEqual(2); expect(s.planning.phase).toBe('idle');
+    const queued = store.readPlan().filter((i) => i.status === 'rencana'); expect(queued.length).toBeGreaterThanOrEqual(1); expect(s.planning.phase).toBe('idle');
     expect(existsSync(orch.NOTES_FILE)).toBe(true);
   }, 60_000);
 });

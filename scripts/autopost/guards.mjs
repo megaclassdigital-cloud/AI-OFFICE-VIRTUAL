@@ -9,7 +9,7 @@ export const DEFAULT_AUTOPOST_SETTINGS = Object.freeze({
   cooldownHours: 3,                       // jeda antar posting per platform, dari posting terakhir
   autopostSince: null,                    // ISO; null = tidak ada konten yang boleh diposting otomatis
   retryAfterMinutes: 10,                  // jeda coba ulang setelah GAGAL SEBELUM terkirim (tidak pernah untuk tidak_pasti)
-  maxFailures: 3,                         // setelah sekian kegagalan, konten menunggu pemeriksaan owner
+  maxFailures: 3,                         // setelah sekian kegagalan dalam 6 jam, konten ditahan sampai jendela lewat
   // Kebijakan owner 24 Okt 2026: 1 posting per hari per platform (hari kalender WIB); konten yang ditandai URGEN (urgentContents) boleh jadi posting ke-2,
   // dengan jeda minimal urgentGapMinutes dari posting terakhir. Berita AI basi dalam ~48 jam; kualitas dan jam tinjau owner lebih penting daripada jumlah.
   urgentContents: [],                     // id konten yang ditandai urgen (mis. ["EDU-130"]); lihat scripts/autopost/urgent.mjs
@@ -39,10 +39,12 @@ export function ledgerBlocks(ledger, content, platform) {
  * Kegagalan LIVE sebelum terkirim untuk konten x platform yang masih dihitung. Catatan status "direset" (ditulis setelah penyebabnya diperbaiki dan dibuktikan) menghapus hitungan
  * kegagalan SEBELUMNYA dari jatah (maxFailures), tanpa menghapus bukti kegagalannya dari ledger.
  */
-export function liveFailures(ledger, content, platform) {
+export const FAIL_WINDOW_MS = 6 * 3_600_000; // keputusan owner 27 Nov: gagal karena perangkat/jaringan tidak boleh membuat konten approved hangus; jatah pulih setelah 6 jam
+export function liveFailures(ledger, content, platform, nowMs = null) {
   const mine = (ledger ?? []).filter((e) => e.mode === 'live' && e.content === content && e.platform === platform);
   const lastReset = Math.max(0, ...mine.filter((e) => e.status === 'direset').map((e) => Date.parse(e.at) || 0));
-  return mine.filter((e) => e.status === 'gagal' && (Date.parse(e.at) || 0) > lastReset);
+  const since = Math.max(lastReset, nowMs === null ? 0 : nowMs - FAIL_WINDOW_MS);
+  return mine.filter((e) => e.status === 'gagal' && (Date.parse(e.at) || 0) > since);
 }
 
 /** Jeda (menit) antar posting untuk satu platform: minGapMinutes platform bila ada, selain itu cooldownHours global. */
@@ -93,8 +95,8 @@ export function canPostLive({ settings, platform, ledger, content, approval, now
   else if (approval.hashMatches !== true) reasons.push('isi konten berubah setelah approval (hash tidak cocok)');
   const dup = ledgerBlocks(ledger, content, platform);
   if (dup) reasons.push(`sudah tercatat ${dup.status} pada ${dup.at} (tidak dikirim ulang${dup.status === 'tidak_pasti' ? '; owner perlu memeriksa hasilnya' : ''})`);
-  const fails = liveFailures(ledger, content, platform);
-  if (fails.length >= s.maxFailures) reasons.push(`gagal ${fails.length}x sebelum terkirim; butuh pemeriksaan owner`);
+  const fails = liveFailures(ledger, content, platform, nowMs);
+  if (fails.length >= s.maxFailures) reasons.push(`gagal ${fails.length}x sebelum terkirim; dicoba lagi otomatis ${formatRemaining(Math.min(...fails.map((e) => Date.parse(e.at))) + FAIL_WINDOW_MS - nowMs)} lagi`);
   else if (fails.length) {
     const wait = Math.max(...fails.map((e) => Date.parse(e.at))) + s.retryAfterMinutes * 60_000 - nowMs;
     if (wait > 0) reasons.push(`menunggu coba ulang setelah gagal (sisa ${formatRemaining(wait)})`);

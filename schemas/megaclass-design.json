@@ -4,34 +4,130 @@
   "title": "Rancangan visual satu konten Mega Class Digital",
   "description": "Ditulis Designer (LLM, keluaran terstruktur) dari megaclass-brief. Hanya pilihan template, isi slot, penekanan, ikon, warna. Tata letak dan render dikerjakan KODE (scripts/megaclass/render.mjs). Batas karakter dan aturan lain diperiksa scripts/megaclass/checks.mjs terhadap brand/templates.json.",
   "type": "object",
-  "required": ["id", "format", "colorVariant", "slides"],
+  "required": [
+    "id",
+    "format",
+    "colorVariant",
+    "slides"
+  ],
   "additionalProperties": false,
   "properties": {
-    "id": { "type": "string", "pattern": "^MC-[0-9]{3,4}$" },
-    "format": { "type": "string", "enum": ["video-faceless", "single-design", "carousel"] },
-    "colorVariant": { "type": "string", "enum": ["terang", "terang-navy", "gelap", "biru", "cyan"] },
+    "id": {
+      "type": "string",
+      "pattern": "^MC-[0-9]{3,4}$"
+    },
+    "format": {
+      "type": "string",
+      "enum": [
+        "video-faceless",
+        "single-design",
+        "carousel"
+      ]
+    },
+    "colorVariant": {
+      "type": "string",
+      "enum": [
+        "terang",
+        "terang-navy",
+        "gelap",
+        "biru",
+        "cyan"
+      ]
+    },
     "slides": {
-      "type": "array", "minItems": 1, "maxItems": 10,
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
       "items": {
-        "type": "object", "required": ["template", "slots"], "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "template",
+          "slots"
+        ],
+        "additionalProperties": false,
         "properties": {
-          "template": { "type": "string", "enum": ["hook", "statement", "list", "steps", "proof", "cta"] },
+          "template": {
+            "type": "string",
+            "enum": [
+              "hook",
+              "statement",
+              "list",
+              "steps",
+              "proof",
+              "cta",
+              "poster"
+            ]
+          },
           "slots": {
-            "type": "object", "additionalProperties": false,
+            "type": "object",
+            "additionalProperties": false,
             "properties": {
-              "kicker": { "type": "string", "maxLength": 100 },
-              "title": { "type": "string", "maxLength": 200 },
-              "body": { "type": "string", "maxLength": 400 },
-              "source": { "type": "string", "maxLength": 100 },
-              "items": { "type": "array", "maxItems": 6, "items": { "type": "string", "maxLength": 200 } }
+              "kicker": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "body": {
+                "type": "string",
+                "maxLength": 400
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "items": {
+                "type": "array",
+                "maxItems": 6,
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "badge": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "offer": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "layout": {
+                "type": "string",
+                "maxLength": 20
+              },
+              "hero": {
+                "type": "string",
+                "maxLength": 20
+              }
             }
           },
-          "emphasis": { "type": "array", "maxItems": 4, "items": { "type": "string", "minLength": 1, "maxLength": 40 } },
-          "icon": { "type": "string", "maxLength": 30 },
-          "seconds": { "type": "number", "minimum": 1, "maximum": 20 }
+          "emphasis": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          "icon": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 20
+          }
         }
       }
     },
-    "notes": { "type": "string", "maxLength": 500 }
+    "notes": {
+      "type": "string",
+      "maxLength": 500
+    }
   }
 }

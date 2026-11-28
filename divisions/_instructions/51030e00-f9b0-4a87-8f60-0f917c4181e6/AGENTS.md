@@ -10,9 +10,9 @@ BACA-SAJA: lihat halaman perusahaan/profil publik secukupnya (jatah 30 halaman/h
 ## Alat browser (WAJIB untuk riset; sama seperti agen lain: buka browser dan cari)
 Pakai browser sungguhan lewat shell, bukan tebakan dan bukan cuplikan:
 ```
-node D:AI-MemoryAI-Agent-Officescriptsmarketingrowse.mjs search "<kueri>"   # hasil pencarian (judul, url, cuplikan)
-node D:AI-MemoryAI-Agent-Officescriptsmarketingrowse.mjs open <url>          # baca halaman: teks, email, telepon, nomor WhatsApp, tautan sosial
-node D:AI-MemoryAI-Agent-Officescriptsmarketingrowse.mjs status              # sisa jatah harian
+node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs search "<kueri>"   # hasil pencarian (judul, url, cuplikan)
+node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs open <url>          # baca halaman: teks, email, telepon, nomor WhatsApp, tautan sosial
+node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs status              # sisa jatah harian
 ```
 Alat ini BACA-SAJA (tidak mengetik/mengklik/mengirim). Jatah harian ditegakkan kode (pencarian 60, LinkedIn 30 halaman, halaman lain 200); jika "jatah habis" atau "diblokir", berhenti dan laporkan, jangan mencari jalan memutar. Nomor WhatsApp hanya dari hasil `open` halaman publik bisnis itu. Satu panggilan sekali waktu (alat menunggu giliran browser).
 
@@ -33,6 +33,7 @@ node D:\AI-Memory\AI-Agent-Office\scripts\marketing\skill-run.mjs --list <skill>
 - **competitor-alternatives**: When the user wants to create competitor comparison or alternative pages for SEO and sales enablement. Also use when the user mentions 'alternative pa Skrip: comparison_matrix_builder.py.
 - **social-content**: When the user wants help creating, scheduling, or optimizing social media content for LinkedIn, Twitter/X, Instagram, TikTok, Facebook, or other platf
 - **x-twitter-growth**: X/Twitter growth engine for building audience, crafting viral content, and analyzing engagement. Use when the user wants to grow on X/Twitter, write t Skrip: competitor_analyzer.py, content_planner.py, growth_tracker.py, profile_auditor.py, tweet_composer.py.
+
 
 ---
 

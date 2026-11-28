@@ -53,7 +53,7 @@ Agen membaca hanya `SKILL.md` yang relevan per tugas (bukan semua), supaya hemat
 
 ## Divisi Marketing (17 Nov 2026)
 Divisi ini dipasang sebagai company Paperclip "Marketing Mega Class Digital" dengan 9 agen (`divisions/marketing/`): Marketing Manager; Researcher Artikel; Copywriter Artikel; Leads Analyst; CS WhatsApp; tim cold reach (Prospek Email Luar Negeri, Prospek LinkedIn, Prospek Maps dan WhatsApp) dan Konsolidator Prospek.
-- Definisi dihasilkan oleh `node scripts/marketing/gen-division.mjs` (daftar skill tiap agen diambil dari `skills/INDEX.json`), dipasang dengan `node scripts/install-division.mjs --division marketing`.
+- Definisi di `divisions/marketing/` disunting langsung, dipasang dengan `node scripts/install-division.mjs --division marketing`.
 - 56 skill terpasang LENGKAP dengan skripnya (59 skrip Python). Agen menjalankan skrip hanya lewat `node scripts/marketing/skill-run.mjs <skill> <skrip.py> [args]` (cek SHA-256, lingkungan bersih tanpa rahasia, batas waktu, log di `workspace/skill-runs/log.jsonl`). Bukti: `node scripts/marketing/skills-selftest.mjs` dan `tests/marketing-skills.test.mjs`.
 - Pasang ulang skill: `node scripts/marketing/install-skills.mjs` (idempoten; sumber vault + skill plugin bernama marketing).
 - Belum ada orkestrator otomatis untuk divisi ini: agen bekerja saat diberi issue (lewat Manager/Office View).

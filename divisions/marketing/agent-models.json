@@ -1,5 +1,5 @@
 {
-  "_catatan": "Rantai model divisi Marketing, urut prioritas, disalin dari pola Mega Class (lintas penyedia karena limit akun Claude memblokir semua entri Claude sekaligus). Dipakai scripts/manager-failover.mjs --division marketing --watch. Kunci Gemini memakai MEGA_GEMINI_API_KEY di .env (sama dengan Mega Class).",
+  "_catatan": "Rantai model divisi Marketing, urut prioritas, disalin dari pola Mega Class (lintas penyedia karena limit akun Claude memblokir semua entri Claude sekaligus). Dipakai scripts/manager-failover.mjs --division marketing --watch. Kunci Gemini memakai MEGA_GEMINI_API_KEY di .env (sama dengan Mega Class). 21 Nov 2026: OpenRouter ditambahkan sebagai cadangan lintas penyedia saat akun Claude kena limit; kunci MARKETING_OPENROUTER_API_KEY di .env.",
   "exclusiveProviders": [],
   "agents": {
     "Marketing Manager": [
@@ -26,6 +26,18 @@
         }
       },
       {
+        "id": "or-haiku",
+        "provider": "openrouter",
+        "label": "OpenRouter Claude Haiku 5.5 (cadangan limit Claude)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/anthropic/claude-haiku-5.5"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
+      },
+      {
         "id": "g35lite",
         "label": "Gemini 3.5 flash-lite",
         "adapterType": "opencode_local",
@@ -42,6 +54,18 @@
         "label": "ChatGPT (OAuth)",
         "adapterType": "codex_local",
         "adapterConfig": {}
+      },
+      {
+        "id": "or-deepseek",
+        "provider": "openrouter",
+        "label": "OpenRouter DeepSeek V4.1 flash (murah)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
       },
       {
         "id": "lightning",
@@ -65,6 +89,18 @@
         }
       },
       {
+        "id": "or-haiku",
+        "provider": "openrouter",
+        "label": "OpenRouter Claude Haiku 5.5 (cadangan limit Claude)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/anthropic/claude-haiku-5.5"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
+      },
+      {
         "id": "g35",
         "label": "Gemini 3.5 flash",
         "adapterType": "opencode_local",
@@ -100,6 +136,18 @@
         "adapterConfig": {
           "model": "opencode/deepseek-v4.1-flash-free"
         }
+      },
+      {
+        "id": "or-deepseek",
+        "provider": "openrouter",
+        "label": "OpenRouter DeepSeek V4.1 flash (murah)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
       }
     ],
     "Copywriter Artikel": [
@@ -115,6 +163,18 @@
         }
       },
       {
+        "id": "or-haiku",
+        "provider": "openrouter",
+        "label": "OpenRouter Claude Haiku 5.5 (cadangan limit Claude)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/anthropic/claude-haiku-5.5"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
+      },
+      {
         "id": "g35",
         "label": "Gemini 3.5 flash",
         "adapterType": "opencode_local",
@@ -150,6 +210,18 @@
         "adapterConfig": {
           "model": "opencode/deepseek-v4.1-flash-free"
         }
+      },
+      {
+        "id": "or-deepseek",
+        "provider": "openrouter",
+        "label": "OpenRouter DeepSeek V4.1 flash (murah)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
       }
     ],
     "Leads Analyst": [
@@ -165,6 +237,18 @@
         }
       },
       {
+        "id": "or-haiku",
+        "provider": "openrouter",
+        "label": "OpenRouter Claude Haiku 5.5 (cadangan limit Claude)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/anthropic/claude-haiku-5.5"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
+      },
+      {
         "id": "g35",
         "label": "Gemini 3.5 flash",
         "adapterType": "opencode_local",
@@ -200,6 +284,18 @@
         "adapterConfig": {
           "model": "opencode/deepseek-v4.1-flash-free"
         }
+      },
+      {
+        "id": "or-deepseek",
+        "provider": "openrouter",
+        "label": "OpenRouter DeepSeek V4.1 flash (murah)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
       }
     ],
     "CS WhatsApp": [
@@ -215,6 +311,18 @@
         }
       },
       {
+        "id": "or-haiku",
+        "provider": "openrouter",
+        "label": "OpenRouter Claude Haiku 5.5 (cadangan limit Claude)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/anthropic/claude-haiku-5.5"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
+      },
+      {
         "id": "g35",
         "label": "Gemini 3.5 flash",
         "adapterType": "opencode_local",
@@ -250,6 +358,18 @@
         "adapterConfig": {
           "model": "opencode/deepseek-v4.1-flash-free"
         }
+      },
+      {
+        "id": "or-deepseek",
+        "provider": "openrouter",
+        "label": "OpenRouter DeepSeek V4.1 flash (murah)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
       }
     ],
     "Prospek Email Luar Negeri": [
@@ -265,6 +385,18 @@
         }
       },
       {
+        "id": "or-haiku",
+        "provider": "openrouter",
+        "label": "OpenRouter Claude Haiku 5.5 (cadangan limit Claude)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/anthropic/claude-haiku-5.5"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
+      },
+      {
         "id": "g35",
         "label": "Gemini 3.5 flash",
         "adapterType": "opencode_local",
@@ -300,6 +432,18 @@
         "adapterConfig": {
           "model": "opencode/deepseek-v4.1-flash-free"
         }
+      },
+      {
+        "id": "or-deepseek",
+        "provider": "openrouter",
+        "label": "OpenRouter DeepSeek V4.1 flash (murah)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
       }
     ],
     "Prospek LinkedIn": [
@@ -315,6 +459,18 @@
         }
       },
       {
+        "id": "or-haiku",
+        "provider": "openrouter",
+        "label": "OpenRouter Claude Haiku 5.5 (cadangan limit Claude)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/anthropic/claude-haiku-5.5"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
+      },
+      {
         "id": "g35",
         "label": "Gemini 3.5 flash",
         "adapterType": "opencode_local",
@@ -350,6 +506,18 @@
         "adapterConfig": {
           "model": "opencode/deepseek-v4.1-flash-free"
         }
+      },
+      {
+        "id": "or-deepseek",
+        "provider": "openrouter",
+        "label": "OpenRouter DeepSeek V4.1 flash (murah)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
       }
     ],
     "Prospek Maps dan WhatsApp": [
@@ -365,6 +533,18 @@
         }
       },
       {
+        "id": "or-haiku",
+        "provider": "openrouter",
+        "label": "OpenRouter Claude Haiku 5.5 (cadangan limit Claude)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/anthropic/claude-haiku-5.5"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
+      },
+      {
         "id": "g35",
         "label": "Gemini 3.5 flash",
         "adapterType": "opencode_local",
@@ -400,6 +580,18 @@
         "adapterConfig": {
           "model": "opencode/deepseek-v4.1-flash-free"
         }
+      },
+      {
+        "id": "or-deepseek",
+        "provider": "openrouter",
+        "label": "OpenRouter DeepSeek V4.1 flash (murah)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
       }
     ],
     "Konsolidator Prospek": [
@@ -415,6 +607,18 @@
         }
       },
       {
+        "id": "or-haiku",
+        "provider": "openrouter",
+        "label": "OpenRouter Claude Haiku 5.5 (cadangan limit Claude)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/anthropic/claude-haiku-5.5"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
+      },
+      {
         "id": "g35",
         "label": "Gemini 3.5 flash",
         "adapterType": "opencode_local",
@@ -450,6 +654,18 @@
         "adapterConfig": {
           "model": "opencode/deepseek-v4.1-flash-free"
         }
+      },
+      {
+        "id": "or-deepseek",
+        "provider": "openrouter",
+        "label": "OpenRouter DeepSeek V4.1 flash (murah)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "openrouter/deepseek/deepseek-v4.1-flash"
+        },
+        "envFromDotenv": [
+          "OPENROUTER_API_KEY=MARKETING_OPENROUTER_API_KEY"
+        ]
       }
     ]
   }

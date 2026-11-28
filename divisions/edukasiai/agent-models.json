@@ -37,19 +37,22 @@
       },
       {
         "id": "gemini",
-        "label": "Gemini",
-        "adapterType": "gemini_local",
+        "label": "Gemini 3 flash-preview (opencode; gemini_local tidak didukung Hub, 25 Nov 2026)",
+        "adapterType": "opencode_local",
         "adapterConfig": {
-          "model": "auto",
-          "env": {
-            "GEMINI_MODEL": "gemini-3.7-flash",
-            "GEMINI_CLI_TRUST_WORKSPACE": "true",
-            "ACPX_GEMINI_ACP_STARTUP_TIMEOUT_MS": "120000"
-          }
+          "model": "google/gemini-3-flash-preview"
         },
         "envFromDotenv": [
-          "GEMINI_API_KEY"
+          "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
         ]
+      },
+      {
+        "id": "mimo",
+        "label": "opencode mimo-v2.6 (gratis, cadangan protokol Gemini)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "opencode/mimo-v2.6-flash-free"
+        }
       }
     ],
     "Researcher": [
@@ -117,6 +120,14 @@
         "envFromDotenv": [
           "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
         ]
+      },
+      {
+        "id": "mimo",
+        "label": "opencode mimo-v2.6 (gratis, cadangan protokol Gemini)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "opencode/mimo-v2.6-flash-free"
+        }
       }
     ],
     "Copywriter": [
@@ -163,6 +174,14 @@
         "envFromDotenv": [
           "GOOGLE_GENERATIVE_AI_API_KEY=GEMINI_API_KEY"
         ]
+      },
+      {
+        "id": "mimo",
+        "label": "opencode mimo-v2.6 (gratis, cadangan protokol Gemini)",
+        "adapterType": "opencode_local",
+        "adapterConfig": {
+          "model": "opencode/mimo-v2.6-flash-free"
+        }
       }
     ],
     "Designer": [

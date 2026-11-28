@@ -32,7 +32,8 @@ export function breakerShouldTrip(outcomes, fails) {
  * @returns {{ allow:boolean, code:string, reason:string, trip?:boolean, retryAtMs?:number|null, limit?:number }}
  * limit = berapa konten baru boleh dimulai pada putaran ini (0 bila tidak boleh).
  */
-export function decideStart({ settings, nowMs, bootMs, freeMemMB, awaitingOwner = 0, startedToday = 0, breakerUntilMs = null, outcomes = [], paused = false, capacity = null, turn = null }) {
+export const MIN_FREE_DISK_MB = 1024;
+export function decideStart({ settings, nowMs, bootMs, freeMemMB, freeDiskMB = null, awaitingOwner = 0, startedToday = 0, breakerUntilMs = null, outcomes = [], paused = false, capacity = null, turn = null }) {
   const s = mergeSettings(settings);
   if (!s.enabled) return { allow: false, code: 'dimatikan', reason: 'Mega Class otonom dimatikan owner (settings.enabled=false)' };
   if (paused) return { allow: false, code: 'dijeda', reason: 'Kantor dijeda owner' };
@@ -42,6 +43,7 @@ export function decideStart({ settings, nowMs, bootMs, freeMemMB, awaitingOwner 
   if (inQuietHours(nowMs, s.quietHours, s.utcOffsetMinutes)) return { allow: false, code: 'jam-tenang', reason: 'Jam tenang: tidak memulai konten baru' };
   const minMem = Math.max(250, s.minFreeMemMB); // lantai keras 250 MB: di bawah itu Paperclip dan agen ikut mati
   if (freeMemMB < minMem) return { allow: false, code: 'ram-sesak', reason: `RAM kosong ${Math.round(freeMemMB)} MB < ${minMem} MB (render 3D berat); menunggu lega` };
+  if (freeDiskMB != null && freeDiskMB < MIN_FREE_DISK_MB) return { allow: false, code: 'disk-sesak', reason: `Disk C: bebas ${Math.round(freeDiskMB)} MB < ${MIN_FREE_DISK_MB} MB; konten baru ditahan agar percobaan tidak terbuang (OB sedang/akan membersihkan)` };
   if (awaitingOwner >= s.maxAwaitingOwner) return { allow: false, code: 'menunggu-owner', reason: `${awaitingOwner} konten menunggu keputusan owner (batas ${s.maxAwaitingOwner}); jangan menumpuk` };
   const cg = capacityGate(capacity, s.capacity, { maxPerDay: s.maxPerDay });
   if (!cg.allow) return { allow: false, code: cg.code, reason: cg.reason, retryAtMs: cg.retryAtMs ?? null };

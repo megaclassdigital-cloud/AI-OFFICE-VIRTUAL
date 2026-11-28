@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { MEGACLASS_DIR } from './leads.mjs';
 import { readPlan, setPlanStatus } from './plan-store.mjs';
 import { loadConfig } from './checks.mjs';
-import { canPublish, latestDecision } from './publish-core.mjs';
+import { canPublish, latestDecision, recoverStale } from './publish-core.mjs';
 import { buildPackage, readDecisions, readLedger, writeLedger, readSettings, writeSettings, publishView } from './owner-gate.mjs';
 import { recordPosted } from './metrics.mjs';
 import { openSocialChrome, sessionState } from '../autopost/social-login.mjs';
@@ -59,12 +59,13 @@ export async function publishJob({ id, platform, dry = false }) {
     const st = sessionState(platform, await s.ctx.cookies());
     if (!st.loggedIn) throw new StepError('sesi', `sesi ${platform} tidak masuk (${st.reason}); jalankan social-login.mjs --brand megaclass --platform ${platform}`);
     const flow = flowFor(item, platform, dry);
-    const adapted = { slides: pkg.slides, video: pkg.video, caption: pkg.caption, captionFull: platform === 'threads' && pkg.captionThreads ? pkg.captionThreads : pkg.captionFull, hashtags: pkg.hashtags };
+    // Render video juga menyimpan frame slide-*.png; tanpa penyaringan ini Instagram memposting video sebagai carousel (MC-010).
+    const adapted = { slides: item.format === 'video-faceless' ? [] : pkg.slides, video: pkg.video, caption: pkg.caption, captionFull: platform === 'threads' && pkg.captionThreads ? pkg.captionThreads : pkg.captionFull, hashtags: pkg.hashtags };
     if (dry) { const r = await flow({ page: s.page, pkg: adapted, evidenceDir, log }); writeLedger([...ledger, { ...entry, status: 'dry_ok' }]); return { status: 'dry_ok', ...r }; }
     writeLedger([...ledger]); // (entri live ditulis tepat sebelum klik final)
     const r = await flow({ page: s.page, pkg: adapted, evidenceDir, log, onBeforeShare: async () => { writeLedger([...readLedger(), entry]); } });
     const cur = readLedger(); const idx = cur.findIndex((e) => e.content === id && e.platform === platform && e.at === at);
-    const final = { ...entry, status: r.status, reason: r.reason }; if (idx >= 0) cur[idx] = final; else cur.push(final); writeLedger(cur);
+    const final = { ...entry, status: r.status, reason: r.reason, ...(r.note ? { note: r.note } : {}) }; if (idx >= 0) cur[idx] = final; else cur.push(final); writeLedger(cur);
     if (r.status === 'diposting') { recordPosted({ content: id, platform, at, status: 'diposting', caption: pkg.captionFull }); setPlanStatus(id, 'tayang'); }
     return r;
   } catch (e) {
@@ -76,6 +77,8 @@ export async function publishJob({ id, platform, dry = false }) {
 }
 
 export async function once() {
+  const rec = recoverStale(readLedger(), Date.now());
+  if (rec.recovered) { writeLedger(rec.ledger); log(`pemulihan: ${rec.recovered} posting menggantung ditandai tidak_pasti (periksa akun)`); }
   const { job, blocked } = planPublication();
   if (!job) return { status: 'tidak-ada', blocked };
   log(`posting ${job.id} → ${job.platform}`);
@@ -90,7 +93,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (a.includes('--dry')) { const r = await publishJob({ id: g('--dry'), platform: g('--platform', 'tiktok'), dry: true }); console.log(JSON.stringify(r, null, 2)); process.exit(r.status === 'dry_ok' ? 0 : 1); }
   const watch = a.includes('--watch'); const ms = Number(g('--interval', 120)) * 1000;
   const lock = acquireLock(ROOT, 'megaclass-publisher'); if (!lock.ok) { console.error(`publisher Mega Class sudah berjalan (pid ${lock.pid})`); process.exit(1); }
-  const tick = async () => { try { const r = await once(); if (r.status !== 'tidak-ada') log(`hasil: ${r.status}${r.reasons ? ' — ' + r.reasons.join('; ') : ''}${r.error ? ' — ' + r.error : ''}`); const failed = r.status === 'gagal'; writeHeartbeat(ROOT, 'megaclass-publisher', { ok: !failed, ...(failed ? { error: r.error ?? 'Posting gagal' } : {}), lastStatus: r.status, intervalMs: ms }); } catch (e) { log('galat: ' + String(e.message ?? e).slice(0, 300)); writeHeartbeat(ROOT, 'megaclass-publisher', { ok: false, error: String(e.message ?? e).slice(0, 160), intervalMs: ms }); } };
+  let running = false; // satu posting bisa lebih lama dari interval: siklus tumpang tindih dulu menimpa catatan ledger
+  const tick = async () => { if (running) { writeHeartbeat(ROOT, 'megaclass-publisher', { ok: true, busy: 'posting', busyUntil: Date.now() + 8 * 60_000, intervalMs: ms }); return; } running = true; try { const r = await once(); if (r.status !== 'tidak-ada') log(`hasil: ${r.status}${r.reasons ? ' — ' + r.reasons.join('; ') : ''}${r.error ? ' — ' + r.error : ''}`); const failed = r.status === 'gagal'; writeHeartbeat(ROOT, 'megaclass-publisher', { ok: !failed, ...(failed ? { error: r.error ?? 'Posting gagal' } : {}), lastStatus: r.status, intervalMs: ms }); } catch (e) { log('galat: ' + String(e.message ?? e).slice(0, 300)); writeHeartbeat(ROOT, 'megaclass-publisher', { ok: false, error: String(e.message ?? e).slice(0, 160), intervalMs: ms }); } finally { running = false; } };
   if (!watch) { await tick(); releaseLock(lock.file); process.exit(0); }
   await tick(); setInterval(tick, ms); process.on('SIGINT', () => { releaseLock(lock.file); process.exit(0); });
 }

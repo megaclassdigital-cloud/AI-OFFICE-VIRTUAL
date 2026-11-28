@@ -154,6 +154,8 @@ export function makeAgentTools(ctx) {
         throw e;
       });
       if (!cur.report.passed && verdict.forcedByQuota !== true) throw new ToolError('cek deterministik gagal pada kondisi paket saat ini');
+      // Render basi TIDAK boleh diteruskan, juga saat jatah revisi habis: approval-nya akan terikat pada PNG lama dan kontennya tidak pernah bisa diposting (EDU-838).
+      if (cur.sealErrors.length) throw new ToolError(`render tidak sesuai isi paket sekarang: ${cur.sealErrors.slice(0, 3).join('; ')}; render ulang`);
       if (cur.contentHash.combined !== verdict.contentHash) throw new ToolError('isi paket berubah sejak QA lolos; ulangi QA');
       const sheet = await readFile(path.join(cur.renderDir, 'contact-sheet.png')).catch(() => null);
       if (!sheet) throw new ToolError('contact-sheet.png tidak ditemukan; render ulang');

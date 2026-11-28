@@ -8,7 +8,7 @@ import { readyCount, researchTask, validateDraft, needRewrite, rewriteTask, appl
 const hourOk = (now) => new Date(now.getTime() + 420 * 60000).getUTCHours() >= 5;
 import { pickCandidates, readDb } from './db-feed.mjs';
 
-export const LANE = Object.freeze({ minReady: 20, need: 5, maxRunsPerDay: 2, timeoutMin: 30, minFreeMB: 650 });
+export const LANE = Object.freeze({ minReady: 40, need: 10, maxRunsPerDay: 4, timeoutMin: 30, minFreeMB: 650 });
 export const KOTA = ['Tangerang', 'Jakarta Barat', 'Jakarta Selatan', 'Bekasi', 'Depok', 'Bandung', 'Surabaya', 'Semarang', 'Yogyakarta', 'Medan'];
 export const KATEGORI = ['klinik kecantikan dan skincare', 'restoran dan kafe', 'bengkel dan jasa otomotif', 'toko bahan bangunan dan furnitur', 'jasa les dan kursus', 'agen properti kecil', 'florist dan toko hadiah', 'jasa laundry dan kebersihan'];
 

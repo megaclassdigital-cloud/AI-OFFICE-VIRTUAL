@@ -20,9 +20,10 @@ describe('validasi rencana konten', () => {
   });
 
   it('lebih dari 4 konten dalam satu minggu = galat (posting tiap 2 hari, tidak menumpuk)', () => {
-    const r = validatePlan([...week('2026-W46'), item({ week: '2026-W46', funnel: 'mofu', cta: 'simpan' })]);
+    const r = validatePlan([...week('2026-W46'), item({ week: '2026-W46', funnel: 'mofu', cta: 'simpan' })], { ...DEFAULT_RULES, maxPerWeek: 4 });
     expect(r.ok).toBe(false); expect(r.errors.join()).toMatch(/2026-W46: 5 konten melebihi 4 slot posting/);
-    expect(validatePlan(week('2026-W46')).ok).toBe(true);
+    expect(validatePlan(week('2026-W46'), { ...DEFAULT_RULES, maxPerWeek: 4 }).ok).toBe(true);
+    expect(DEFAULT_RULES.maxPerWeek).toBe(2);
   });
 
   it('tanpa BOFU di sebuah minggu = galat (slot BOFU dijaga kode)', () => {
@@ -129,10 +130,11 @@ describe('penyimpan rencana', () => {
   it('rencana sah disimpan dan diringkas; yang melanggar aturan tidak menyentuh berkas', async () => {
     const { savePlan, readPlan, summarizePlan } = await import('../scripts/megaclass/plan-store.mjs');
     const f = path.join(mkdtempSync(path.join(tmpdir(), 'mc-plan-')), 'plan.json');
-    const ok = savePlan(week('2026-W47'), { file: f });
+    const rules = { ...DEFAULT_RULES, maxPerWeek: 4 };
+    const ok = savePlan(week('2026-W47'), { file: f, rules });
     expect(ok.saved).toBe(true); expect(readPlan(f)).toHaveLength(4);
     expect(summarizePlan(readPlan(f))['2026-W47']).toMatchObject({ total: 4, bofu: 1 });
-    const bad = savePlan([...week('2026-W48'), item({ week: '2026-W48' })], { file: f });
+    const bad = savePlan([...week('2026-W48'), item({ week: '2026-W48' })], { file: f, rules });
     expect(bad.saved).toBe(false); expect(bad.errors.join()).toMatch(/melebihi 4 slot/);
     expect(readPlan(f).every((x) => x.week === '2026-W47')).toBe(true); // berkas lama utuh
   });

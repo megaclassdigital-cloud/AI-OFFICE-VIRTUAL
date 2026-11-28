@@ -78,7 +78,7 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
     if (!uploadOpen) throw new StepError(step, 'dialog unggah tidak memuat tombol "Select from computer" (antarmuka berubah atau terlalu lambat)');
     await page.waitForTimeout(2000);
 
-    // Video (Reels, Mega Class): satu berkas MP4 menggantikan slide; Instagram menambah dialog info "video posts are now shared as reels" dan tidak butuh crop Original.
+    // Video (Reels, Mega Class): satu berkas MP4 menggantikan slide; Instagram menambah dialog info "video posts are now shared as reels" sebelum langkah crop.
     const isVideo = !pkg.slides?.length && !!pkg.video?.path;
     step = isVideo ? 'unggah video' : 'unggah slide';
     const chooserP = page.waitForEvent('filechooser', { timeout: 15000 });
@@ -92,9 +92,8 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
     await needButton(step, /^Next$/i, 'Next (setelah unggah)', isVideo ? 120000 : 30000);
     await shot('01-setelah-unggah');
 
-    // Instagram web memotong ke 1:1 secara bawaan (menghilangkan bagian bawah slide 4:5, termasuk footer). Pilih "Original" supaya slide tampil UTUH.
+    // Instagram web memotong ke 1:1 secara bawaan (menghilangkan bagian bawah slide 4:5, termasuk footer). Pilih "Original" supaya slide tampil UTUH. Berlaku juga untuk video: 9:16 terpotong persegi bila dibiarkan (terlihat pada dry-run MC-014, 27 Nov).
     step = 'crop Original';
-    if (!isVideo) {
     const cropBtn = page.locator(`${DIALOG} svg[aria-label="Select crop"]`);
     if (!(await cropBtn.count())) throw new StepError(step, 'tombol "Select crop" tidak ada (antarmuka berubah)');
     await click(cropBtn, 'Select crop'); await page.waitForTimeout(800);
@@ -102,7 +101,6 @@ export async function prepareInstagram({ page, pkg, evidenceDir, dryRun, log = (
     if (!(await original.count())) throw new StepError(step, 'pilihan "Original" tidak ada pada menu crop');
     await click(original, 'Original'); await page.waitForTimeout(1500);
     await shot('01b-crop-original');
-    }
 
     step = 'Next (potong)';
     await click(await needButton(step, /^Next$/i, 'Next'), 'Next'); await page.waitForTimeout(2000);

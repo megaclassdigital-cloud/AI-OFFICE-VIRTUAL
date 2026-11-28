@@ -36,15 +36,6 @@ export async function readGuidelines() {
   } catch { client = null; return []; }
 }
 
-export async function saveInterpretation({ id, kind, scope, summary }) {
-  try {
-    const s = await sb();
-    const { data, error } = await s.rpc('ai_interpret_guideline', { p_id: id, p_kind: kind, p_scope: scope, p_summary: summary });
-    if (error) throw new Error(error.message);
-    return data === true;
-  } catch { client = null; return false; }
-}
-
 export async function saveReply({ id, content, kind = null, scope = null, summary = null }) {
   try {
     const s = await sb();

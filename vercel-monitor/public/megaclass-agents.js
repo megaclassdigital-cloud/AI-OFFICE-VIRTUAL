@@ -16,7 +16,7 @@ const PHASE = { queued: 'antre', running: 'dikerjakan', rendering: 'dirender kod
 const STAGE_NAME = { scriptwriter: 'Scriptwriter', designer: 'Designer', 'video-editor': 'Video Editor', qa: 'QA' };
 const ST_TONE = { rencana: '', produksi: 'run', menunggu: 'ok', disetujui: 'ok', ditolak: 'warn', tayang: 'ok', dinilai: 'ok' };
 
-export const MEGA_TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['live', '🔴 Live'], ['manager', '🧭 Manager'], ['scriptwriter', '✍️ Scriptwriter'], ['designer', '🎨 Designer'], ['videoeditor', '🎬 Video Editor'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['megaclass', '🏢 Ringkasan']];
+export const MEGA_TABS = [['all', '📚 Semua Konten'], ['show', '🎞️ Tayangan'], ['live', '🔴 Live'], ['manager', '🧭 Manager'], ['scriptwriter', '✍️ Scriptwriter'], ['designer', '🎨 Designer'], ['videoeditor', '🎬 Video Editor'], ['qa', '✅ QA'], ['publikasi', '📣 Publikasi'], ['megaclass', '🏢 Ringkasan'], ['token', '🔢 Token']];
 
 function statusBar(c) {
   const j = c.job;
@@ -200,16 +200,26 @@ function decisionPanel(c, q, ctx) {
       : h('p', { class: 'sub' }, !q.ok ? 'Tombol nonaktif sampai paket layak.' : owner?.enabled ? 'Atur PIN owner dulu (panel keputusan di TV EdukasiAI).' : 'Tombol keputusan belum aktif: jalankan Office View dengan --enable-owner.'));
 }
 
+let player = null; // satu <video> per hasil render
+function videoPlayer(c) {
+  const key = `${c.id}|${c.render?.renderedAt ?? ''}`;
+  if (player?.key !== key) {
+    const first = c.render?.files?.[0];
+    player = { key, el: h('video', { class: 'tv-video', src: `/api/inspect/megavideo?id=${encodeURIComponent(c.id)}`, controls: true, playsinline: true, preload: 'metadata', poster: first ? img(c.id, first) : '' }) };
+  }
+  return player.el;
+}
+
 /** Tayangan satu konten: penampil slide/video di kiri, keputusan + isi di kanan (mirip tab 🎞️ Tayangan EdukasiAI). */
 export function contentShow(c, q, ctx) {
   const files = c.render?.files ?? [];
   const idx = Math.min(ctx.slide ?? 0, Math.max(0, files.length - 1));
   const nav = (d) => ctx.setSlide((idx + d + files.length) % files.length);
   const stage = c.video
-    ? h('div', { class: 'tv-viewer' }, h('video', { src: `/api/inspect/megavideo?id=${encodeURIComponent(c.id)}`, controls: true, preload: 'metadata', style: 'max-height:62vh;border-radius:12px' }))
+    ? h('div', { class: 'tv-viewer' }, videoPlayer(c))
     : files.length ? h('div', { class: 'tv-viewer' }, h('button', { type: 'button', class: 'nav', onclick: () => nav(-1), 'aria-label': 'Sebelumnya' }, '‹'), h('a', { href: img(c.id, files[idx]), target: '_blank', rel: 'noopener', title: 'Buka ukuran penuh' }, h('img', { src: img(c.id, files[idx]), alt: `Slide ${idx + 1}` })), h('button', { type: 'button', class: 'nav', onclick: () => nav(1), 'aria-label': 'Berikutnya' }, '›'))
       : h('div', { class: 'tv-empty' }, c.job?.phase === 'running' ? `Belum ada render: ${STAGE_NAME[c.job.stage] ?? 'agen'} sedang bekerja.` : 'Belum ada hasil render untuk konten ini.');
-  const thumbs = files.length > 1 ? h('div', { class: 'tv-thumbs' }, files.map((f, i) => h('button', { type: 'button', class: i === idx ? 'on' : '', onclick: () => ctx.setSlide(i) }, ctx.thumbImg(`megaclass/runs/${c.id}/render/${f}`, { alt: `Slide ${i + 1}` })))) : null;
+  const thumbs = !c.video && files.length > 1 ? h('div', { class: 'tv-thumbs' }, files.map((f, i) => h('button', { type: 'button', class: i === idx ? 'on' : '', onclick: () => ctx.setSlide(i) }, ctx.thumbImg(`megaclass/runs/${c.id}/render/${f}`, { alt: `Slide ${i + 1}` })))) : null;
   const b = c.brief; const sb = c.storyboard; const d = c.design; const qa = c.qa;
   const kpi = h('div', { class: 'tv-kpi' }, [['🎞️', files.length || (sb?.scenes?.length ?? 0), c.video ? 'file/adegan' : 'slide'], ['🔁', c.job?.qaLoops ?? 0, 'putaran QA'], ['✅', qa ? (qa.passed ? 'lolos' : 'ditolak') : '–', 'QA'], ['📣', (c.item?.platforms ?? []).length, 'platform']].map(([i, v, l]) => h('div', {}, h('b', {}, `${i} ${v}`), h('small', {}, l))));
   const side = h('div', { class: 'tv-side' },

@@ -44,3 +44,16 @@ describe('cold reach: laporan malam', () => {
     expect(renderNightlyReport(summarize([], '2026-11-20'))).toMatch(/Belum ada pesan terkirim/);
   });
 });
+
+describe('ledger fail dan hari libur', () => {
+  it('tipe fail dikenal, dihitung di ringkasan, dan skipDays menahan pengiriman', async () => {
+    const m = await import('../scripts/marketing/coldreach-core.mjs');
+    expect(m.TYPES).toContain('fail');
+    const s = m.summarize([{ at: '2026-11-21T03:00:00.000Z', type: 'fail' }, { at: '2026-11-21T03:10:00.000Z', type: 'sent' }], '2026-11-21');
+    expect(s.today.fail).toBe(1); expect(s.today.sent).toBe(1);
+    const cfg = { startDate: '2026-11-20', timezoneOffsetMinutes: 420, sendWindow: { start: '09:00', end: '17:00' }, intervalMinutes: 45, jitterMinutes: 0, skipDays: [0], ramp: [{ fromDay: 0, maxPerDay: 5 }] };
+    const sunday = Date.parse('2026-11-22T03:00:00Z'); // Minggu 10:00 WIB
+    expect(m.canSendNow({ now: sunday, cfg, sentToday: 0, jitterMin: 0 }).code).toBe('hari-libur');
+    expect(m.canSendNow({ now: Date.parse('2026-11-21T03:00:00Z'), cfg, sentToday: 0, jitterMin: 0 }).allow).toBe(true);
+  });
+});

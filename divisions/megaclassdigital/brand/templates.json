@@ -242,6 +242,41 @@
           "required": false
         }
       }
+    },
+    "poster": {
+      "deskripsi": "HANYA single-design: poster promosi heboh ala iklan komersial (kode merender, tone Mega Class). layout: burst|diagonal|spotlight. badge = stiker sudut (mis. GRATIS), title = headline raksasa, body = satu kalimat penjelas, offer = pita penawaran, items = 0-2 manfaat singkat.",
+      "slots": {
+        "badge": {
+          "maxChars": 16,
+          "required": false
+        },
+        "title": {
+          "maxChars": 44,
+          "required": true
+        },
+        "body": {
+          "maxChars": 90,
+          "required": false
+        },
+        "offer": {
+          "maxChars": 30,
+          "required": false
+        },
+        "items": {
+          "maxItems": 2,
+          "minItems": 0,
+          "maxChars": 38,
+          "required": false
+        },
+        "layout": {
+          "maxChars": 12,
+          "required": false
+        },
+        "hero": {
+          "maxChars": 12,
+          "required": false
+        }
+      }
     }
   },
   "scenePalettes": {

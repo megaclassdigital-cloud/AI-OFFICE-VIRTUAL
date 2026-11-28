@@ -12,9 +12,10 @@ import { videoEnv } from './video-doctor.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const TS_FILE = path.resolve(HERE, '..', '..', 'divisions', 'megaclassdigital', 'brand', 'talent-studio.json');
 export const loadTalentStudio = () => JSON.parse(readFileSync(TS_FILE, 'utf8'));
-export const TALENTS = ['cowok', 'cewek'];
+export const TALENTS = ['cowok', 'cewek', 'stickman', 'mograf'];
 export const SHOTS = ['wide', 'mcu', 'cu'];
 import { BROLL_KINDS, MOODS, GESTURES, DATA_KINDS } from './talent-rules.mjs';
+import { allSetsHtml, tableHtml, propsHtml, LOKASI as SETS } from './stickman-sets.mjs';
 export { BROLL_KINDS, MOODS, GESTURES };
 export const LEAD = 0.15; // narasi mulai 0,15 dtk setelah adegan (sama dengan audio-mix.mjs)
 const f2 = (n) => Math.round(n * 1000) / 1000;
@@ -173,12 +174,12 @@ const srcLine = (br) => (br.sumber?.nama ? `<div class="src">Sumber: ${esc(br.su
 const ghostOf = (br) => { const w = String(br.mark || br.value || br.title || '').replace(/[^\p{L}\p{N}\s]/gu, '').split(/\s+/).sort((a, b) => b.length - a.length)[0] || ''; return esc(w.slice(0, 9)); };
 
 /** HTML + potongan skrip GSAP untuk satu kartu B-roll; id unik per adegan. T = ekspresi waktu awal kartu. */
-function brollBlock(i, br, ts, top, tilt, foot = null) {
+function brollBlock(i, br, ts, top, tilt, foot = null, mog = false) {
   const C = ts.broll.card; const id = 'b' + i; const tag = `<div class="tag">${C.tag}</div>`;
   let card = ''; let js = '';
   const LT = LATAR[br.latar] ?? LATAR.terang;
   const ghost = `<div class="bbig" style="color:${LT.ghost}">${ghostOf(br)}</div><div class="bdim" style="background:${LT.dim}"></div>`;
-  const wrap = (inner, h, extra = '') => `<div class="bcard" id="${id}c" style="top:${top}px;height:${h}px;transform:rotate(${tilt}deg);${extra}">${inner}</div>`;
+  const wrap = (inner, h, extra = '') => { const card = `<div class="bcard" id="${id}c" style="top:${mog ? Math.round(876 - h / 2) : top}px;height:${h}px;transform:rotate(${tilt}deg);${extra}">${inner}</div>`; return mog ? `<div style="position:absolute;inset:0;transform:scale(1.12);transform-origin:50% 40%">${card}</div>` : card; };
   if (br.kind === 'kartu') {
     card = wrap(`${tag}<div class="bt">${markIn(br.title, br.mark, id + 'm')}</div>${br.sub ? `<div class="bs">${esc(br.sub)}</div>` : ''}`, br.sub ? 560 : 440);
     js = `tl.from('#${id}c',{y:60,scale:.9,opacity:0,duration:.28,ease:'back.out(1.5)'},T+.02);${br.mark ? `tl.to('#${id}m',{backgroundSize:'100% 70%',duration:.5,ease:'power2.inOut'},T+.55);` : ''}`;
@@ -260,6 +261,7 @@ export function planSegments(sb, timing, ts = loadTalentStudio()) {
   const segs = []; const minB = ts.broll.minSeconds;
   sb.scenes.forEach((s, i) => {
     const T = timing[i]; const d = s.data ?? {}; const end = T.start + T.dur;
+    if (d.talent === 'mograf') { segs.push({ ts: f2(T.start), te: f2(end), ty: 'B', v: 'b' + i, i }); return; } // mograf: kartu mengisi seluruh adegan, tidak ada A-roll
     if (!d.broll) { segs.push({ ts: f2(T.start), te: f2(end), ty: 'A', v: d.shot, i }); return; }
     let after = Math.max(1, Math.min(d.broll.after ?? 3, T.words.length - 1));
     const cutAt = (k) => T.start + T.words[k].t0 - 0.06;
@@ -349,7 +351,7 @@ mark{background:linear-gradient(${C.marker},${C.marker}) 0 88%/0% 70% no-repeat;
  */
 export function buildTalentPage(sb, timing, gsapJs, { cta = null, logoPng = null, footage = {} } = {}) {
   const ts = loadTalentStudio(); const TOTAL = timing.reduce((a, t) => a + t.dur, 0);
-  const gender = sb.scenes[0].data.talent; const EXT = talentHasDesign(gender, ts);
+  const gender = sb.scenes[0].data.talent; const MOG = gender === 'mograf'; const STK = gender === 'stickman'; const EXT = MOG ? false : talentHasDesign(gender, ts);
   const segs = planSegments(sb, timing, ts);
   const logoUri = logoPng && existsSync(logoPng) ? 'data:image/png;base64,' + readFileSync(logoPng).toString('base64') : '';
   const P = ts.penempatan;
@@ -362,7 +364,7 @@ export function buildTalentPage(sb, timing, gsapJs, { cta = null, logoPng = null
     chunks.slice(first).forEach((c, j, arr) => { c.t1 = f2(arr[j + 1] ? arr[j + 1].t0 - 0.02 : T.start + T.dur - 0.04); const words = ws.slice(c.a, c.a + c.n).map((w) => w.x.replace(/[,.?!]$/g, '')); c.text = words.join(' ').toLowerCase(); c.emph = words.some((w) => hl.includes(w.toLowerCase())); });
   });
   const capHtml = chunks.map((c, j) => `<div class="cw" id="cp${j}"><div class="pill${c.emph ? ' em' : ''}">${esc(c.text)}</div></div>`).join('');
-  const brolls = sb.scenes.map((s, i) => (s.data.broll ? brollBlock(i, s.data.broll, ts, P.cardTop[i % P.cardTop.length], P.cardTilt[i % P.cardTilt.length], footageUri(footage?.[i])) : null));
+  const brolls = sb.scenes.map((s, i) => (s.data.broll ? brollBlock(i, s.data.broll, ts, P.cardTop[i % P.cardTop.length], P.cardTilt[i % P.cardTilt.length], footageUri(footage?.[i]), MOG) : null));
   const brollHtml = brolls.filter(Boolean).map((b) => b.html).join('');
   const brollJs = brolls.map((b, i) => (b ? `(function(){var T=TB[${i}];${b.js}})();` : '')).join('');
   const TB = segs.reduce((o, s) => (s.ty === 'B' ? (o[s.i] = s.ts, o) : o), {});
@@ -373,10 +375,10 @@ export function buildTalentPage(sb, timing, gsapJs, { cta = null, logoPng = null
   const ENV = []; timing.forEach((T) => { T.env.forEach((v, k) => { const t = f2(T.start + LEAD + k / 15); if (t < T.start + T.dur) ENV.push([t, f2(Math.min(1, v * (MG[MO[sceneAt(t)]] ?? 1))), sceneAt(t)]); }); if (!T.env.length) T.words.forEach((w) => { ENV.push([f2(T.start + w.t0), 0.8 * (MG[MO[T.i]] ?? 1), T.i], [f2(T.start + w.t0 + 0.14), 0.15, T.i]); }); });
   const EMW = []; sb.scenes.forEach((s, i) => { const hl = (s.highlight ?? []).map((h) => h.toLowerCase()); timing[i].words.forEach((w) => { if (hl.includes(w.x.replace(/[,.?!]$/g, '').toLowerCase())) EMW.push(f2(timing[i].start + w.t0)); }); });
   const last = sb.scenes.length - 1; const ctaT = f2(timing[last].start + Math.max(0.4, timing[last].dur - 2.4));
-  const data = { MO, GE, ST, TOTAL, SEG: segs, CH: chunks.map((c) => ({ t0: c.t0, t1: c.t1 })), ENV, EMW, TB: TBarr, CAM: ts.shot, OX: P.originX, ctaT, cta: !!cta, ext: EXT };
+  const data = { MO, GE, ST, TOTAL, SEG: segs, CH: chunks.map((c) => ({ t0: c.t0, t1: c.t1 })), ENV, EMW, TB: TBarr, CAM: ts.shot, OX: P.originX, ctaT, cta: !!cta, ext: EXT, ...(STK ? { LOK: sb.scenes.map((x) => x.data.lokasi ?? SETS[0]), SETS, PRN: sb.scenes.map((x) => (x.data.properti ?? []).length) } : {}) };
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=1080, height=1920"><style>${fonts()}${CSS(ts)}</style></head><body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${TOTAL}" data-width="1080" data-height="1920">
-<div id="drift"><div id="aroll">${studioHtml(ts, logoUri)}${EXT ? '' : '<div id="hoodext"></div>'}<div id="hostw">${talentSvg(gender, ts)}</div></div></div>
+<div id="drift"><div id="aroll">${MOG ? '<div id="wall"></div>' : STK ? `${allSetsHtml()}<div id="hostw" style="z-index:3">${talentSvg(gender, ts)}</div>${tableHtml()}${sb.scenes.map((x, i) => propsHtml(i, x.data.properti)).join('')}` : `${studioHtml(ts, logoUri)}${EXT ? '' : '<div id="hoodext"></div>'}<div id="hostw">${talentSvg(gender, ts)}</div>`}</div></div>
 ${brollHtml}
 <div id="brand"><i></i>MEGA CLASS DIGITAL</div>
 ${cta ? `<div id="cta"><div>${esc(cta.site)}</div></div>` : ''}
@@ -393,6 +395,9 @@ D.SEG.forEach(function(s){
   else { tl.set('#'+s.v,{opacity:1},s.ts); tl.set('#'+s.v,{opacity:0},s.te); }
 });
 ${brollJs}
+if(D.LOK){ D.LOK.forEach(function(l,i){ var t=D.ST[i], te=i+1<D.ST.length?D.ST[i+1]:TOTAL, prev=i?D.LOK[i-1]:null; if(i===0||l!==prev){ tl.set('#set_'+l,{zIndex:(i%2)+1},t); tl.fromTo('#set_'+l,{opacity:i?0:1},{opacity:1,duration:i?.22:.01},t); if(prev) tl.set('#set_'+prev,{opacity:0},t+.23); }
+  if(D.PRN[i]){ tl.fromTo('#pr'+i,{opacity:0,y:46},{opacity:1,y:0,duration:.32,ease:'back.out(1.8)'},t+.08); tl.set('#pr'+i,{opacity:0},te-.02); } }); }
+if(D.LOK){ D.ST.forEach(function(t,i){ tl.fromTo('#hostg',{y:-26},{y:0,duration:.34,ease:'bounce.out',immediateRender:false},t+.02); }); }
 D.CH.forEach(function(c,j){ tl.set('#cp'+j,{opacity:1},c.t0); tl.fromTo('#cp'+j+' .pill',{scale:.88,y:14},{scale:1,y:0,duration:.1,ease:'back.out(2)'},c.t0); tl.set('#cp'+j,{opacity:0},c.t1); });
 var IDLEV={senyum:'smile_lebar',antusias:'smile_lebar',kaget:'mouth_o'}; var IDLES=['smile','smile_lebar','mouth_o'];
 D.ENV.forEach(function(e){ if(e[0]>TOTAL) return; var o=Math.min(1,e[1]*1.05); var idle=D.ext?(IDLEV[D.MO[e[2]]]||'smile'):'smile'; if(e[1]<.12){ tl.set('#mouth',{opacity:0},e[0]); IDLES.forEach(function(z){ if(D.ext||z==='smile') tl.set('#'+z,{opacity:z===idle?1:0},e[0]); }); } else { IDLES.forEach(function(z){ if(D.ext||z==='smile') tl.set('#'+z,{opacity:0},e[0]); }); tl.set('#mouth',{opacity:1,scaleY:Math.max(.3,o),scaleX:1-.1*o,transformOrigin:'50% 0%'},e[0]); } });

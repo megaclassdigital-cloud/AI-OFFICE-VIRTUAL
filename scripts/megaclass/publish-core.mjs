@@ -89,6 +89,9 @@ export function canPublish({ settings, platform, content, hash, decision, ledger
   if (!decision || decision.decision !== 'approve') reasons.push(decision?.decision === 'reject' ? 'owner menolak konten ini' : 'belum di-approve owner');
   else if (decision.hash !== hash) reasons.push('isi paket berubah sejak approve (hash tidak cocok); butuh approve ulang');
   else if (decision.platforms && !decision.platforms.includes(platform)) reasons.push(`owner tidak menyetujui platform ${platform}`);
+  const fails = recentFails(ledger, content, platform, nowMs);
+  if (fails.length >= MAX_FAILS) reasons.push(`${MAX_FAILS}x gagal; dicoba lagi otomatis setelah ${Math.ceil((Math.min(...fails) + FAIL_WINDOW_MS - nowMs) / 60000)} menit`);
+  else if (fails.length && nowMs - Math.max(...fails) < RETRY_AFTER_MS) reasons.push('menunggu coba ulang setelah gagal');
   const blocking = ledgerBlocks(ledger, content, platform);
   if (blocking) reasons.push(`sudah ${blocking.status.replace('_', ' ')} di ${platform} (${blocking.at})`);
   const posted = ledger.filter((e) => e.mode === 'live' && e.platform === platform && ['diposting', 'sedang_diposting', 'tidak_pasti'].includes(e.status));
@@ -97,21 +100,40 @@ export function canPublish({ settings, platform, content, hash, decision, ledger
   const today = posted.filter((e) => dayKey(Date.parse(e.at), s.utcOffsetMinutes) === dayKey(nowMs, s.utcOffsetMinutes)).length;
   if (today >= s.maxPerDayPerPlatform) reasons.push(`batas harian ${platform} tercapai`);
   const wk = weekKey(nowMs, s.utcOffsetMinutes);
-  // Kuota dihitung per KONTEN: satu konten yang tayang di tiga platform = 1. Konten yang sudah mulai tayang minggu ini boleh menyelesaikan platform lainnya.
-  const weekContents = new Set(ledger.filter((e) => e.mode === 'live' && BLOCKING.includes(e.status) && weekKey(Date.parse(e.at), s.utcOffsetMinutes) === wk).map((e) => e.content));
-  if (weekContents.size >= (s.maxPerWeek ?? 4) && !weekContents.has(content)) reasons.push(`kuota minggu ini penuh (${weekContents.size}/${s.maxPerWeek ?? 4} konten)`);
+  // Kuota dihitung per KONTEN yang MULAI tayang minggu ini: satu konten di tiga platform = 1. Konten yang sudah mulai tayang (minggu ini atau
+  // sebelumnya) selalu boleh menyelesaikan platform lainnya dan tidak memakan kuota/slot minggu baru (bug 25 Nov: sisa TikTok paket lama menyedot slot video).
+  const weekContents = contentsStartedInWeek(ledger, wk, s.utcOffsetMinutes);
+  const alreadyStarted = ledger.some((e) => e.mode === 'live' && e.content === content && BLOCKING.includes(e.status));
+  if (weekContents.length >= (s.maxPerWeek ?? 4) && !alreadyStarted) reasons.push(`kuota minggu ini penuh (${weekContents.length}/${s.maxPerWeek ?? 4} konten)`);
   return { ok: reasons.length === 0, reasons };
 }
 
+/** Konten yang POSTING PERTAMA-nya jatuh di minggu wk (urut waktu mulai). Penyelesaian platform paket lama tidak dihitung. Murni. */
+export function contentsStartedInWeek(ledger, wk, off = 420) {
+  const first = new Map();
+  for (const e of ledger) { if (e.mode !== 'live' || !BLOCKING.includes(e.status)) continue; const t = Date.parse(e.at); if (!first.has(e.content) || t < first.get(e.content)) first.set(e.content, t); }
+  return [...first].filter(([, t]) => weekKey(t, off) === wk).sort((a, b) => a[1] - b[1]).map(([c]) => c);
+}
+
 export const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-export const MAX_FAILS = 3; // gagal sebelum klik final sebanyak ini = platform itu macet, menunggu owner (paket tidak menyumbat konten lain)
+export const MAX_FAILS = 3; // gagal sebelum klik final sebanyak ini dalam FAIL_WINDOW_MS = platform itu ditahan sementara (paket tidak menyumbat konten lain)
+export const FAIL_WINDOW_MS = 6 * 3_600_000; // lalu dicoba lagi sendiri: perangkat mati/lambat tidak boleh membuat konten approved hangus
+export const RETRY_AFTER_MS = 10 * 60_000;
+export const STALE_POSTING_MS = 20 * 60_000;
+const recentFails = (ledger, id, p, nowMs) => ledger.filter((e) => e.mode === 'live' && e.content === id && e.platform === p && e.status === 'gagal' && nowMs - Date.parse(e.at) < FAIL_WINDOW_MS).map((e) => Date.parse(e.at));
+/** Catatan `sedang_diposting` yang menggantung (proses mati di tengah posting) jadi `tidak_pasti`: tidak pernah diulang otomatis, tidak menyumbat. Murni. */
+export function recoverStale(ledger, nowMs) {
+  let recovered = 0;
+  const out = ledger.map((e) => { if (e.mode === 'live' && e.status === 'sedang_diposting' && nowMs - Date.parse(e.at) > STALE_POSTING_MS) { recovered++; return { ...e, status: 'tidak_pasti', reason: 'proses berhenti saat posting; periksa akun' }; } return e; });
+  return { ledger: out, recovered };
+}
 /** Waktu buka slot kalender pada minggu wk (kunci Senin 'YYYY-MM-DD', zona owner) → epoch ms. slot: { day: 0=Min..6=Sab, time: 'HH:MM' }. */
 export function slotOpenMs(wk, slot, off = 420) {
   const [y, m, d] = wk.split('-').map(Number); const [hh, mm] = String(slot.time ?? '00:00').split(':').map(Number);
   return Date.UTC(y, m - 1, d + ((Number(slot.day) + 6) % 7), hh || 0, mm || 0) - off * 60000;
 }
 const platformsOf = (it, d) => ALL_PLATFORMS.filter((p) => (it.platforms ?? []).includes(p) && (!d?.platforms || d.platforms.includes(p)));
-const failsOf = (ledger, id, p) => ledger.filter((e) => e.mode === 'live' && e.content === id && e.platform === p && e.status === 'gagal').length;
+const failsOf = (ledger, id, p, nowMs) => recentFails(ledger, id, p, nowMs).length;
 
 /**
  * Pilih satu pekerjaan berikutnya. TERSTRUKTUR (setara Admin Publikasi EdukasiAI, ditambah kalender):
@@ -128,13 +150,13 @@ export function nextPublication({ items, decisions, hashes, ledger, settings, no
   const approved = usable.filter((i) => latestDecision(decisions, i.id)?.decision === 'approve');
   const postedAny = (id) => ledger.some((e) => e.mode === 'live' && e.content === id && BLOCKING.includes(e.status));
   const firstPostMs = (id) => Math.min(...ledger.filter((e) => e.mode === 'live' && e.content === id && BLOCKING.includes(e.status)).map((e) => Date.parse(e.at)));
-  const remaining = (it) => platformsOf(it, latestDecision(decisions, it.id)).filter((p) => !ledgerBlocks(ledger, it.id, p) && failsOf(ledger, it.id, p) < MAX_FAILS);
+  const remaining = (it) => platformsOf(it, latestDecision(decisions, it.id)).filter((p) => !ledgerBlocks(ledger, it.id, p) && failsOf(ledger, it.id, p, nowMs) < MAX_FAILS);
   const tryContent = (it) => { // platform sisa pertama yang lolos; alasan platform sisa pertama dilaporkan bila tertahan
     const d = latestDecision(decisions, it.id); const rem = remaining(it);
     for (const platform of rem) { const r = canPublish({ settings, platform, content: it.id, hash: hashes[it.id], decision: d, ledger, nowMs }); if (r.ok) return { job: { id: it.id, platform, item: it } }; blocked.push({ id: it.id, platform, reasons: r.reasons }); break; }
     return null;
   };
-  for (const it of approved) for (const p of platformsOf(it, latestDecision(decisions, it.id))) if (failsOf(ledger, it.id, p) >= MAX_FAILS && !ledgerBlocks(ledger, it.id, p)) blocked.push({ id: it.id, platform: p, reasons: [`macet: ${MAX_FAILS}x gagal sebelum posting; butuh tindakan owner (setel ulang atau perbaiki)`] });
+  for (const it of approved) for (const p of platformsOf(it, latestDecision(decisions, it.id))) if (failsOf(ledger, it.id, p, nowMs) >= MAX_FAILS && !ledgerBlocks(ledger, it.id, p)) blocked.push({ id: it.id, platform: p, reasons: [`macet: ${MAX_FAILS}x gagal sebelum posting; dicoba lagi otomatis dalam 6 jam`] });
 
   // 1) paket yang sedang berjalan didahulukan dan tidak boleh disalip
   const running = approved.filter((i) => postedAny(i.id) && remaining(i).length).sort((a, b) => firstPostMs(a.id) - firstPostMs(b.id));
@@ -143,8 +165,7 @@ export function nextPublication({ items, decisions, hashes, ledger, settings, no
     return { job: null, blocked: [...blocked, ...running.slice(1).map((i) => ({ id: i.id, platform: remaining(i)[0], reasons: [`menunggu paket ${running[0].id} selesai di semua platform`] }))] };
   }
 
-  const wkLedger = ledger.filter((e) => e.mode === 'live' && BLOCKING.includes(e.status) && weekKey(Date.parse(e.at), s.utcOffsetMinutes) === wk);
-  const live = [...new Set(wkLedger.map((e) => e.content))];
+  const live = contentsStartedInWeek(ledger, wk, s.utcOffsetMinutes);
   const approvedAt = (it) => String(latestDecision(decisions, it.id)?.at ?? '');
   const byApproval = (a, b) => approvedAt(a).localeCompare(approvedAt(b)) || (FUNNEL_ORDER[a.funnel] ?? 9) - (FUNNEL_ORDER[b.funnel] ?? 9) || a.id.localeCompare(b.id);
   const fresh = approved.filter((i) => remaining(i).length);
@@ -177,7 +198,7 @@ export function nextPublication({ items, decisions, hashes, ledger, settings, no
 export function weekCalendar({ items, ledger, settings, nowMs }) {
   const s = mergeSettings(settings); const cal = Array.isArray(s.calendar) ? s.calendar : []; const wk = weekKey(nowMs, s.utcOffsetMinutes);
   const wkLedger = ledger.filter((e) => e.mode === 'live' && BLOCKING.includes(e.status) && weekKey(Date.parse(e.at), s.utcOffsetMinutes) === wk);
-  const order = []; for (const e of [...wkLedger].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) if (!order.includes(e.content)) order.push(e.content);
+  const order = contentsStartedInWeek(ledger, wk, s.utcOffsetMinutes);
   return cal.map((slot, i) => {
     const openMs = slotOpenMs(wk, slot, s.utcOffsetMinutes); const content = order[i] ?? null; const it = content ? items.find((x) => x.id === content) : null;
     const platforms = content ? [...new Set(wkLedger.filter((e) => e.content === content).map((e) => e.platform))] : [];

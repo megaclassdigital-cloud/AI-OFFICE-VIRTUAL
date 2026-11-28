@@ -1,17 +1,18 @@
 // Penggerak Marketing (artikel). Satu tugas dalam satu waktu; giliran diputuskan kode (orchestrator-core.mjs).
 // Jalan: node scripts/marketing/orchestrator.mjs [--once]. Jeda: buat berkas workspace/marketing/PAUSED. Status: workspace/marketing/orchestrator-state.json
-// Tidak menerbitkan, tidak mengirim apa pun keluar. Cold reach menunggu kunci (Places/email) dan gerbang pengirim terpisah.
+// Artikel hanya dikirim sebagai "review"; yang menyetujui dan menerbitkan adalah database (supabase/marketing-auto-approval.sql di repo situs).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { META_RE } from './enrich.mjs';
-import { decideNext, TASKS, applyResult, applyPush, TOPIK_RE, DRAF_RE, VERIF_RE, TRANS_RE, renderGuidelines, parseReplies } from './orchestrator-core.mjs';
+import { decideNext, TASKS, applyResult, applyPush, TOPIK_RE, DRAF_RE, VERIF_RE, TRANS_RE, renderGuidelines, parseReplies, providerFailure, PROVIDER_WAIT_MS, countOpen } from './orchestrator-core.mjs';
 import { readGuidelines, saveReply } from './guidelines.mjs';
 import { writeReport as writeColdReport } from './coldreach-report.mjs';
 import { dayKey } from './coldreach-core.mjs';
 import { tickEmailLane } from './email-lane.mjs';
 import { withActivity } from './activity.mjs';
+import { checkSources } from './report-check.mjs';
 import { tickLane, KOTA, KATEGORI } from './coldreach-lane.mjs';
 import { mapsMarketAt, foreignQuery } from './markets.mjs';
 
@@ -26,7 +27,7 @@ fs.mkdirSync(path.join(DIR, 'articles'), { recursive: true });
 
 const log = (m) => { const l = `${new Date().toISOString()} ${m}\n`; try { fs.appendFileSync(LOG, l); } catch {} process.stdout.write(l); };
 const load = () => { try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { return {}; } };
-const save = (s) => fs.writeFileSync(STATE, JSON.stringify(s, null, 2));
+const save = (s) => { fs.writeFileSync(STATE + '.tmp', JSON.stringify(s, null, 2)); fs.renameSync(STATE + '.tmp', STATE); };
 const j = async (p, init) => {
   const r = await fetch(API + p, { ...init, signal: AbortSignal.timeout(90_000), headers: { 'content-type': 'application/json' }, body: init?.body ? Buffer.from(JSON.stringify(init.body)) : undefined });
   if (!r.ok) throw new Error(`HTTP ${r.status} ${p}`);
@@ -219,6 +220,14 @@ async function tick() {
     let hit = marker ? bodies.find((b) => marker.test(b)) : null;
     let body = hit ?? bodies[0] ?? '';
     let ok = marker ? !!hit : iss.status === 'done' && !/ACP startup|Adapter execution timeout/i.test(body);
+    if (st.current.task === 'competitor-research') {
+      // Penanda saja tidak cukup: kode membuka tautannya. Laporan tanpa sumber nyata dihitung gagal dan berkasnya disingkirkan.
+      const rel = bodies.map((b) => /KOMPETITOR:[*_`]*\s*(workspace\/marketing\/seo\/[\w.-]+\.md)/i.exec(b)?.[1]).find(Boolean);
+      const abs = rel ? path.join(ROOT, rel) : null;
+      const r = abs && fs.existsSync(abs) ? await checkSources(fs.readFileSync(abs, 'utf8')) : { ok: false, reason: 'berkas laporan tidak ada' };
+      if (!r.ok) { ok = false; body = `laporan kompetitor ditolak: ${r.reason}`; if (abs && fs.existsSync(abs)) fs.renameSync(abs, abs.replace(/\.md$/, '.ditolak.md')); }
+      else { ok = true; body = `KOMPETITOR: ${rel}`; }
+    }
     if (st.current.task === 'interpret-guidelines') {
       // Kode menyimpan tafsiran, tetapi hanya untuk id yang memang diminta; owner tetap harus mengonfirmasi sebelum berlaku.
       const wanted = new Set(st.current.ids ?? []);
@@ -228,7 +237,12 @@ async function tick() {
       for (const x of found) if (await saveReply(x)) saved++;
       ok = saved > 0; body = `${saved}/${wanted.size} balasan arahan terkirim ke owner`;
     }
-    st = ok ? applyResult(st, st.current.task, { now }, body) : ['meta-article', 'translate-article'].includes(st.current.task) ? applyResult(st, st.current.task, { now }, '') : { ...st, failures: (st.failures ?? 0) + 1 }; // meta/terjemahan gagal format = kegagalan lunak (ada cadangan di applyResult), tidak memicu jeda otomatis
+    if (!ok && providerFailure(await j(`/companies/${COMPANY}/heartbeat-runs?limit=40`).catch(() => []), st.current.issueId)) {
+      log(`${st.current.task} tertunda: model penyedia sedang limit/galat; menunggu failover, tidak dihitung sebagai kegagalan`);
+      if (iss.status !== 'done') await j(`/issues/${st.current.issueId}`, { method: 'PATCH', body: { status: 'cancelled' } }).catch(() => {});
+      st.current = null; st.providerWaitUntil = now.getTime() + PROVIDER_WAIT_MS; return save(st);
+    }
+    st = ok ? applyResult(st, st.current.task, { now }, body) : ['meta-article', 'translate-article', 'competitor-research'].includes(st.current.task) ? applyResult(st, st.current.task, { now }, '') : { ...st, failures: (st.failures ?? 0) + 1 }; // meta/terjemahan gagal format = kegagalan lunak (ada cadangan di applyResult), tidak memicu jeda otomatis
     log(`${st.current.task} ${iss.status}${ok ? '' : ' (gagal)'}: ${body.slice(0, 120).replace(/\s+/g, ' ')}`);
     if (iss.status !== 'done') await j(`/issues/${st.current.issueId}`, { method: 'PATCH', body: { status: 'cancelled' } }).catch(() => {});
     st.current = null; save(st);
@@ -241,14 +255,16 @@ async function tick() {
     const abs = path.resolve(ROOT, file);
     try { if (st.pendingPush.meta) fs.writeFileSync(abs + '.meta.json', JSON.stringify(st.pendingPush.meta, null, 2)); } catch (e) { log('tulis meta gagal: ' + e.message); }
     const twinArgs = st.pendingPush.twinOf ? ['--lang', 'en', '--twin-of', st.pendingPush.twinOf] : [];
-    const r = spawnSync(process.execPath, ['scripts/marketing/push-draft.mjs', file, ...twinArgs], { cwd: ROOT, encoding: 'utf8', timeout: 240_000 });
+    const r = spawnSync(process.execPath, ['scripts/marketing/push-draft.mjs', file, ...twinArgs], { cwd: ROOT, encoding: 'utf8', timeout: 420_000 }); // pemeriksaan sumber membuka halaman
     const slugOut = /^slug: (\S+)/m.exec(String(r.stdout || ''))?.[1] ?? null;
     const out = `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n').slice(-3).join(' | ').slice(0, 300);
-    st = applyPush(st, r.status === 0, { slug: slugOut }); save(st);
+    const reason = /^DITOLAK[^\n]*/m.exec(String(r.stderr || ''))?.[0].slice(0, 900) ?? out;
+    st = applyPush(st, r.status === 0, { slug: slugOut, code: r.status, reason }); save(st);
     return log(r.status === 0 ? `artikel dikirim ke admin sebagai review: ${file}` : `kirim artikel GAGAL (${r.status}): ${out}`);
   }
+  if ((st.providerWaitUntil ?? 0) > now.getTime()) return; // beri failover waktu mengganti model
   const issues = await j(`/companies/${COMPANY}/issues`);
-  const open = (issues.issues ?? issues).filter((i) => !['done', 'cancelled', 'blocked'].includes(i.status) && i.id !== st.coldreach?.issueId).length;
+  const open = countOpen(issues.issues ?? issues, st.coldreach?.issueId, now.getTime());
   const rules = await readGuidelines();
   const pendingGuidelines = rules.filter((r) => r.status === 'pending' && (!r.thread?.length ? !r.ai_summary : r.thread[r.thread.length - 1].role === 'owner')).map((r) => ({ id: r.id, raw_text: r.raw_text || r.body, thread: r.thread ?? [] }));
   const d = decideNext(st, { now, freeMemMB: os.freemem() / 1048576, openIssues: open, pendingGuidelines });

@@ -1,9 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { isFailoverError, nextIndex, shouldReset, dayKey } from '../scripts/manager-failover.mjs';
+import { isFailoverError, nextIndex, shouldReset, dayKey, resolveAgentName } from '../scripts/manager-failover.mjs';
 
 describe('manager failover', () => {
+  it('memilih nama agent dengan spasi dari argumen CLI', () => {
+    const names = ['Manager', 'Researcher Artikel', 'Prospek Maps dan WhatsApp'];
+    expect(resolveAgentName(['--agent', 'Researcher', 'Artikel', '--use', 'or-haiku'], names)).toBe('Researcher Artikel');
+    expect(resolveAgentName(['--agent', 'Prospek Maps dan WhatsApp', '--block', 'haiku'], names)).toBe('Prospek Maps dan WhatsApp');
+    expect(resolveAgentName(['--agent', 'Manager', '--status'], names)).toBe('Manager');
+  });
   it('mengganti model hanya untuk kuota/auth, bukan galat tugas biasa', () => {
-    for (const t of ['You exhausted your daily quota on this model', '429 Too Many Requests', 'Authentication required', 'usage limit reached', 'not logged in', 'This model is currently experiencing high demand. Spikes in demand are usually temporary']) expect(isFailoverError(t)).toBe(true);
+    for (const t of ['You exhausted your daily quota on this model', '429 Too Many Requests', 'Authentication required', 'usage limit reached', 'not logged in', 'This model is currently experiencing high demand. Spikes in demand are usually temporary', 'Requests ending with a model turn are not supported.']) expect(isFailoverError(t)).toBe(true);
     for (const t of ['Process exited with code 1', 'timeout after 600s', 'schema validation failed', '', null]) expect(isFailoverError(t)).toBe(false);
   });
   it('urutan ChatGPT -> Gemini -> Claude lalu habis', () => {
@@ -93,7 +99,7 @@ describe('konfigurasi rantai: Claude/ChatGPT hanya untuk Manager', () => {
     const { readFileSync } = await import('node:fs');
     const cfg = JSON.parse(readFileSync(new URL('../divisions/edukasiai/agent-models.json', import.meta.url), 'utf8'));
     expect(cfg.exclusiveProviders).toEqual(['chatgpt', 'claude']);
-    expect(cfg.agents.Manager.map((e) => e.id)).toEqual(['chatgpt', 'claude', 'claude-haiku', 'gemini']);
+    expect(cfg.agents.Manager.map((e) => e.id)).toEqual(['chatgpt', 'claude', 'claude-haiku', 'gemini', 'mimo']);
     for (const [name, chain] of Object.entries(cfg.agents)) {
       if (name === 'Manager') continue;
       for (const e of chain) expect(['chatgpt', 'claude'].includes(e.provider ?? e.id), `${name}/${e.id}`).toBe(false); // Haiku pakai provider claude-haiku (non-eksklusif)
@@ -132,5 +138,19 @@ describe('Haiku untuk peran penilaian (Researcher, Verifier, QA)', () => {
     const dIds = cfg.agents.Designer.map((e) => e.id);
     expect(dIds[0]).toBe('g35lite'); expect(dIds.indexOf('haiku')).toBeGreaterThan(dIds.indexOf('g3prev')); expect(dIds.indexOf('haiku')).toBeLessThan(dIds.indexOf('nemotron'));
     expect(cfg.agents.Copywriter[0].id).toBe('haiku'); expect(cfg.agents.Copywriter.length).toBeGreaterThan(1);
+  });
+});
+
+describe('waktu pulih absolut dan retryDelay', () => {
+  const now = new Date(2026, 11, 20, 11, 27).getTime();
+  it('"try again at Dec 21st, 2026 11:27 AM" diblokir sampai waktu itu', () => {
+    expect(blockDurationMs("You've hit your usage limit, or try again at Dec 21st, 2026 11:27 AM.", now)).toBe(24 * HOUR_MS + 60_000);
+  });
+  it('tanggal jauh dibatasi 7 hari; tanggal lewat memakai bawaan 3 jam', () => {
+    expect(blockDurationMs('try again at Jan 30th, 2027 1:00 PM', now)).toBe(7 * 24 * HOUR_MS + 60_000);
+    expect(blockDurationMs('try again at Dec 1st, 2026 1:00 PM', now)).toBe(3 * HOUR_MS);
+  });
+  it('retryDelay Google terbaca', () => {
+    expect(blockDurationMs('{"retryDelay":"84624s"}', now)).toBe(84624 * 1000 + 60_000);
   });
 });

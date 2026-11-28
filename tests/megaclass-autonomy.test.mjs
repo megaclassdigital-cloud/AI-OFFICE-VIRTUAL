@@ -10,6 +10,7 @@ describe('autonomy-core Mega Class (meniru EdukasiAI)', () => {
   it('boleh memulai bila semua aman', () => { const d = decideStart(base); expect(d.allow).toBe(true); expect(d.limit).toBeGreaterThan(0); });
   it('menahan saat pemanasan setelah boot', () => { expect(decideStart({ ...base, nowMs: 60_000 }).code).toBe('pemanasan'); });
   it('menahan saat RAM sesak (render 3D berat)', () => { expect(decideStart({ ...base, freeMemMB: 300 }).code).toBe('ram-sesak'); });
+  it('menahan saat disk C: nyaris penuh; tanpa data disk tidak menahan', () => { expect(decideStart({ ...base, freeDiskMB: 200 }).code).toBe('disk-sesak'); expect(decideStart({ ...base, freeDiskMB: 5000 }).allow).toBe(true); expect(decideStart({ ...base }).allow).toBe(true); });
   it('menahan bila terlalu banyak konten menunggu owner', () => { expect(decideStart({ ...base, awaitingOwner: 3 }).code).toBe('menunggu-owner'); });
   it('menahan di batas harian', () => { expect(decideStart({ ...base, startedToday: 3 }).code).toBe('batas-harian'); });
   it('dimatikan owner', () => { expect(decideStart({ ...base, settings: { enabled: false } }).code).toBe('dimatikan'); });

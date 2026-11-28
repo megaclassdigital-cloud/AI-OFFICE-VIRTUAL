@@ -206,7 +206,8 @@ describe('giliran bergantian Mega <-> EdukasiAI', () => {
     expect(divisionBusy({ root })).toEqual({ mega: false, edukasiai: false });
     fs.writeFileSync(path.join(root, 'workspace', 'agent', 'megaclass', 'pipeline-state.json'), JSON.stringify({ jobs: [{ id: 'A', phase: 'rendering' }] }));
     expect(divisionBusy({ root }).mega).toBe(true);
-    expect(checkTurn('edukasiai', { root, nowMs: NOW }).allow).toBe(false);
+    const prevMin = process.env.AAO_CONCURRENT_MIN_FREE_MB; process.env.AAO_CONCURRENT_MIN_FREE_MB = '99999999'; // deterministik: tanpa jalur 'RAM cukup, boleh bersamaan' milik mesin ini
+    try { expect(checkTurn('edukasiai', { root, nowMs: NOW }).allow).toBe(false); } finally { if (prevMin === undefined) delete process.env.AAO_CONCURRENT_MIN_FREE_MB; else process.env.AAO_CONCURRENT_MIN_FREE_MB = prevMin; }
     noteStart('mega', { root, nowMs: NOW }); markWaiting('edukasiai', { root, nowMs: NOW });
     expect(JSON.parse(fs.readFileSync(path.join(root, 'workspace', 'division-turn.json'), 'utf8')).lastStart.mega).toBe(NOW);
     expect(checkTurn('mega', { root: path.join(root, 'tidak-ada') }).allow).toBe(true); // berkas hilang = boleh

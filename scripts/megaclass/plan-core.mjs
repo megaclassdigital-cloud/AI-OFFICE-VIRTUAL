@@ -76,7 +76,7 @@ export const DEFAULT_RULES = Object.freeze({
   mix: { tofu: 0.5, mofu: 0.35, bofu: 0.15 },
   mixTolerance: 0.15, // selisih mutlak yang masih diterima per tahap (peringatan, bukan galat)
   minBofuPerWeek: 1,
-  maxPerWeek: 4, // posting tiap 2 hari = 4 slot per minggu (keputusan owner 6 Nov 2026): lebih dari itu menumpuk
+  maxPerWeek: 2, // owner 27 Nov: hasil paling lemah, kapasitas dipindah ke Marketing dan EdukasiAI
   minPerCell: 3, // konten minimal per nilai variabel sebelum sel boleh dinilai
   minViewsPerCell: 1000,
   killBelow: 0.5, // sel dengan skor < 50% skor terbaik dihentikan

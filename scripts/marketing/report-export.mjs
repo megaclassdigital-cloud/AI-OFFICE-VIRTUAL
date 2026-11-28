@@ -10,8 +10,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { buildOutreachRows } from './outreach-rows.mjs';
-import { toRow } from './db-sync.mjs';
 import { loadDays } from './daily-model.mjs';
 import { daysToSheets, blocksOf, toCsv, tidyText } from './daily-sheets.mjs';
 
@@ -84,7 +82,6 @@ export function buildSheets({ companies = [], outreach = [], nowMs = Date.now(),
 export async function loadDaily(nowMs = Date.now()) {
   const days = await loadDays(nowMs); return { days, sheets: daysToSheets(days) };
 }
-export async function loadSheets(nowMs = Date.now()) { return (await loadDaily(nowMs)).sheets; }
 
 // ---------- XLSX (zip + XML sendiri) ----------
 const xmlEsc = (s) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

@@ -75,8 +75,8 @@ describe('antrean autoposter dari approval owner', () => {
     // IG gagal baru saja: paket EDU-1 menunggu jeda, EDU-2 TIDAK mendahului
     const igFail = [{ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: ago(2) }];
     expect(nextToPost({ candidates, ledger: igFail, settings: both, nowMs: NOW }).pick).toBeNull();
-    // IG gagal 3x (jatah habis, menunggu owner): TikTok untuk konten yang sama tetap jalan
-    const igDead = [1, 2, 3].map((i) => ({ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: ago(600 + i) }));
+    // IG gagal 3x (jatah 6 jam habis): TikTok untuk konten yang sama tetap jalan
+    const igDead = [1, 2, 3].map((i) => ({ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: ago(300 + i) }));
     expect(nextToPost({ candidates, ledger: igDead, settings: both, nowMs: NOW }).pick).toMatchObject({ platform: 'tiktok', candidate: { content: 'EDU-1' } });
   });
   it('nextToPost: satu konten = satu paket IG lalu TikTok; konten berikutnya menunggu paket selesai', () => {
@@ -90,8 +90,8 @@ describe('antrean autoposter dari approval owner', () => {
     // IG gagal baru saja: paket EDU-1 menunggu jeda, EDU-2 TIDAK mendahului
     const igFail = [{ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: ago(2) }];
     expect(nextToPost({ candidates, ledger: igFail, settings: both, nowMs: NOW }).pick).toBeNull();
-    // IG gagal 3x (jatah habis, menunggu owner): TikTok EDU-1 tidak jalan sendiri, tetapi tidak menyumbat; EDU-2 berikutnya
-    const igDead = [1, 2, 3].map((i) => ({ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: ago(600 + i) }));
+    // IG gagal 3x (jatah 6 jam habis): TikTok EDU-1 tidak jalan sendiri, tetapi tidak menyumbat; EDU-2 berikutnya
+    const igDead = [1, 2, 3].map((i) => ({ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: ago(300 + i) }));
     expect(nextToPost({ candidates, ledger: igDead, settings: both, nowMs: NOW }).pick).toMatchObject({ platform: 'tiktok', candidate: { content: 'EDU-1' } });
   });
   it('status memuat hitung mundur per platform dan jumlah konten lama yang diabaikan', () => {

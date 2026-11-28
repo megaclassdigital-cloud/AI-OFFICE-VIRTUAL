@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { validateMetricRow, recordMetrics, readMetrics, latestMetrics, combinedMetrics, tiktokToRows, diagnose, contentIndex } from '../scripts/megaclass/metrics.mjs';
 import { isoWeek, nextIds, targetWeek, needsPlanning, mergeDraft, experimentReport, renderManagerContext, planningDescription } from '../scripts/megaclass/planning.mjs';
-import { validatePlan } from '../scripts/megaclass/plan-core.mjs';
+import { validatePlan, DEFAULT_RULES } from '../scripts/megaclass/plan-core.mjs';
+const R4 = { ...DEFAULT_RULES, maxPerWeek: 4 }; // logika gabung diuji dengan 4 butir per minggu
 
 let n = 0;
 const item = (o = {}) => ({ id: `MC-${String(++n).padStart(3, '0')}`, week: '2026-W46', platforms: ['tiktok'], funnel: 'tofu', segment: 'umum', angle: 'biaya-sebenarnya', format: 'video-faceless', talent: 'cowok', style: 'edukasi', sistem: 'landing page', cta: 'follow', hypothesis: 'Kami yakin cerita biaya website sebenarnya menghasilkan simpan lebih banyak karena pemilik usaha takut harga tersembunyi.', ...o });
@@ -53,12 +54,12 @@ describe('perencanaan', () => {
   it('mergeDraft: sah → digabung berstatus rencana; id ganda, status, aturan mingguan ditolak', () => {
     const existing = week('2026-W46').map((i) => ({ ...i, status: 'tayang' }));
     const NOW = Date.parse('2026-11-12T12:00:00Z');
-    const draft = week('2026-W47').map((d, k) => ({ ...d, sumber: [{ judul: 'Berita', url: 'https://a.example/' + k, terbit: '2026-11-12T06:00:00Z' }] })); const ok = mergeDraft(existing, draft, undefined, NOW);
-    expect(mergeDraft(existing, week('2026-W47'), undefined, NOW).errors.join()).toMatch(/wajib mengisi "sumber"/);
+    const draft = week('2026-W47').map((d, k) => ({ ...d, sumber: [{ judul: 'Berita', url: 'https://a.example/' + k, terbit: '2026-11-12T06:00:00Z' }] })); const ok = mergeDraft(existing, draft, R4, NOW);
+    expect(mergeDraft(existing, week('2026-W47'), R4, NOW).errors.join()).toMatch(/wajib mengisi "sumber"/);
     expect(ok.ok).toBe(true); expect(ok.items).toHaveLength(8); expect(ok.items.at(-1).status).toBe('rencana');
-    expect(mergeDraft(existing, [{ ...draft[0], id: existing[0].id }], undefined, NOW).errors.join()).toMatch(/sudah dipakai/);
-    expect(mergeDraft(existing, [{ ...draft[0], status: 'tayang' }], undefined, NOW).errors.join()).toMatch(/status diatur kode/);
-    expect(mergeDraft(existing, [...draft, item({ week: '2026-W47', sumber: [{ judul: 'B', url: 'https://a.example/z', terbit: '2026-11-12T06:00:00Z' }] })], undefined, NOW).errors.join()).toMatch(/melebihi 4 slot/);
+    expect(mergeDraft(existing, [{ ...draft[0], id: existing[0].id }], R4, NOW).errors.join()).toMatch(/sudah dipakai/);
+    expect(mergeDraft(existing, [{ ...draft[0], status: 'tayang' }], R4, NOW).errors.join()).toMatch(/status diatur kode/);
+    expect(mergeDraft(existing, [...draft, item({ week: '2026-W47', sumber: [{ judul: 'B', url: 'https://a.example/z', terbit: '2026-11-12T06:00:00Z' }] })], R4, NOW).errors.join()).toMatch(/melebihi 4 slot/);
     expect(mergeDraft(existing, []).ok).toBe(false);
   });
   it('video-faceless di Instagram kini diterima (render MP4 lewat HyperFrames)', () => {

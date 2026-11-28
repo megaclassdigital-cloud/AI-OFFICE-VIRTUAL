@@ -10,7 +10,7 @@ import { writeJsonAtomic, readJsonSafe } from './safe-json.mjs';
 import { writeHeartbeat, waitForPaperclip, isConnectionError } from './heartbeat.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FAIL_RE = /first-task|onboarding-assets|acpx_session_init_failed|ensure_session|internal error|unexpected server error|quota|rate.?limit|too many requests|\b429\b|exhausted|resource_exhausted|usage limit|limit reached|hit your (?:\w+ )?limit|reached your (?:\w+ )?limit|limit .{0,30}resets|billing|insufficient|credit|not logged in|login required|authentication required|failed to authenticate|oauth session expired|session expired and could not be refreshed|unauthori[sz]ed|\b401\b|token (has )?expired|overloaded|high demand|spikes in demand|capacity|terminal service failure|acpx_turn_failed|model.{0,40}(not found|not available|unavailable|does not exist)/i;
+const FAIL_RE = /first-task|onboarding-assets|acpx_session_init_failed|ensure_session|internal error|unexpected server error|quota|rate.?limit|too many requests|\b429\b|exhausted|resource_exhausted|usage limit|limit reached|hit your (?:\w+ )?limit|reached your (?:\w+ )?limit|limit .{0,30}resets|billing|insufficient|credit|not logged in|login required|authentication required|failed to authenticate|oauth session expired|session expired and could not be refreshed|unauthori[sz]ed|\b401\b|token (has )?expired|overloaded|high demand|spikes in demand|capacity|terminal service failure|acpx_turn_failed|requests ending with a model turn are not supported|model.{0,40}(not found|not available|unavailable|does not exist)/i;
 
 export const isFailoverError = (text) => FAIL_RE.test(String(text ?? ''));
 
@@ -49,11 +49,21 @@ export function shouldReset({ currentIdx, lastSwitchMs, nowMs }) {
 export const HOUR_MS = 3_600_000;
 const AUTH_RE = /not logged in|login required|authentication required|unauthori[sz]ed|invalid.*(token|credential)|please (log ?in|sign ?in)/i;
 /** Lama sebuah entri diblokir setelah gagal: masalah login 12 jam (butuh owner), kuota/rate-limit 3 jam (jendela umum langganan). */
-const RETRY_DELAY_RE = /retryDelayW{1,12}([0-9]+(?:.[0-9]+)?)s/i;
+const RETRY_DELAY_RE = /retryDelay\W{1,12}([0-9]+(?:\.[0-9]+)?)s/i;
+/** Codex menyebut tanggal pulih absolut ("try again at Dec 21st, 2026 11:27 AM"); tanpa dibaca, Codex yang mati dicoba lagi tiap 3 jam. */
+const RESET_AT_RE = /try again at\s+([A-Z][a-z]{2})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\s+(\d{1,2}):(\d{2})\s*([AP]M)/i;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MAX_DATED_BLOCK_MS = 7 * 24 * HOUR_MS; // dicoba lagi paling lambat mingguan (owner bisa menaikkan paket lebih awal)
 const RESET_RE = /(?:try again|retry|resets?|available again)[^0-9]{0,25}([0-9]+(?:[.][0-9]+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i;
-export function blockDurationMs(errText) {
+export function blockDurationMs(errText, nowMs = Date.now()) {
   const t = String(errText ?? '');
   if (AUTH_RE.test(t)) return 12 * HOUR_MS;
+  const at = RESET_AT_RE.exec(t);
+  if (at && MONTHS.includes(at[1].toLowerCase())) {
+    const hour = (Number(at[4]) % 12) + (at[6].toUpperCase() === 'PM' ? 12 : 0);
+    const until = new Date(Number(at[3]), MONTHS.indexOf(at[1].toLowerCase()), Number(at[2]), hour, Number(at[5])).getTime();
+    if (until > nowMs) return Math.min(until - nowMs, MAX_DATED_BLOCK_MS) + 60_000;
+  }
   const rd = RETRY_DELAY_RE.exec(t); // Google: "retryDelay":"84624s" = jatah harian habis; 19s = batas per menit
   if (rd) return Math.min(Math.max(Number(rd[1]) * 1000, 5 * 60_000), 24 * HOUR_MS) + 60_000;
   const m = RESET_RE.exec(t);
@@ -101,6 +111,16 @@ export function returnTarget({ chain, currentIdx, blocked, nowMs, activeProvider
   return bi >= 0 && bi < currentIdx ? best : null;
 }
 
+/** Accept agent names as one shell argument or as multiple tokens before the next flag. */
+export function resolveAgentName(args, names, fallback = 'Manager') {
+  const i = args.indexOf('--agent');
+  if (i < 0) return fallback;
+  const rest = args.slice(i + 1);
+  return [...names].sort((x, y) => y.length - x.length).find((name) =>
+    rest[0] === name || rest.slice(0, name.split(/\s+/).length).join(' ') === name,
+  ) ?? rest[0] ?? fallback;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
 
 // Multi-agent: setiap agent di agent-models.json punya rantai modelnya sendiri; keadaan (kapan terakhir berpindah, entri aktif) per agent.
@@ -112,6 +132,7 @@ async function main() {
   const division = arg('--division', 'edukasiai');
   const sfx = division === 'edukasiai' ? '' : `-${division}`;
   const cfg = JSON.parse(readFileSync(path.join(ROOT, 'divisions', division, 'agent-models.json'), 'utf8'));
+  const agentArg = (fallback = 'Manager') => resolveAgentName(a, Object.keys(cfg.agents), fallback);
   const stateFile = path.join(ROOT, 'workspace', `failover-state${sfx}.json`);
   const logFile = path.join(ROOT, 'reports', `failover${sfx}.log`);
   const readAll = () => readJsonSafe(stateFile, {});
@@ -233,7 +254,9 @@ async function main() {
       else if (!isBlocked(st.blocked, st.pinned, nowMs)) {
         if (idx !== pinnedIdx && !busy) await apply(name, chain[pinnedIdx], 'terkunci oleh owner');
         const lastRun = allRuns.filter((r) => r.status !== 'cancelled')[0];
-        if (lastRun && ['failed', 'error', 'timed_out'].includes(lastRun.status) && Date.parse(lastRun.startedAt ?? 0) > (st.pinWarnedMs ?? 0) && isFailoverError(`${lastRun.error ?? ''} ${lastRun.errorCode ?? ''}`) && !isNetworkError(`${lastRun.error ?? ''}`)) {
+        // Galat run milik model SEBELUM kunci dipasang (mis. limit Codex) bukan bukti model terkunci gagal: nilai hanya run yang mulai setelah pemasangan (bug 25 Nov: Claude yang baru pulih diblokir lagi oleh galat Codex lama).
+        const appliedMs = Math.max(st.switchedAtMs ?? 0, readState(name).switchedAtMs ?? 0);
+        if (lastRun && ['failed', 'error', 'timed_out'].includes(lastRun.status) && Date.parse(lastRun.startedAt ?? 0) > Math.max(st.pinWarnedMs ?? 0, appliedMs) && isFailoverError(`${lastRun.error ?? ''} ${lastRun.errorCode ?? ''}`) && !isNetworkError(`${lastRun.error ?? ''}`)) {
           // Kunci owner = model PILIHAN, bukan satu-satunya. Bila kuota/login habis, blokir sementara dan biarkan rantai mengambil alih; kunci berlaku lagi otomatis begitu blokir berakhir.
           const errText = `${lastRun.error ?? ''} ${lastRun.errorCode ?? ''}`;
           const until = nowMs + blockDurationMs(errText);
@@ -304,7 +327,7 @@ async function main() {
     await apply(name, t, `${cur.label} gagal (${String(last.error).slice(0, 80)}${/resource_exhausted|quota/i.test(errText) ? ', kuota habis' : ''}); diblokir ${Math.round(blockDurationMs(errText) / HOUR_MS * 10) / 10} jam`);
   }
 
-  const names = arg('--agent') ? [arg('--agent')] : Object.keys(cfg.agents);
+  const names = a.includes('--agent') ? [agentArg()] : Object.keys(cfg.agents);
   if (a.includes('--status')) {
     for (const name of names) {
       const agent = await agentOf(name);
@@ -315,7 +338,7 @@ async function main() {
     for (const t of ['codex_local', 'gemini_local', 'claude_local']) console.log(`- auth ${t}: ${JSON.stringify(await j(`/companies/${company.id}/adapters/${t}/auth-signal`, undefined, { allowError: true }))}`);
   } else if (a.includes('--block') || a.includes('--unblock')) {
     // Penyedia sedang dipakai owner (mis. sesi Claude Code/ChatGPT pribadi): blokir sementara agar agent memakai yang lain.
-    const name = arg('--agent', 'Manager');
+    const name = agentArg();
     const id = arg('--block') ?? arg('--unblock');
     if (!cfg.agents[name].some((x) => x.id === id)) throw new Error(`id tidak dikenal: ${cfg.agents[name].map((x) => x.id).join('|')}`);
     const st = readState(name);
@@ -336,7 +359,7 @@ async function main() {
     }
     console.log(JSON.stringify(out));
   } else if (a.includes('--pin') || a.includes('--unpin')) {
-    const name = arg('--agent', 'Manager');
+    const name = agentArg();
     const st = readState(name);
     if (a.includes('--unpin')) { writeState(name, { ...st, pinned: null }); log(`${name}: kunci model dilepas (kembali otomatis)`); await once(name); }
     else {
@@ -349,7 +372,7 @@ async function main() {
       if (!ok) log(`${name}: sedang bekerja; ${e.label} dipasang otomatis begitu agent menganggur`);
     }
   } else if (a.includes('--use')) {
-    const name = arg('--agent', 'Manager');
+    const name = agentArg();
     const e = cfg.agents[name].find((x) => x.id === arg('--use'));
     if (!e) throw new Error(`id tidak dikenal: ${cfg.agents[name].map((x) => x.id).join('|')}`);
     await apply(name, e, 'dipilih manual');

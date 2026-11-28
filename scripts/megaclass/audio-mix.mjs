@@ -111,7 +111,7 @@ export async function addAudio({ video, storyboard, workDir }) {
   filters.push(finals.length > 1 ? `${finals.join('')}amix=inputs=${finals.length}:normalize=0:duration=longest,alimiter=limit=0.85:level=0[mix]` : `${finals[0]}alimiter=limit=0.85:level=0[mix]`);
 
   const out = video.replace(/\.mp4$/i, '') + '-audio.mp4';
-  const r = run([...inputs, '-filter_complex', filters.join(';'), '-map', '0:v', '-map', '[mix]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-t', String(total), out]);
+  const r = run([...inputs, '-filter_complex', filters.join(';'), '-map', '0:v', '-map', '[mix]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-t', String(total), '-movflags', '+faststart', out]);
   if (r.status !== 0 || !existsSync(out)) return { ok: false, warnings: [...warnings, `ffmpeg gagal mencampur audio: ${String(r.stderr).trim().split('\n').slice(-2).join(' | ').slice(0, 240)}`] };
   // Bukti: audio benar-benar ada dan tidak senyap.
   const vd = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', out, '-vn', '-af', 'volumedetect', '-f', 'null', '-'], { env: videoEnv(), encoding: 'utf8' });

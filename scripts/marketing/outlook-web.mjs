@@ -14,8 +14,6 @@ export const PROFILE = { dir: path.join(SOCIAL_PROFILE_ROOT, 'outlook-mail'), po
 const COMPOSE = (to, subject, body) => `https://outlook.live.com/mail/0/deeplink/compose?to=${encodeURIComponent(to)}&subject=${encodeURIComponent(subject)}`; // isi diketik kode (parameter body diabaikan Outlook)
 const LOCK_RE = /akun Anda telah dikunci|account has been locked|unusual activity|aktivitas tidak biasa|temporarily restricted|dibatasi sementara|verify your identity|verifikasi identitas|sending limit|batas pengiriman|too many messages|terlalu banyak pesan/i;
 export const hasProfile = () => fs.existsSync(PROFILE.dir);
-const hasSession = (cookies) => cookies.some((c) => /(live|outlook|office|microsoftonline)\.com$/.test(String(c.domain).replace(/^\./, '')) && /^(ESTSAUTH|ESTSAUTHPERSISTENT|RPSSecAuth|MSPAuth|MSPProf|X-OWA-CANARY)/i.test(c.name));
-
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 /** Murni: apakah ada baris Item Terkirim untuk {to, subject} yang dikirim dalam `withinMin` menit terakhir (jam tampilan = WIB). */
 export function hasRecentSentRow(rows, { to, subject, nowMs, withinMin = 30 }) {

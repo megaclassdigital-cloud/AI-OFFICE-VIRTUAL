@@ -182,7 +182,9 @@
       "type": "string",
       "enum": [
         "cowok",
-        "cewek"
+        "cewek",
+        "stickman",
+        "mograf"
       ],
       "description": "Talent video (format talent-studio): satu video = satu talent. Wajib untuk video-faceless;."
     }

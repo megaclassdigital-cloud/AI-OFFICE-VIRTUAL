@@ -4,10 +4,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { validateEmailDraft, cleanEmailText, dueFollowUps, BLOCKED_TLDS, domainOf, FREE_MAIL } from './email-core.mjs';
-import { ANTI_SLOP_RULES } from './humanize.mjs';
 import { readDb } from './db-feed.mjs';
 
-export const ELANE = Object.freeze({ minReady: 10, minReadyAbroad: 6, need: 5, maxRunsPerDay: 6, timeoutMin: 30, minFreeMB: 650 });
+export const ELANE = Object.freeze({ minReady: 30, minReadyAbroad: 8, need: 8, maxRunsPerDay: 8, timeoutMin: 30, minFreeMB: 650 });
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const rl = (f) => { try { return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
 const BAD_LOCAL = /^(no-?reply|noreply|donotreply|mailer-daemon|postmaster|abuse|privacy|webmaster|.*(pengaduan|complaint|legal|hrd|career|karir|recruit|press|billing|invoice|unsubscribe).*)$/i;
@@ -45,18 +44,18 @@ export function pickEmailCandidates(db, queue = [], suppression = [], n = 4, mar
  * ("banyak calon pasien...", "tingkatkan conversion"), menawarkan bantuan, dan tanpa pertanyaan nyata yang bisa dijawab satu kalimat.
  */
 export const EMAIL_RULES = [
-  'ATURAN EMAIL (bayangkan kamu pemilik usaha yang menerima email ini dari orang asing; apakah kamu membalas?):',
-  '- SUBJEK 6-45 karakter, huruf kecil biasa seperti email antar kolega, menyebut hal spesifik milik mereka (mis. "booking online di Dream Dermis", "jam buka di Google Maps"). Tanpa nama Mega Class Digital, tanpa tanda tanya, tanpa "Re:"/"Fwd:".',
-  '- ISI 250-800 karakter (sekitar 40-110 kata), 3 sampai 5 kalimat, tanpa sapaan massal ("Halo tim X"). Susunan: (1) pengamatan spesifik yang benar-benar kamu lihat di situs mereka, dinyatakan datar sebagai fakta; (2) satu kalimat akibatnya bagi MEREKA, konkret (mis. "pasien yang mau booking malam hari tidak punya jalan selain menunggu balasan WhatsApp"), bukan klaim umum; (3) satu kalimat siapa kamu: "Saya Farrel dari Mega Class Digital, kami membuat [website custom / sistem booking / SEO] untuk usaha lokal"; (4) SATU pertanyaan pendek yang bisa dijawab satu kalimat, tentang situasi mereka (mis. "Siapa yang sekarang mengurus website Dream Dermis?" atau "Kalau saya buatkan satu halaman contoh booking untuk Dream Dermis, mau Anda lihat?").',
-  '- Tepat SATU tanda tanya di seluruh isi. TANPA pujian pembuka ("situs Anda bagus/keren"), TANPA "mau saya bantu", "boleh saya kirim", "perkenalkan nama saya", "semoga email ini", TANPA jargon (conversion, online presence, optimalkan, solusi digital), TANPA klaim hasil atau angka yang tidak ada di situs mereka. DILARANG mengarang yang tidak bisa kamu lihat: "banyak pembeli jadi batal", persen, "terintegrasi dengan sistem Anda yang sudah ada", "tadi pagi saya buka" (kamu tidak tahu kapan). Tulis hanya yang tampak di halaman mereka dan akibat logisnya.',
-  '- TANPA tautan di isi, TANPA tanda tangan (kode menambahkan nama, website, dan WhatsApp), TANPA "balas STOP", TANPA kata promo/diskon/gratis/dijamin. Tiap email berbeda susunan dan pembukanya, bukan templat yang diganti nama.',
+  'ATURAN EMAIL. Nada: sales yang sopan dan rendah hati, bukan auditor yang menunjuk kekurangan atau menebak masalah mereka.',
+  '- SUBJEK 6-45 karakter, huruf kecil biasa, menyebut hal milik mereka tanpa menilai (mis. "pendaftaran siswa di Brightson"). Tanpa nama Mega Class Digital, tanpa tanda tanya, tanpa "Re:"/"Fwd:".',
+  '- ISI 280-800 karakter, urutan tetap: (1) "Selamat siang Bapak/Ibu," (boleh diikuti "pengelola <nama usaha>"); (2) "Perkenalkan, saya Farrel dari Mega Class Digital. Mohon maaf mengganggu waktunya."; (3) "Kami membantu <jenis usaha> membuat <website/booking/sistem yang relevan>."; (4) "Saya sempat membuka situs <nama> dan melihat <satu hal yang benar-benar terlihat>."; (5) "Kalau berkenan, boleh saya kirimkan contoh tampilannya?"; (6) "Jika belum diperlukan, tidak apa-apa. Terima kasih atas waktunya."',
+  '- Kalimat pengamatan: fakta netral, TANPA masih/belum/hanya/harus/tidak ada/tidak bisa/manual, TANPA menebak akibat (pelanggan pergi, batal, kesulitan), tanpa angka atau klaim yang tidak tampak di halaman mereka.',
+  '- Tepat SATU tanda tanya. Tanpa pujian, tanpa jargon, tanpa tautan, tanpa tanda tangan (kode menambahkannya), tanpa kata promo/diskon/gratis/dijamin. Kalimat 3 dan 4 harus khusus untuk usaha itu.',
 ].join('\n');
 
 export const EMAIL_RULES_EN = [
-  'EMAIL RULES (imagine you own a small business and a stranger writes you: would you reply?):',
-  '- SUBJECT 6-60 characters, lowercase like a note between colleagues, naming something specific about THEM (e.g. "booking page at your studio"). No company name, no question mark, no "Re:"/"Fwd:".',
-  '- BODY 250-900 characters (about 45-130 words), 3 to 5 sentences. (1) One specific thing you actually saw on their website, stated flatly as fact; (2) one concrete consequence for THEM; (3) one sentence saying you are Farrel from Mega Class Digital and what you build (websites, booking systems, SEO) with one concrete detail; (4) EXACTLY ONE question mark: one easy question they can answer in a sentence.',
-  '- NO flattery or stock openers ("I hope this finds you well", "I came across", "I wanted to reach out", "My name is"), NO jargon (leverage, synergy, cutting-edge, seamless, unlock), NO exclamation marks, em dashes, emoji or curly quotes, NO invented claims you cannot see on their site ("many patients", percentages, "increase efficiency/revenue", "this morning", promises to integrate with their systems), NO links, NO signature (the code adds name, website and an opt-out line), NO free/guaranteed/discount words. Every email must differ in structure and opening.',
+  'EMAIL RULES. Tone: a polite, modest salesperson; not an auditor pointing out flaws or guessing their problems.',
+  '- SUBJECT 6-60 characters, lowercase, naming something of THEIRS without judging it. No company name, no question mark, no "Re:"/"Fwd:".',
+  '- BODY 280-900 characters, fixed order: (1) "Hello,"; (2) "I am Farrel from Mega Class Digital. Apologies for the unexpected message."; (3) one sentence on what we help this kind of business build; (4) "I visited your website and noticed <one neutral thing you actually saw>."; (5) "Would you like me to send a short example?"; (6) "If not, no problem at all. Thank you for your time."',
+  '- EXACTLY ONE question mark. The observation states a fact only: no criticism, no guessed consequences, no invented numbers. NO flattery or stock openers ("I hope this finds you well", "I came across", "My name is"), NO jargon, NO exclamation marks, em dashes, emoji or curly quotes, NO links, NO signature, NO free/guaranteed/discount words.',
 ].join(String.fromCharCode(10));
 
 export function emailTask({ draftPath, candidates, market = 'id' }) {
@@ -65,7 +64,7 @@ export function emailTask({ draftPath, candidates, market = 'id' }) {
     description: [
       'CANDIDATES FROM THE INTERNAL DATABASE (the code chose them; addresses come from each business own public site/profile). Only these; do not add other addresses:',
       ...candidates.map((c, i) => (i + 1) + '. ' + c.nama + ' | ' + c.kategori + ' | ' + c.kota + ' | email ' + c.email + ' | site: ' + (c.website ?? 'none')),
-      'For each candidate OPEN the site (node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs open <url>), find ONE specific problem you actually see (no online booking, not usable on a phone, no clear service page, slow, outdated), then write the first email in ENGLISH. No site: skip that candidate.',
+      'For each candidate OPEN the site (node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs open <url>), note ONE specific thing you actually see (how booking or enquiries work, which services are listed), then write the first email in ENGLISH. No site: skip that candidate.',
       EMAIL_RULES_EN,
       'Write file ' + draftPath + ' (UTF-8): {"drafts":[{"to":"<candidate email>","subject","body","temuan":"<specific finding, min 20 chars, in English>","nama":"<business name>"}]}.',
       'Re-read the file, then call done once. The CODE validates and drops invalid drafts; you send nothing.',
@@ -76,9 +75,8 @@ export function emailTask({ draftPath, candidates, market = 'id' }) {
     description: [
       'KANDIDAT DARI DATABASE INTERNAL (kode sudah memilih; alamat email berasal dari situs/profil publik bisnis itu sendiri). Hanya mereka; jangan menambah alamat lain:',
       ...candidates.map((c, i) => `${i + 1}. ${c.nama} | ${c.kategori} | ${c.kota} | email ${c.email} | situs: ${c.website ?? 'tidak ada'}${c.personil.length ? ' | personil: ' + c.personil.join(', ') : ''}`),
-      'Untuk tiap kandidat: BUKA situsnya (node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs open <url>), temukan SATU masalah spesifik yang benar-benar kamu lihat (mis. "situs tidak nyaman dibuka di ponsel", "tidak ada tombol booking online", "belum ada halaman layanan"), lalu tulis email pertamanya. Tanpa situs: lewati kandidatnya.',
+      'Untuk tiap kandidat: BUKA situsnya (node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs open <url>), catat SATU hal spesifik yang benar-benar kamu lihat (mis. cara pendaftaran/booking dilakukan, layanan yang ditampilkan), lalu tulis email pertamanya. Tanpa situs: lewati kandidatnya.',
       EMAIL_RULES,
-      ANTI_SLOP_RULES,
       `Tulis berkas ${draftPath} (UTF-8): {"drafts":[{"to":"<email kandidat>","subject","body","temuan":"<temuan spesifik, min 20 karakter>","nama":"<nama bisnis>"}]}.`,
       'BACA ULANG berkasnya, lalu panggil done sekali. KODE memvalidasi dan membuang yang tidak sah; kamu tidak mengirim apa pun.',
     ].join('\n'),
@@ -92,8 +90,7 @@ export function followUpTask({ draftPath, items }) {
     description: [
       'Email pertama berikut sudah terkirim dan terbukti ada di kotak surat, tetapi belum ada balasan dan penerima belum menghubungi lewat WhatsApp. Tulis SATU follow up singkat untuk tiap alamat. Hanya alamat ini.',
       ...items.map((q, i) => `${i + 1}. ${q.to} | ${q.nama ?? ''} | subjek awal: ${q.subject} | temuan awal: ${q.temuan ?? ''} | isi awal: ${String(q.body).replace(/\s+/g, ' ').slice(0, 400)}`),
-      'ATURAN FOLLOW UP: subjek 6-45 karakter dan BEDA dari subjek awal; isi 80-500 karakter, 2 sampai 4 kalimat. Bawa SUDUT BARU yang belum ada di email pertama (mis. satu pengamatan lain di situs mereka, atau satu contoh konkret apa yang akan berubah bagi pelanggan mereka), sebut "Mega Class Digital" dan satu tawaran konkret (website custom, booking online, sistem, SEO), lalu tutup dengan SATU pertanyaan pendek. DILARANG kalimat "sekadar mengingatkan", "menindaklanjuti email kemarin", "apakah sudah membaca". Jangan menyalahkan karena belum membalas. Aturan lain sama dengan email pertama: tanpa pujian, tanpa "mau saya bantu", tanpa jargon, tanpa tautan, tanpa tanda tangan, tanpa "balas STOP", tepat satu tanda tanya.',
-      ANTI_SLOP_RULES,
+      'ATURAN FOLLOW UP: subjek 6-45 karakter dan BEDA dari subjek awal; isi 150-600 karakter. Urutan: "Selamat siang Bapak/Ibu,"; satu kalimat bahwa kamu Farrel dari Mega Class Digital; SUDUT BARU berupa satu contoh konkret yang bisa kami buatkan (website, booking online, sistem) tanpa menilai kekurangan mereka; "Kalau berkenan, boleh saya kirimkan contoh tampilannya?"; "Jika belum diperlukan, tidak apa-apa. Terima kasih atas waktunya." DILARANG "sekadar mengingatkan", "menindaklanjuti", "apakah sudah membaca". Tanpa pujian, jargon, tautan, tanda tangan, "balas STOP"; tepat satu tanda tanya.',
       `Tulis berkas ${draftPath} (UTF-8): {"drafts":[{"to":"<alamat>","subject","body","nama":"<nama bisnis>"}]}. BACA ULANG berkasnya, lalu panggil done sekali. KODE memvalidasi dan membuang yang tidak sah; kamu tidak mengirim apa pun.`,
     ].join('\n'),
   };

@@ -100,14 +100,14 @@ export function draftTalentStoryboard(brief, { palette = 'navy', secondsPerScene
   bs.forEach((b, i) => {
     const n = i + 1; const need = needSeconds(b.narration);
     const seconds = Math.min(secondsPerScene[1], Math.max(secondsPerScene[0], need, Math.round(b.seconds ?? 0)));
-    const st = b.studio ?? {}; const data = { talent: brief.video.talent, shot: st.shot, mood: st.mood, gesture: st.gesture };
+    const st = b.studio ?? {}; const data = { talent: brief.video.talent, shot: st.shot, mood: st.mood, gesture: st.gesture, ...(st.lokasi ? { lokasi: st.lokasi } : {}), ...(st.properti ? { properti: st.properti } : {}) };
     if (st.broll) data.broll = { ...st.broll };
     const cap = String(b.narration ?? '').trim(); const label = cap.split(/\s+/).slice(0, 3).join(' ').slice(0, 24);
     const mk = String(st.broll?.mark ?? '').split(/\s+/).filter((w) => w && cap.toLowerCase().includes(w.toLowerCase())).sort((x, y) => y.length - x.length).slice(0, 1);
     scenes.push({ type: 'talent', seconds, label, caption: cap, highlight: mk, transition: 'cut', data });
   });
   const allowedText = [brief.hook, ...(brief.story ?? []), ...bs.map((b) => b.narration)].filter(Boolean).join(' ');
-  for (const e of checkTalentDirection({ talent: brief.video?.talent, scenes: bs.map((b) => ({ narration: b.narration, shot: b.studio?.shot, mood: b.studio?.mood, gesture: b.studio?.gesture, broll: b.studio?.broll })), allowedText })) errors.push(e);
+  for (const e of checkTalentDirection({ talent: brief.video?.talent, scenes: bs.map((b) => ({ narration: b.narration, shot: b.studio?.shot, mood: b.studio?.mood, gesture: b.studio?.gesture, lokasi: b.studio?.lokasi, properti: b.studio?.properti, broll: b.studio?.broll })), allowedText })) errors.push(e);
   const total = scenes.reduce((t, s) => t + s.seconds, 0);
   if (total < totalSeconds[0] || total > totalSeconds[1]) errors.push(`durasi video ${total} dtk di luar ${totalSeconds[0]}-${totalSeconds[1]} (atur seconds tiap adegan)`);
   const recs = (brief.soundTren ?? []).map((x) => ({ title: x.title, ...(x.artist ? { artist: x.artist } : {}), platform: 'tiktok', why: x.why, source: x.sumber, checkedAt: x.tanggal }));

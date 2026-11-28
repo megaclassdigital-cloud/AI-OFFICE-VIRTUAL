@@ -118,6 +118,25 @@ export async function chooseTopSound({ page, kit, log = () => {} }) {
   return { from, label: info.replace(/^Sound\s*/i, '').replace(/\s*Replace.*$/i, '').slice(0, 80) };
 }
 
+/**
+ * Setelah TikTok mengonfirmasi (URL halaman konten), periksa daftar konten: baris dengan awal judul kita harus muncul. Pindah URL saja tidak membedakan
+ * tayang normal dari "Content under review" / "Only me" (MC-005, 24 Nov 2026: tampil 0 tayangan dan hanya terlihat pemilik). Hanya MELAPORKAN; tidak mengubah status.
+ */
+export async function checkTikTokListing({ page, title, timeoutMs = 40000 }) {
+  const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+  const key = norm(title).slice(0, 24);
+  if (key.length < 8) return { found: false, note: 'judul terlalu pendek untuk dicocokkan' };
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    const txt = norm(await page.evaluate(() => document.body.innerText).catch(() => ''));
+    const i = txt.indexOf(key);
+    if (i >= 0) { const seg = txt.slice(Math.max(0, i - 60), i + 360); return { found: true, underReview: /under review/i.test(seg), onlyMe: /only me/i.test(seg) }; }
+    await page.waitForTimeout(2500);
+  }
+  return { found: false, note: 'baris konten belum terlihat di daftar Studio dalam 40 dtk' };
+}
+export const listingNote = (c) => (c?.found ? (c.underReview ? 'TikTok: konten sedang ditinjau (Content under review)' : c.onlyMe ? 'TikTok: privasi "Only me" (hanya terlihat pemilik)' : undefined) : c?.note);
+
 /** Buang unggahan (tombol Discard) supaya dry-run tidak meninggalkan apa pun. */
 export async function discardUpload({ page, kit, log = () => {} }) {
   try {
@@ -148,7 +167,12 @@ export async function postTikTok({ page, pkg, evidenceDir, log = () => {}, onBef
     clicked = true;
     const t0 = Date.now();
     while (Date.now() - t0 < 90000) {
-      if (SENT_URL_RE.test(page.url()) || (await page.getByText(SENT_RE).count().catch(() => 0))) { await prep.kit.shot('02-terkirim'); log('TikTok mengonfirmasi: post terkirim'); return { status: 'diposting', slides: pkg.slides.length, sound: prep.sound, evidenceDir }; }
+      if (SENT_URL_RE.test(page.url()) || (await page.getByText(SENT_RE).count().catch(() => 0))) {
+        log('TikTok mengonfirmasi: post terkirim');
+        const check = await checkTikTokListing({ page, title: prep.title }).catch(() => null);
+        await prep.kit.shot('02-terkirim'); const note = listingNote(check); if (note) log(`peringatan: ${note}`);
+        return { status: 'diposting', slides: pkg.slides.length, sound: prep.sound, evidenceDir, ...(note ? { note } : {}) };
+      }
       const modal = page.locator('div[role=dialog], div[class*=modal]').getByRole('button', { name: MODAL_CONTINUE_RE });
       if (await modal.count().catch(() => 0)) await prep.kit.click(modal, (await modal.first().innerText().catch(() => 'Continue')).trim(), { allowFinal: true }); // dialog konfirmasi setelah Post
       await page.waitForTimeout(2000);

@@ -1081,11 +1081,11 @@
       "deps": [
         "E5.6"
       ],
-      "status": "OWNER",
+      "status": "TODO",
       "attempts": 0,
       "max_attempts": 3,
       "evidence": "",
-      "notes": "Menunggu owner: balas manual / Graph API / tidak dipakai"
+      "notes": "Keputusan O-011: balas manual oleh owner (2026-11-28). Siap dikerjakan."
     }
   ]
 }

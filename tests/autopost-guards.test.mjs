@@ -113,12 +113,12 @@ describe('jeda dihitung dari waktu posting terakhir (keputusan owner)', () => {
 
 describe('kegagalan sebelum terkirim: coba ulang berjeda dan berbatas', () => {
   const fail = (minAgo) => ({ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: new Date(NOW - minAgo * 60_000).toISOString() });
-  it('menunggu jeda coba ulang; setelah jeda boleh lagi; setelah 3 kegagalan butuh pemeriksaan owner', () => {
+  it('menunggu jeda coba ulang; setelah jeda boleh lagi; setelah 3 kegagalan ditahan sampai jendela 6 jam lewat', () => {
     const r1 = canPostLive({ settings: live(), platform: 'instagram', ledger: [fail(4)], content: 'EDU-1', approval: OK, nowMs: NOW });
     expect(r1.ok).toBe(false); expect(r1.reasons.join(' ')).toMatch(/menunggu coba ulang setelah gagal \(sisa 6 menit/);
     expect(canPostLive({ settings: live(), platform: 'instagram', ledger: [fail(15)], content: 'EDU-1', approval: OK, nowMs: NOW }).ok).toBe(true);
-    const r3 = canPostLive({ settings: live(), platform: 'instagram', ledger: [fail(400), fail(300), fail(200)], content: 'EDU-1', approval: OK, nowMs: NOW });
-    expect(r3.ok).toBe(false); expect(r3.reasons.join(' ')).toMatch(/gagal 3x.*owner/);
+    const r3 = canPostLive({ settings: live(), platform: 'instagram', ledger: [fail(350), fail(300), fail(200)], content: 'EDU-1', approval: OK, nowMs: NOW });
+    expect(r3.ok).toBe(false); expect(r3.reasons.join(' ')).toMatch(/gagal 3x.*otomatis/);
   });
   it('kegagalan konten lain atau platform lain tidak memengaruhi', () => {
     expect(canPostLive({ settings: live(), platform: 'instagram', ledger: [{ ...fail(5), content: 'EDU-2' }], content: 'EDU-1', approval: OK, nowMs: NOW }).ok).toBe(true);
@@ -174,7 +174,7 @@ describe('reset kegagalan oleh owner (catatan "direset")', () => {
   const f = (min) => ({ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'gagal', at: new Date(NOW - min * 60_000).toISOString() });
   const reset = (min) => ({ content: 'EDU-1', platform: 'instagram', mode: 'live', status: 'direset', at: new Date(NOW - min * 60_000).toISOString() });
   it('kegagalan sebelum reset tidak dihitung; sesudah reset dihitung lagi; bukti tetap di ledger', () => {
-    const three = [f(400), f(300), f(200)];
+    const three = [f(350), f(300), f(200)];
     expect(canPostLive({ settings: live(), platform: 'instagram', ledger: three, content: 'EDU-1', approval: OK, nowMs: NOW }).ok).toBe(false);
     expect(canPostLive({ settings: live(), platform: 'instagram', ledger: [...three, reset(100)], content: 'EDU-1', approval: OK, nowMs: NOW }).ok).toBe(true);
     const again = canPostLive({ settings: live(), platform: 'instagram', ledger: [...three, reset(100), f(50)], content: 'EDU-1', approval: OK, nowMs: NOW });

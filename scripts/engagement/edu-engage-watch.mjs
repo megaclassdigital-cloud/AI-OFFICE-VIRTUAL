@@ -32,6 +32,10 @@ export function pickAutoApprovals({ queue, decisions = [], nowMs = Date.now(), c
     .map((q) => ({ commentId: q.commentId, action: 'approve', at: new Date(nowMs).toISOString(), by: 'auto', platform: q.platform, text: q.draft.trim() }));
 }
 
+// Angka performa semua akun dibaca sekali sehari (mulai 19:00 WIB) supaya analisa memakai data nyata.
+let statsDay = null;
+export const statsDue = (nowMs, last) => new Date(nowMs + 7 * 3600e3).getUTCHours() >= 19 && last !== dayKey(nowMs);
+
 const run = (script, args = [], timeoutMs = 360000) => {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'engagement', script), ...args], { cwd: ROOT, encoding: 'utf8', windowsHide: true, timeout: timeoutMs });
   return { code: r.status, out: String(r.stdout ?? '').trim().split('\n').slice(-3).join(' | ').slice(0, 300), err: String(r.stderr ?? '').trim().split('\n').slice(-1)[0]?.slice(0, 200) };
@@ -39,6 +43,7 @@ const run = (script, args = [], timeoutMs = 360000) => {
 
 export async function round() {
   const out = { collect: null, draft: null, approved: 0, publish: null };
+  if (statsDue(Date.now(), statsDay)) { statsDay = dayKey(Date.now()); const r = run('social-stats.mjs', [], 900000); out.stats = r.out || r.err; }
   const c = await collectComments({ platforms: EDU_ENGAGE.platforms, maxPosts: EDU_ENGAGE.igMaxPosts, brand: 'edukasiai' }).catch((e) => ({ ok: false, reason: String(e.message).split('\n')[0] }));
   out.collect = c.ok === false ? `ditunda: ${c.reason ?? '-'}` : Object.entries(c.platforms ?? {}).map(([k, v]) => `${k} ${v.status}${v.read != null ? ` baca ${v.read} baru ${v.new}` : ''}${v.reason ? ' ' + v.reason : ''}`).join('; ');
   out.draft = run('reply-draft.mjs', ['--max', '5']).out;

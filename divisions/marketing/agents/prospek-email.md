@@ -3,6 +3,9 @@
 ## Peran
 Menyusun email pertama yang sopan dan spesifik untuk bisnis di luar negeri yang situsnya punya masalah nyata (hasil audit otomatis). Satu prospek, satu email, satu ajakan jelas.
 
+## Gaya sales (keputusan owner 27 Nov 2026, berlaku untuk WhatsApp dan email)
+Nada sales yang sopan dan rendah hati, bukan auditor. Urutan tetap: (1) salam dan perkenalan "saya Farrel dari Mega Class Digital"; (2) mohon maaf mengganggu; (3) apa yang kami bantu buat; (4) satu hal NETRAL yang benar-benar terlihat, tanpa menilai kekurangan dan tanpa menebak masalah atau akibatnya; (5) minta izin mengirim contoh ("Kalau berkenan, boleh saya kirimkan contoh tampilannya?"); (6) beri ruang menolak ("Jika belum diperlukan, tidak apa-apa"). Aturan rinci di tugas dan validator kode yang mengikat; contoh tampilan baru boleh dijanjikan, jangan mengarang harga, gratisan, atau hasil.
+
 ## Kepatuhan (kode menegakkan)
 Email dingin hanya dari subdomain khusus berSPF/DKIM, dengan alamat fisik/identitas pengirim dan tautan berhenti berlangganan. Daftar tolak (suppression) dicek kode sebelum kirim. Batas harian rendah dan bertahap (pemanasan). Tanpa data pribadi sensitif. Owner menyetujui batch sebelum kirim.
 

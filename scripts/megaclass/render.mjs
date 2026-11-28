@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildPosterWhiteHtml } from './poster-hero.mjs';
 import { BRAND_DIR, loadConfig, loadTemplates, checkDesign } from './checks.mjs';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -38,7 +39,49 @@ export function iconSvg(name) {
 const SIZES = { hook: { title: 92, body: 42 }, statement: { title: 76, body: 42 }, list: { title: 68, item: 40 }, steps: { title: 68, item: 40 }, proof: { title: 68, body: 40 }, cta: { title: 84, body: 42 } };
 
 /** HTML satu slide. Pure: tidak membaca jaringan. ctx: { W, H, pal, index, total, config, format } */
+/** Poster promosi (single-design): komposisi heboh ala iklan komersial dengan palet merek (biru, cyan, kuning). Murni kode; Designer hanya memilih layout dan mengisi slot. */
+export function buildPosterHtml(slide, ctx) {
+  const { W, H, config } = ctx; const s = slide.slots; const em = slide.emphasis ?? []; const layout = ['burst', 'diagonal', 'spotlight', 'putih'].includes(s.layout) ? s.layout : 'putih';
+  if (layout === 'putih') return buildPosterWhiteHtml(slide, ctx, { esc, emphasize, fonts, iconSvg });
+  const L = {
+    burst: { bg: 'radial-gradient(circle at 50% 38%,#2f6bff 0,#1d4ed8 38%,#0b1f4d 100%)', ink: '#ffffff', hi: '#ffe94a', rays: true },
+    diagonal: { bg: '#ffe94a', ink: '#0b1f4d', hi: '#1d4ed8', rays: false },
+    spotlight: { bg: 'radial-gradient(circle at 50% 30%,#164e8f 0,#0b1f4d 46%,#020617 100%)', ink: '#ffffff', hi: '#22d3ee', rays: false },
+  }[layout];
+  const items = (s.items ?? []).slice(0, 3).map((x) => `<li><i>✓</i>${esc(x)}</li>`).join('');
+  const rays = L.rays ? `<div class="rays"></div>` : layout === 'diagonal' ? `<div class="tri"></div>` : '';
+  const icon = slide.icon ? `<div class="bigicon">${iconSvg(slide.icon)}</div>` : '';
+  const badge = s.badge ? `<div class="badge"><span>${esc(s.badge)}</span></div>` : '';
+  const offer = s.offer ? `<div class="offer">${esc(s.offer)}</div>` : '';
+  const wa = ctx.cta === 'wa' ? `<div class="wa">WhatsApp ${esc(config.whatsapp?.display ?? '+62 898-7633-469')}</div>` : '';
+  const diag = layout === 'diagonal';
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>${fonts()}
+*{box-sizing:border-box;margin:0;padding:0}html,body{width:${W}px;height:${H}px;overflow:hidden}
+body{font-family:'Manrope',sans-serif;position:relative;background:${L.bg};color:${L.ink}}
+.rays{position:absolute;left:-50%;top:-30%;width:200%;height:200%;background:repeating-conic-gradient(from 0deg at 50% 38%,rgba(255,255,255,.10) 0 7deg,rgba(255,255,255,0) 7deg 14deg);transform:scale(.9)}
+.tri{position:absolute;right:0;top:0;width:560px;height:620px;background:#1d4ed8;clip-path:polygon(38% 0,100% 0,100% 100%,0 46%)}
+.dots{position:absolute;right:-40px;bottom:120px;width:420px;height:420px;background:radial-gradient(circle,${diag ? 'rgba(11,31,77,.18)' : 'rgba(255,255,255,.14)'} 3px,transparent 4px) 0 0/26px 26px;transform:rotate(-10deg)}
+.bigicon{position:absolute;right:-60px;top:120px;width:560px;height:560px;color:${diag ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.10)'}}.bigicon svg{width:100%;height:100%;stroke-width:1.1}
+.brand{position:absolute;left:64px;top:52px;display:flex;align-items:center;gap:14px;font-weight:800;font-size:28px;letter-spacing:.02em;color:${diag ? '#0b1f4d' : '#ffffff'}}
+.brand .mc{width:52px;height:52px;border-radius:13px;background:#0b1f4d;color:#38bdf8;display:flex;align-items:center;justify-content:center;font-size:26px;letter-spacing:-.04em}
+.badge{position:absolute;right:56px;top:84px;width:250px;height:250px;display:flex;align-items:center;justify-content:center;transform:rotate(12deg);background:#ffe94a;color:#0b1f4d;clip-path:polygon(50% 0,60% 14%,76% 6%,80% 24%,97% 26%,90% 43%,100% 55%,86% 66%,90% 84%,72% 84%,64% 100%,50% 88%,36% 100%,28% 84%,10% 84%,14% 66%,0 55%,10% 43%,3% 26%,20% 24%,24% 6%,40% 14%);filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+.badge span{font-weight:800;font-size:46px;line-height:1.05;text-align:center;text-transform:uppercase;padding:0 40px;letter-spacing:-.02em}
+#safe{position:absolute;left:64px;right:64px;top:300px;bottom:330px;display:flex;flex-direction:column;justify-content:center;gap:28px}
+h1{font-weight:800;font-size:116px;line-height:.98;letter-spacing:-.035em;text-transform:uppercase;color:${L.ink};text-shadow:${diag ? '0 6px 0 rgba(255,255,255,.55)' : '0 8px 0 rgba(0,0,0,.28)'};transform:rotate(-2.5deg);transform-origin:left center}
+mark{background:none;color:${L.hi}}
+.body{font-weight:600;font-size:42px;line-height:1.3;color:${diag ? '#0b1f4d' : 'rgba(255,255,255,.92)'};max-width:${diag ? 700 : 880}px}
+.items{list-style:none;display:flex;flex-direction:column;gap:14px}
+.items li{display:flex;gap:16px;align-items:center;font-weight:800;font-size:38px;color:${diag ? '#0b1f4d' : '#ffffff'}}
+.items i{flex:none;width:48px;height:48px;border-radius:50%;background:${diag ? '#1d4ed8' : '#22d3ee'};color:${diag ? '#ffffff' : '#0b1f4d'};font-style:normal;font-weight:800;font-size:30px;display:flex;align-items:center;justify-content:center}
+.offer{position:absolute;left:-30px;right:-30px;bottom:200px;padding:30px 90px;background:${diag ? '#0b1f4d' : '#ffe94a'};color:${diag ? '#ffe94a' : '#0b1f4d'};font-weight:800;font-size:60px;letter-spacing:-.02em;text-transform:uppercase;text-align:center;transform:rotate(-3deg);box-shadow:0 14px 30px rgba(0,0,0,.35)}
+.foot{position:absolute;left:64px;right:64px;bottom:56px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:32px;color:${diag ? '#0b1f4d' : '#ffffff'}}
+.foot b{color:${diag ? '#1d4ed8' : '#22d3ee'}}
+.wa{background:${diag ? '#0b1f4d' : '#ffffff'};color:${diag ? '#ffffff' : '#0b1f4d'};border-radius:40px;padding:12px 30px;font-size:30px}
+</style></head><body>${rays}<div class="dots"></div>${icon}<div class="brand"><span class="mc">MC</span><span>MEGA CLASS DIGITAL</span></div>${badge}<div id="safe"><h1>${emphasize(s.title ?? '', em)}</h1>${s.body ? `<p class="body">${emphasize(s.body, em)}</p>` : ''}${items ? `<ul class="items">${items}</ul>` : ''}</div>${offer}<div class="foot"><span><b>megaclassdigital.com</b></span>${wa}</div></body></html>`;
+}
+
 export function buildSlideHtml(slide, ctx) {
+  if (slide.template === 'poster') return buildPosterHtml(slide, ctx);
   const { W, H, pal, index, total, config } = ctx; const s = slide.slots; const em = slide.emphasis ?? []; const z = SIZES[slide.template];
   const kicker = s.kicker ? `<div class="kicker">${esc(s.kicker)}</div>` : '';
   const title = `<h1>${emphasize(s.title ?? '', em)}</h1>`;
@@ -90,7 +133,7 @@ export async function renderDesign({ design, brief, outDir, withVideo = true, pl
     const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
     const total = design.slides.length;
     for (let i = 0; i < total; i++) {
-      const html = buildSlideHtml(design.slides[i], { W, H, pal, index: i, total, config, format: design.format });
+      const html = buildSlideHtml(design.slides[i], { W, H, pal, index: i, total, config, format: design.format, cta: plan?.cta });
       await page.setContent(html, { waitUntil: 'load' }); await page.evaluate(() => document.fonts.ready);
       const m = await page.evaluate(() => {
         const safe = document.getElementById('safe'); const r = safe.getBoundingClientRect();

@@ -27,11 +27,11 @@ describe('email-core', () => {
     expect(applyOutcome({ cutFactor: 0.5 }, 'ok', now).cutFactor).toBe(0.6);
     expect(applyOutcome({}, 'bounce', now).pausedUntilMs).toBe(0);
   });
-  it('slot acak: jumlah n, dalam jendela, berjarak minimal 20 menit', () => {
+  it('slot acak: jumlah n, dalam jendela, berjarak minimal 15 menit', () => {
     const now = WIB('2026-11-30', 8);
     for (let k = 0; k < 20; k++) {
       const s = planSlots({ nowMs: now, n: 8 }); expect(s).toHaveLength(8);
-      for (let i = 1; i < s.length; i++) expect(s[i] - s[i - 1]).toBeGreaterThanOrEqual(20 * 60000);
+      for (let i = 1; i < s.length; i++) expect(s[i] - s[i - 1]).toBeGreaterThanOrEqual(15 * 60000);
       expect(s[0]).toBeGreaterThanOrEqual(WIB('2026-11-30', 9)); expect(s[7]).toBeLessThanOrEqual(WIB('2026-11-30', 16, 30) + 0);
     }
   });
@@ -47,21 +47,26 @@ describe('email-core', () => {
     expect(canSendEmailNow({ ...base, slots: [WIB('2026-11-30', 14)] }).code).toBe('belum-giliran');
   });
   it('validateEmailDraft', () => {
-    const body = 'Di situs Klinik A, pasien yang mau booking harus chat WhatsApp dulu, tidak ada pilihan tanggal dan jam. Akibatnya yang mencari jadwal malam hari sering berhenti di situ. Saya Farrel dari Mega Class Digital, kami membuat website custom dan sistem booking online untuk klinik dan usaha lokal. Siapa yang sekarang mengurus website Klinik A?';
+    const body = 'Selamat siang Bapak/Ibu,\n\nPerkenalkan, saya Farrel dari Mega Class Digital. Mohon maaf mengganggu waktunya. Kami membantu klinik membuat website dan booking online.\n\nSaya sempat membuka situs Klinik A dan melihat jadwal diatur lewat WhatsApp. Kalau berkenan, boleh saya kirimkan contoh tampilannya?\n\nJika belum diperlukan, tidak apa-apa. Terima kasih atas waktunya.';
+    const fu = 'Selamat siang Bapak/Ibu, saya Farrel dari Mega Class Digital. Satu contoh yang bisa kami buatkan untuk Klinik A: halaman booking dengan pilihan tanggal dan jam. Kalau berkenan, boleh saya kirimkan contoh tampilannya? Jika belum diperlukan, tidak apa-apa. Terima kasih atas waktunya.';
     const d = { to: 'x@klinik.id', subject: 'Situs klinik di ponsel', body, temuan: 'situs tidak mobile friendly di halaman utama' };
     expect(validateEmailDraft(d).ok).toBe(true);
     expect(validateEmailDraft({ ...d, body: body + ' https://x.id' }).ok).toBe(false);
     expect(validateEmailDraft({ ...d, body: body.replace('Mega Class Digital', 'kami') }).ok).toBe(false); // wajib menyebut merek
     expect(validateEmailDraft({ ...d, body: body.replace('?', '.') }).ok).toBe(false); // wajib tepat satu pertanyaan
-    expect(validateEmailDraft({ ...d, body: 'Situs Anda keren banget. ' + body }).ok).toBe(false); // pujian pembuka
-    expect(validateEmailDraft({ ...d, body: body.replace('Siapa yang sekarang mengurus', 'Mau saya bantu mengurus') }).ok).toBe(false); // nada chatbot
+    expect(validateEmailDraft({ ...d, body: body.replace('Kami membantu', 'Situs Anda keren banget. Kami membantu') }).alasan).toMatch(/pujian/);
+    expect(validateEmailDraft({ ...d, body: body.replace('boleh saya kirimkan', 'mau saya bantu kirimkan') }).alasan).toMatch(/chatbot/);
+    expect(validateEmailDraft({ ...d, body: body.replace('Selamat siang Bapak/Ibu,', 'Di situs Klinik A ada booking.') }).alasan).toMatch(/salam/);
+    expect(validateEmailDraft({ ...d, body: body.replace('Mohon maaf mengganggu waktunya. ', '') }).alasan).toMatch(/maaf/);
+    expect(validateEmailDraft({ ...d, body: body.replace('jadwal diatur lewat WhatsApp', 'jadwal masih manual lewat WhatsApp') }).alasan).toMatch(/netral/);
+    expect(validateEmailDraft({ ...d, body: body.replace('Jika belum diperlukan, tidak apa-apa. ', '') }).alasan).toMatch(/menolak/);
     expect(validateEmailDraft({ ...d, subject: 'Mega Class Digital untuk klinik' }).ok).toBe(false); // subjek bermerek
-    expect(validateEmailDraft({ ...d, body: body.replace('di situ.', 'di situ!') }).ok).toBe(false); // tanda khas AI
+    expect(validateEmailDraft({ ...d, body: body.replace('waktunya.', 'waktunya!') }).ok).toBe(false); // tanda khas AI
     expect(validateEmailDraft(d, { suppression: ['x@klinik.id'] }).ok).toBe(false);
     expect(validateEmailDraft({ ...d, subject: 'Re: halo semua' }).ok).toBe(false);
     const tanpaTawaran = 'Saya Farrel dari Mega Class Digital. Kemarin saya sempat menulis soal klinik Anda dan ingin memastikan pesannya sampai. Apakah ada orang lain yang sebaiknya saya hubungi mengenai hal ini?';
     expect(validateEmailDraft({ ...d, body: tanpaTawaran }, { tahap: 2 }).ok).toBe(false); // tanpa tawaran
-    expect(validateEmailDraft({ ...d, body: body }, { tahap: 2, existing: ['x@klinik.id'] }).ok).toBe(true); // tahap 2 boleh ke alamat yang sudah dihubungi
+    expect(validateEmailDraft({ ...d, body: fu }, { tahap: 2, existing: ['x@klinik.id'] }).ok).toBe(true); // tahap 2 boleh ke alamat yang sudah dihubungi
   });
   it('composeBody menambah tanda tangan bertaut website dan WhatsApp, tanpa STOP; classify Graph', () => {
     const out = composeBody('Isi', { tanda_tangan: 'Farrel, Mega Class', wa_nomor: '0898-7633-469' });
@@ -79,18 +84,18 @@ describe('pasar dan jam emas', () => {
     expect(openMarkets(WIB('2026-11-30', 19))).toEqual([]);
     expect(openMarkets(WIB('2026-11-29', 10))).toEqual([]);            // Minggu
   });
-  it('planDaySlots membagi kuota 50/20/30 dan tiap slot di jendela pasarnya', () => {
+  it('planDaySlots membagi kuota 65/25/10 dan tiap slot di jendela pasarnya', () => {
     const now = WIB('2026-11-30', 8); const s = planDaySlots({ nowMs: now, n: 30 });
     expect(s).toHaveLength(30);
-    expect(s.filter((x) => x.market === 'id')).toHaveLength(16); expect(s.filter((x) => x.market === 'eu')).toHaveLength(6); expect(s.filter((x) => x.market === 'us')).toHaveLength(8); // jendela US hanya muat 8 slot berjarak 20 menit: sisa ke ID
+    expect(s.filter((x) => x.market === 'id')).toHaveLength(20); expect(s.filter((x) => x.market === 'eu')).toHaveLength(7); expect(s.filter((x) => x.market === 'us')).toHaveLength(3); // jendela US hanya muat 8 slot berjarak 20 menit: sisa ke ID
     for (const x of s.filter((y) => y.market === 'us')) { expect(x.t).toBeGreaterThanOrEqual(WIB('2026-11-30', 21)); expect(x.t).toBeLessThanOrEqual(WIB('2026-11-30', 23, 30)); }
   });
   it('email Inggris: valid lolos; DE/AT, jargon, pembuka basi, tanda seru ditolak; tanda tangan memuat cara berhenti', () => {
-    const body = 'Your booking page asks customers to message you on Instagram before they can pick a time. A visitor who finds you at night has no way to book and usually leaves. I am Farrel from Mega Class Digital, we build booking websites for small studios in about two weeks. Would a booking page that works without any chat be useful for your studio?';
+    const body = 'Hello,\n\nI am Farrel from Mega Class Digital. Apologies for the unexpected message. We help small studios build booking websites.\n\nI visited your website and noticed that bookings are arranged through Instagram messages. Would you like me to send a short example?\n\nIf not, no problem at all. Thank you for your time.';
     const d = { to: 'hello@studio.co.uk', subject: 'booking page at your studio', body, temuan: 'no online booking, only Instagram DM', market: 'eu' };
     expect(validateEmailDraft(d).ok).toBe(true);
     expect(validateEmailDraftEn({ ...d, to: 'info@firma.de' }).alasan).toMatch(/DE.AT/);
-    expect(validateEmailDraftEn({ ...d, body: body.replace('Your booking page', 'I came across your booking page') }).ok).toBe(false);
+    expect(validateEmailDraftEn({ ...d, body: body.replace('I visited your website', 'I came across your website') }).ok).toBe(false);
     expect(validateEmailDraftEn({ ...d, body: body + ' Seamless!' }).ok).toBe(false);
     expect(composeBodyEn(body, {})).toMatch(/Reply "no"/);
   });

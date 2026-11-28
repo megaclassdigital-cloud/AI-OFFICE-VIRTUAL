@@ -1,18 +1,45 @@
 {
-  "_catatan": "Keputusan Claude (delegasi owner, 17 Nov 2026). Nomor WhatsApp baru rawan diblokir bila langsung ramai: batas harian naik bertahap. startDate diisi KODE saat login WhatsApp (QR) pertama berhasil; selama null tidak ada pesan terkirim.",
+  "_catatan": "Keputusan Claude (delegasi owner, 17 Nov 2026). Nomor WhatsApp baru rawan diblokir bila langsung ramai: batas harian naik bertahap. startDate diisi KODE saat login WhatsApp (QR) pertama berhasil; selama null tidak ada pesan terkirim. Owner memulai 20 Nov 2026 (WhatsApp lewat jembatan JARVIS, fokus Indonesia); hari Minggu dilewati; 3 gagal beruntun menghentikan hari itu. 27 Nov: owner meminta 20 per hari; tangga naik ke 20 pada 2 Des, jeda 18-26 menit.",
   "timezoneOffsetMinutes": 420,
-  "startDate": null,
-  "sendWindow": { "start": "09:00", "end": "17:00" },
-  "intervalMinutes": 45,
-  "jitterMinutes": 10,
+  "startDate": "2026-11-20",
+  "sendWindow": {
+    "start": "09:00",
+    "end": "17:00"
+  },
+  "intervalMinutes": 18,
+  "jitterMinutes": 8,
   "ramp": [
-    { "fromDay": 0, "maxPerDay": 5 },
-    { "fromDay": 3, "maxPerDay": 10 },
-    { "fromDay": 7, "maxPerDay": 15 },
-    { "fromDay": 14, "maxPerDay": 20 }
+    {
+      "fromDay": 0,
+      "maxPerDay": 5
+    },
+    {
+      "fromDay": 2,
+      "maxPerDay": 8
+    },
+    {
+      "fromDay": 5,
+      "maxPerDay": 12
+    },
+    {
+      "fromDay": 9,
+      "maxPerDay": 16
+    },
+    {
+      "fromDay": 12,
+      "maxPerDay": 20
+    }
   ],
   "researchBetweenSends": true,
   "nightlyReportAt": "21:00",
   "hotDefinition": "balasan yang menanyakan harga/paket, meminta demo atau meeting, atau menyetujui lanjut bicara",
-  "optOutWords": ["stop", "berhenti", "jangan hubungi", "unsubscribe"]
+  "optOutWords": [
+    "stop",
+    "berhenti",
+    "jangan hubungi",
+    "unsubscribe"
+  ],
+  "skipDays": [
+    0
+  ]
 }

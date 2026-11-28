@@ -5,7 +5,7 @@ import path from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { assertClickAllowed } from '../autopost/guards.mjs';
 import { StepError } from '../autopost/instagram.mjs';
-import { UPLOAD_URL, SENT_RE, SENT_URL_RE, discardUpload } from '../autopost/tiktok.mjs';
+import { UPLOAD_URL, SENT_RE, SENT_URL_RE, discardUpload, checkTikTokListing, listingNote } from '../autopost/tiktok.mjs';
 
 const MODAL_CONTINUE_RE = /^(Post now|Post anyway|Continue)$/i;
 function makeKit({ page, evidenceDir, dryRun, log }) {
@@ -94,7 +94,12 @@ export async function postTikTokVideo({ page, pkg, evidenceDir, log = () => {}, 
     await prep.kit.click(prep.post, 'Post', { allowFinal: true }); clicked = true;
     const t0 = Date.now();
     while (Date.now() - t0 < 120000) {
-      if (SENT_URL_RE.test(page.url()) || (await page.getByText(SENT_RE).count().catch(() => 0))) { await prep.kit.shot('03-terkirim'); log('TikTok mengonfirmasi: video terkirim'); return { status: 'diposting', evidenceDir }; }
+      if (SENT_URL_RE.test(page.url()) || (await page.getByText(SENT_RE).count().catch(() => 0))) {
+        log('TikTok mengonfirmasi: video terkirim');
+        const check = await checkTikTokListing({ page, title: pkg.captionFull }).catch(() => null);
+        await prep.kit.shot('03-terkirim'); const note = listingNote(check); if (note) log(`peringatan: ${note}`);
+        return { status: 'diposting', evidenceDir, ...(note ? { note } : {}) };
+      }
       const modal = page.locator('div[role=dialog], div[class*=modal]').getByRole('button', { name: MODAL_CONTINUE_RE });
       if (await modal.count().catch(() => 0)) await prep.kit.click(modal, (await modal.first().innerText().catch(() => 'Continue')).trim(), { allowFinal: true });
       await page.waitForTimeout(2000);

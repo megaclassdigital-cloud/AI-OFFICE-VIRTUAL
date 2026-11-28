@@ -78,16 +78,26 @@ export const MARKETING_SLOP = [
   [/\bbisa jadi (kunci|jawaban)\b|\bmenjadi (kunci|jawaban)\b/i, 'hedging kabur "bisa jadi kuncinya"'],
 ];
 
+
+// ───── Audit copy Mega 20 Nov 2026: kebiasaan mesin yang lolos dan istilah yang tidak dipakai audiens (pemilik UMKM, kontraktor, distributor). ─────
+export const AUDIENCE_TELLS = [
+  [/\bbiar (tidak|nggak|ga) ketinggalan\b|\blike kalau (ini|itu) (kamu|kamu juga|relate)\b/i, 'ajakan follow/like berpola seragam; beri alasan khusus konten ini (apa yang akan mereka dapat/rasakan)'],
+  [/\b(naik|meningkat|membaik|bertambah) (jelas|signifikan|drastis)\b|\bsignifikan\b/i, 'hasil kabur tanpa angka; sebut angka dari brief atau hapus klaimnya'],
+  [/\bimpersonat\w*|\borganized crime\b|\bend[- ]to[- ]end\b|\bsocial proof\b|\bself[- ]diagnosis\b|\bqualified\b|\bbreakdown\b|\bno surprise\b|\bvague\b|\bwireframe\b|\bmockup\b|\bquality assurance\b|\bdeployment\b|\bhidden cost\b|\btrust signal\b|\bbuyer[- ]intent\b|\bdata[- ]driven\b|\bconversion rate\b/i, 'istilah Inggris/korporat yang tidak dipakai audiens; ganti kata sehari-hari (menyamar, bukti dari pembeli lain, rincian, tanpa biaya tersembunyi, dst.)'],
+];
+const PRONOUN_ANDA = /\banda\b/i; const PRONOUN_KAMU = /\b(kamu|kau|mu)\b|(?<=\w)mu\b/i;
+
 /** Galat R-SLOP untuk SATU brief Mega: [{ label, text }] dari hook, story, narasi, headline, poin, caption. */
 export function slopBriefErrors(brief) {
   const fields = [['hook', brief?.hook], ...(brief?.story ?? []).map((t, i) => [`story[${i + 1}]`, t]), ...(brief?.video?.scenes ?? []).map((s, i) => [`adegan ${i + 1}`, s.narration]), ['design.headline', brief?.design?.headline], ...(brief?.design?.points ?? []).map((t, i) => [`design.poin[${i + 1}]`, t]), ['design.caption', brief?.design?.caption]].filter(([, t]) => typeof t === 'string' && t.trim());
   const e = [];
   for (const [label, t] of fields) {
-    for (const [re, why] of [...SLOP_PHRASES, ...MARKETING_SLOP]) { const m = t.match(re); if (m) e.push(`${label}: [R-SLOP] ${why}: "${m[0]}"; tulis klaim spesifik (siapa, apa, berapa, dari sumber mana)`); }
+    for (const [re, why] of [...SLOP_PHRASES, ...MARKETING_SLOP, ...AUDIENCE_TELLS]) { const m = t.match(re); if (m) e.push(`${label}: [R-SLOP] ${why}: "${m[0]}"; tulis klaim spesifik (siapa, apa, berapa, dari sumber mana)`); }
     if (EMOJI_SLOP.test(t)) e.push(`${label}: [R-SLOP] emoji klise (roket, kilau, bohlam, api); hapus`);
     if ((t.match(/!/g) ?? []).length > 1) e.push(`${label}: [R-SLOP] lebih dari satu tanda seru; nada berteriak terbaca seperti iklan`);
   }
   const all = fields.map(([, t]) => t).join(' ');
+  if (PRONOUN_ANDA.test(all) && PRONOUN_KAMU.test(all)) e.push('brief: [R-SLOP] sapaan campur "Anda" dan "kamu"; pakai "kamu" saja di seluruh konten (nada akun Mega Class)');
   const dashes = (all.match(/[—–]/g) ?? []).length;
   if (dashes > 1) e.push(`brief: [R-SLOP] tanda pisah panjang dipakai ${dashes}x; maksimal 1`);
   const frames = fields.filter(([, t]) => CONTRAST_FRAME.test(t));
@@ -95,5 +105,12 @@ export function slopBriefErrors(brief) {
   const firsts = {};
   for (const [label, t] of fields.filter(([l]) => l.startsWith('adegan'))) { const w = t.trim().split(/\s+/)[0]?.toLowerCase().replace(/[^a-z]/g, ''); if (w) (firsts[w] ??= []).push(label); }
   for (const [w, list] of Object.entries(firsts)) if (list.length >= 4) e.push(`${list[3]}: [R-SLOP] ${list.length} narasi adegan diawali kata sama "${w}"; variasikan ritme`);
+  return e;
+}
+
+/** Untuk teks desain (slide): galat kebiasaan mesin + istilah asing. label mis. "slide 2". */
+export function copyTellErrors(label, text) {
+  const e = [];
+  for (const [re, why] of [...SLOP_PHRASES, ...MARKETING_SLOP, ...AUDIENCE_TELLS]) { const m = String(text ?? '').match(re); if (m) e.push(`${label}: [R-SLOP] ${why}: "${m[0]}"`); }
   return e;
 }

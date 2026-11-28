@@ -1,8 +1,8 @@
 // Usulan jadwal terbit artikel (deterministik, tanpa LLM). Keputusan owner 20 Nov 2026: artikel dibuat hari ini dijadwalkan HARI YANG SAMA.
-// Slot terbit WIB (UTC+7): 09:00, 15:00, 21:00 (jeda minimal 6 jam antar-terbit supaya tidak terbaca konten massal). Paling cepat 45 menit dari sekarang
-// (waktu bagi owner menyetujui di admin); tenggat persetujuan 30 menit sebelum slot. Pasangan terjemahan memakai jadwal yang sama dengan aslinya.
-export const SLOT_HOURS_WIB = [9, 15, 21];
-export const MIN_GAP_HOURS = 6;
+// Slot terbit WIB (UTC+7): 08, 11, 14, 17, 20 (jeda minimal 3 jam antar-terbit supaya tidak terbaca konten massal). Paling cepat 45 menit dari sekarang
+// (waktu bagi owner menahan/menyetujui di admin); tenggat persetujuan 30 menit sebelum slot hanya berlaku di mode minta persetujuan. Pasangan terjemahan memakai jadwal yang sama dengan aslinya.
+export const SLOT_HOURS_WIB = [8, 11, 14, 17, 20];
+export const MIN_GAP_HOURS = 3;
 const WIB_MS = 7 * 3600 * 1000;
 
 export function proposeSchedule(takenIso = [], now = new Date(), { minLeadMinutes = 45, approvalMinutesBefore = 30, minGapHours = MIN_GAP_HOURS } = {}) {

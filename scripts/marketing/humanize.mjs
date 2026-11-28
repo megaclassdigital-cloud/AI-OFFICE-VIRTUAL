@@ -90,6 +90,12 @@ export function humanize(md) {
  * menawarkan bantuan tanpa alasan, minta izin berlebihan, memuji dulu, dan jargon pemasaran. Dipakai validator email dan WhatsApp.
  */
 export const SERVILE_RE = /(mau (saya|kami|aku) bantu|boleh (saya|kami|aku) (bantu|kirim|tawarkan|share|bagikan|jelaskan|tunjukkan|perlihatkan|berikan|sampaikan)|ada yang bisa (saya|kami) bantu|izin(kan)? (saya|kami)|apakah (anda|bapak|ibu|kakak) (berminat|tertarik)|kalau (berminat|tertarik)|semoga email ini|mohon maaf (mengganggu|atas gangguan)|perkenalkan,? nama saya|salam kenal|saya (ingin|mau) menawarkan|kami menawarkan|(saya|kami) bisa (bantu|bikin|buat|perbaiki|tambah|siapkan|setup)|(bisa|boleh) (saya|kami) (bantu|setup|buatkan|bikinkan)|tertarik (coba|untuk)|siap dimulai|mau (lihat|coba|dicoba|saya))/i;
+// Keputusan owner 27 Nov 2026: outreach harus bersopan santun Indonesia (perkenalan, mohon maaf, minta izin, ruang menolak).
+// Yang tetap dilarang hanyalah pola bot/penjual massal.
+export const BOT_RE = /(mau (saya|kami|aku) bantu|ada yang bisa (saya|kami) bantu|apakah (anda|bapak|ibu|bapak\/ibu|kakak) (berminat|tertarik)|semoga email ini|salam kenal)/i;
+/** Kata yang menilai/menebak kekurangan; dilarang di kalimat pengamatan ("Saya sempat ..."). */
+export const JUDGE_RE = /\b(masih|belum|hanya|cuma|harus|tidak (ada|bisa|dapat|menemukan|langsung|tersedia|punya)|manual|satu per satu|rusak|lambat|susah|sulit|ribet|kurang)\b/i;
+export const OBSERVATION_RE = /Saya sempat (membuka|melihat|mampir|mengunjungi)[^.?]*[.?]/i;
 export const FLATTERY_RE = /(keren|bagus banget|mantap|luar biasa|impresif|salut|kagum|sangat menarik|rapi banget|profesional banget)/i;
 export const JARGON_RE = /(conversion|konversi|online presence|optimalkan|optimasi bisnis|tingkatkan (omzet|penjualan|bisnis)|solusi (digital|terbaik|terpadu)|go digital|branding|engagement|brand awareness|leverage|growth)/i;
 export const ANTI_SLOP_RULES = [

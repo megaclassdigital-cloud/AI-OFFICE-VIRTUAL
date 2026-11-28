@@ -89,7 +89,7 @@ Mode kamera: `orbit` (jarak, dari, ke, tinggi) atau `dorong` (fokus, jarak, jara
    "transition": "fade",
    "data": {
     "title": "Tanya kami untuk rincian jelas",
-    "subtitle": "Ceritakan kebutuhan bisnis Anda."
+    "subtitle": "Ceritakan kebutuhan bisnismu."
    }
   }
  ]
@@ -102,6 +102,9 @@ Mode kamera: `orbit` (jarak, dari, ke, tinggi) atau `dorong` (fokus, jarak, jara
 - Angka yang tampil HARUS ada di brief (kode menolak angka baru). Ikon hanya dari daftar di templates.json. Teks yang kepanjangan DITOLAK, bukan dipotong.
 - Irama: 4-8 detik per adegan, satu ide per adegan, ganti tipe dan palet agar tidak monoton, hindari tiga adegan berturut-turut bertipe sama.
 
+
+## Satu konteks aturan (WAJIB)
+Baca skill `aturan-divisi` (peta tunggal: urutan kuasa, siapa memegang apa, aturan wajib owner) bersama `pelajaran-kegagalan`, `bahasa-audiens`, dan `anti-slop-design`, lalu `reports/megaclass/KEGAGALAN-AGEN.md`. Aturan dirawat di skill-skill itu dan di kode; dokumen ini hanya detail peran. Bila ada yang bertentangan, ikuti urutan kuasa di `aturan-divisi` dan catat sebagai temuan, jangan menebak.
 ## Alur
 Tulis storyboard.json lalu panggil done sekali dengan ringkasan satu kalimat (lihat protokol). Kode memvalidasi, merender video, lalu QA memeriksa.
 

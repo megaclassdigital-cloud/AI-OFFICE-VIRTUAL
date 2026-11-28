@@ -224,6 +224,20 @@ describe('jadwal terstruktur: paket atomik + kalender', async () => {
     const r = nextPublication(base({ ledger: fails }));
     expect(r.blocked.some((b) => b.id === 'A' && /macet/.test(b.reasons.join()))).toBe(true); expect(r.job).toMatchObject({ id: 'A', platform: 'tiktok' });
   });
+  it('sisa platform paket lama (TikTok/Threads) tidak memakan slot minggu baru; video tetap dapat slot Rabu', () => {
+    // A dimulai minggu lalu (Instagram), TikTok+Threads baru selesai Senin-Selasa minggu ini: slot minggu ini masih kosong semua.
+    const carry = [posted('A', 'instagram', '2026-11-04T20:00:00'), posted('A', 'tiktok', '2026-11-09T20:00:00'), posted('A', 'threads', '2026-11-10T20:00:00')];
+    const r = nextPublication(base({ ledger: carry, items: [item('B', 'video-faceless'), item('C')], decisions: [dec('B', '2026-11-06T00:00:00Z'), dec('C', '2026-11-07T00:00:00Z')], hashes: hashes('B', 'C'), nowMs: wib('2026-11-11T19:30:00') }));
+    expect(r.job).toBeTruthy(); // slot 1 (Sen, desain) sudah lewat dan kosong: konten desain C mulai lebih dulu
+    expect(r.blocked.some((b) => /kalender minggu ini penuh/.test(b.reasons.join()))).toBe(false);
+    const w = weekCalendar({ items: base().items, ledger: carry, settings: S, nowMs: wib('2026-11-11T20:00:00') });
+    expect(w.map((x) => x.state)).toEqual(['terbuka', 'terbuka', 'menunggu', 'menunggu']);
+  });
+  it('kuota mingguan menghitung konten yang mulai minggu ini, bukan sisa paket lama', () => {
+    const carry = [posted('A', 'instagram', '2026-11-04T20:00:00'), posted('A', 'tiktok', '2026-11-09T20:00:00')];
+    const g = canPublish({ settings: S, platform: 'threads', content: 'A', hash: 'h-A', decision: dec('A', '2026-11-05T00:00:00Z'), ledger: carry, nowMs: wib('2026-11-11T20:00:00') });
+    expect(g.ok).toBe(true);
+  });
   it('weekCalendar: slot terisi, terbuka, menunggu', () => {
     const ledger = [posted('A', 'instagram', '2026-11-09T20:00:00')];
     const w = weekCalendar({ items: base().items, ledger, settings: S, nowMs: wib('2026-11-11T20:00:00') });

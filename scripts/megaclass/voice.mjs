@@ -26,8 +26,8 @@ export const gemModels = () => [...new Set([GEM_MODEL(), ...String(process.env.M
 let lastGoodModel = null;
 const GEM_VOICE = () => process.env.MEGA_GEMINI_VOICE ?? 'Kore';
 /** Suara per talent (14 Nov 2026): sebelumnya SATU preset perempuan (Kore) dipakai juga untuk talent cowok. Dapat ditimpa env MEGA_VOICE_COWOK / MEGA_VOICE_CEWEK. */
-export const TALENT_VOICES = { cowok: 'Puck', cewek: 'Kore' };
-export const voiceForTalent = (talent) => (talent === 'cowok' ? process.env.MEGA_VOICE_COWOK : talent === 'cewek' ? process.env.MEGA_VOICE_CEWEK : null) ?? TALENT_VOICES[talent] ?? GEM_VOICE();
+export const TALENT_VOICES = { cowok: 'Puck', cewek: 'Kore', stickman: 'Puck', mograf: 'Kore' };
+export const voiceForTalent = (talent) => (talent === 'cowok' || talent === 'stickman' ? process.env.MEGA_VOICE_COWOK : talent === 'cewek' || talent === 'mograf' ? process.env.MEGA_VOICE_CEWEK : null) ?? TALENT_VOICES[talent] ?? GEM_VOICE();
 const wavFromPcm = (pcm, rate = 24000) => { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40); return Buffer.concat([h, pcm]); };
 const probeSeconds = (file) => { const p = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file], { env: videoEnv(), encoding: 'utf8' }); const n = Number(String(p.stdout ?? '').trim()); return Number.isFinite(n) && n > 0 ? n : 0; };
 async function synthesizeGemini({ text, out, voice = GEM_VOICE(), style = '', model: pinned = null }) { // tanpa instruksi gaya: diuji 12 Nov 2026, instruksi di depan teks ikut DIBACAKAN (4,2 dtk -> 13,4 dtk); bahasa dikenali dari teks
@@ -88,7 +88,7 @@ export async function synthesize({ text, voice = process.env.VOICESTUDIO_VOICE ?
 }
 
 /** Talent video (dari adegan storyboard bertipe talent) atau null. */
-export const talentOf = (sb) => (sb?.scenes ?? []).map((x) => x?.data?.talent).find((t) => t === 'cowok' || t === 'cewek') ?? null;
+export const talentOf = (sb) => (sb?.scenes ?? []).map((x) => x?.data?.talent).find((t) => ['cowok', 'cewek', 'stickman', 'mograf'].includes(t)) ?? null;
 
 /**
  * Satu narasi per adegan storyboard (caption dibaca apa adanya). SATU suara dan SATU model TTS per video:

@@ -153,3 +153,27 @@ describe('gerbang tren video (R-TREN)', () => {
     expect(checkBrief(brief(), p).errors).toEqual([]);
   });
 });
+
+describe('pembenahan macet 25 Nov 2026 (limit model & tahap tanpa keluaran)', () => {
+  const NOW = 1_800_000_000_000;
+  const running = (o = {}) => ({ ...newJob({ id: 'MC-901', nowMs: NOW - 5 * 3600_000 }), phase: 'running', stageIndex: 0, stageIssueId: 'iss-1', stageStartedMs: NOW - 5 * 3600_000, ...o });
+  it('galat sisi penyedia (Unexpected server error / high demand) = tunggu model cadangan, bukan menghabiskan percobaan', () => {
+    for (const error of ['Unexpected server error. Check server logs for details.', 'This model is currently experiencing high demand. Spikes in demand are usually temporary.', 'Requests ending with a model turn are not supported']) {
+      const r = step(running({ stageStartedMs: NOW - 60_000 }), { nowMs: NOW, stage: { status: 'blocked', failed: true, error }, output: null });
+      expect(r.job.phase).toBe('running'); expect(r.job.attempts).toBe(0); expect(r.job.limitHits).toBe(1); expect(r.job.pendingRetry).toBeTruthy();
+    }
+  });
+  it('issue tahap sudah done tetapi tanpa keluaran sampai batas waktu: diulang, bukan menunggu selamanya (MC-019)', () => {
+    const r = step(running(), { nowMs: NOW, stage: { status: 'done', failed: false }, output: null });
+    expect(r.job.phase).toBe('running'); expect(r.job.attempts).toBe(1); expect(r.actions[0]).toMatchObject({ type: 'retryStage', stage: 'scriptwriter' });
+    expect(r.job.stageIssueId).toBeNull();
+  });
+  it('menutup tahap tanpa keluaran berulang kali akhirnya diblokir dengan alasan jelas', () => {
+    const r = step(running({ attempts: LIMITS.maxStageAttempts - 1 }), { nowMs: NOW, stage: { status: 'done', failed: false }, output: null });
+    expect(r.job.phase).toBe('blocked'); expect(r.job.blockReason).toMatch(/tanpa menulis keluaran/);
+  });
+  it('tahap done yang baru berjalan sebentar tidak diulang (masih ada waktu menilai keluaran)', () => {
+    const r = step(running({ stageStartedMs: NOW - 5 * 60_000 }), { nowMs: NOW, stage: { status: 'done', failed: false }, output: null });
+    expect(r.actions).toEqual([]); expect(r.job.phase).toBe('running');
+  });
+});

@@ -158,7 +158,7 @@ export function posterCopyErrors(slots, brief) {
   if (slots.badge && /^studi kasus$/i.test(String(slots.badge).trim())) e.push('poster: stiker "Studi Kasus" kosong tanpa nama kasus; pakai nama klien/hasil atau stiker lain (GRATIS, BARU)');
   if (brief?.hook) {
     const hook = contentWords(brief.hook); const t = [...contentWords(slots.title)];
-    if (t.length && !t.some((w) => hook.has(w))) e.push('poster: judul tidak bertolak dari hook brief; ambil inti masalah/hasil di hook, jangan label topik umum');
+    if (t.length && !t.some((w) => hook.has(w))) e.push(`poster: judul tidak bertolak dari hook brief; ambil inti masalah/hasil di hook, jangan label topik umum. Judul wajib memuat minimal satu kata ini: ${[...hook].slice(0, 8).join(', ')}`);
   }
   return e;
 }

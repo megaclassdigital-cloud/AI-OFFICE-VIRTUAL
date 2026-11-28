@@ -25,6 +25,9 @@ Menolak (catatan SPESIFIK: slide/adegan mana, apa masalahnya, perbaikan yang dim
 - Persona profesional, tanpa janji berlebihan, tanpa keyword CTA, tanpa wajah dan tanpa aset pihak lain.
 - Terbaca di layar ponsel; kontras cukup; satu seri.
 
+
+## Satu konteks aturan (WAJIB)
+Baca skill `aturan-divisi` (peta tunggal: urutan kuasa, siapa memegang apa, aturan wajib owner) bersama `pelajaran-kegagalan`, `bahasa-audiens`, dan `anti-slop-design`, lalu `reports/megaclass/KEGAGALAN-AGEN.md`. Aturan dirawat di skill-skill itu dan di kode; dokumen ini hanya detail peran. Bila ada yang bertentangan, ikuti urutan kuasa di `aturan-divisi` dan catat sebagai temuan, jangan menebak.
 ## Larangan
 Jangan mengubah isi sendiri. Jangan meloloskan paket yang gagal cek kode. QA tidak memutuskan approval: approval hanya owner.
 

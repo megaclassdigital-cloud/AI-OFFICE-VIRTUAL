@@ -1,9 +1,8 @@
 // prospects-core.mjs — daftar prospek cold reach (logika MURNI, dites). WhatsApp = ujung tombak: semua sumber (web/direktori/Instagram, email, LinkedIn) bermuara ke nomor WhatsApp.
 // Agen hanya MENGUSULKAN draf JSON; KODE yang memvalidasi, membuang duplikat/daftar tolak, dan menyimpan. Tidak ada pengiriman di sini.
 import crypto from 'node:crypto';
-import { SERVILE_RE, FLATTERY_RE, JARGON_RE } from './humanize.mjs';
+import { BOT_RE, JUDGE_RE, OBSERVATION_RE, FLATTERY_RE, JARGON_RE } from './humanize.mjs';
 
-const GREET_RE = /^(selamat (pagi|siang|sore|malam)|pagi|siang|sore|malam|permisi|pak|bu|bapak|ibu)[ ,]/i;
 /**
  * Perbaikan MEKANIS pesan WA sebelum validasi (agen sering lupa): emoji, tanda seru, tanda pisah panjang, kutip lengkung, elipsis, dan salam pembuka.
  * Isi (nada, tawaran, pertanyaan) tidak disentuh; yang bermasalah dari sisi isi tetap ditolak validator.
@@ -15,7 +14,11 @@ export function cleanWaText(s) {
   t = t.replace(/^(halo|hai|hi)[\s,.]*/i, '');
   // Seragamkan salam: tanpa menebak gender ("Pak"/"Bu" saja diganti "Bapak/Ibu"); waktu salam final diatur saat kirim (greetNow).
   t = t.replace(/^(selamat\s+)?(pagi|siang|sore|malam)?[\s,]*(pak|bu|bapak|ibu)(\s*\/\s*(bu|ibu|pak|bapak))?[\s,]+/i, '').replace(/^(selamat\s+)?(pagi|siang|sore|malam)[\s,]+/i, '');
-  if (t) t = /^(saya\s+)?farrel/i.test(t) ? 'Selamat siang Bapak/Ibu, saya ' + t.replace(/^(saya\s+)?/i, '') : 'Selamat siang Bapak/Ibu, ' + t;
+  // Salam dobel ("Salam Pak,") atau nama usaha yang diselipkan sebelum perkenalan ("Driz, saya Farrel") dibuang.
+  t = t.replace(/^salam[^,.]{0,20},\s*/i, '').replace(/^[^,.?]{2,40},\s*(?=saya\s+farrel)/i, '');
+  t = t.replace(/\b(nggak|enggak|gak)\b/gi, 'tidak').replace(/\bgimana\b/gi, 'bagaimana').replace(/\budah\b/gi, 'sudah').replace(/\bkalo\b/gi, 'kalau');
+  const intro = /^(perkenalkan[,\s]*)?(saya\s+)?(?=farrel)/i;
+  if (t) t = intro.test(t) ? 'Selamat siang Bapak/Ibu, perkenalkan saya ' + t.replace(intro, '') : 'Selamat siang Bapak/Ibu, ' + t;
   return t;
 }
 
@@ -31,25 +34,51 @@ export const prospectId = (wa) => 'p_' + crypto.createHash('sha1').update(wa).di
 
 const WA_STOP_WORDS = new Set(['yang', 'dan', 'di', 'ke', 'dari', 'untuk', 'dengan', 'ini', 'itu', 'ada', 'belum', 'tidak', 'anda', 'kami', 'saya', 'situs', 'website', 'halaman']);
 const words = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 4 && !WA_STOP_WORDS.has(w));
+const INFORMAL_RE = /\b(nggak|enggak|gak|gimana|gitu|udah|kalo)\b/i;
+const FOREIGN_RE = /\b(follow[- ]?up|real[- ]?time|live ?chat|customer support|handle|di-?handle|traffic|platform|solid|sorting|crm|seo|self[- ]?service|mobile|leads?)\b/i;
+const UNPROVEN_RE = /\b(keluar cepat|sering (keluar|pergi|kabur)|tidak (ketemu|menemukan)|kehilangan (pelanggan|calon|pembeli))\b/i;
+/** Murni: cacat bahasa yang muncul di pesan terkirim (evaluasi 26 Nov 2026). Mengembalikan alasan atau null. */
+function languageIssue(p, nama) {
+  if (!/^[^,]+,\s*perkenalkan,? saya farrel/i.test(p)) return 'setelah salam: "perkenalkan saya Farrel dari Mega Class Digital" (tanpa salam kedua)';
+  const plain = nama ? p.split(nama).join(' ') : p;
+  if (INFORMAL_RE.test(plain)) return 'bahasa harus baku dan santun: "tidak", "bagaimana", "sudah" (bukan nggak, gimana, udah)';
+  if (FOREIGN_RE.test(plain)) return 'istilah Inggris yang tidak perlu (follow up, traffic, live chat, handle, platform): pakai bahasa Indonesia sehari-hari';
+  if (/\b(bapak|ibu|pak|bu)\b/i.test(plain.replace(/^[^,]*,/, '').replace(/bapak\s*\/\s*ibu|ibu rumah tangga/gi, ''))) return 'jangan menebak gender: tulis "Bapak/Ibu", bukan "Bapak" atau "Ibu" saja';
+  if (UNPROVEN_RE.test(plain)) return 'klaim yang tidak bisa kamu buktikan (perilaku pengunjung, hasil pencarian): tulis hanya yang terlihat di halaman mereka';
+  const sentences = p.split(/(?<=[.?])\s+/);
+  if (sentences.some((s) => /\?\s*$/.test(s) && /^yang\b/i.test(s))) return 'pertanyaan tidak boleh diawali "Yang ..." (kalimat rancu): mulai dengan subjek yang jelas';
+  if (sentences.some((s) => s.split(/\s+/).length > 25)) return 'kalimat terlalu panjang (maksimal 25 kata): pecah jadi dua';
+  return null;
+}
+const INTRO_WORDS = new Set(['sempat', 'membuka', 'melihat', 'mampir', 'mengunjungi']);
 /** Murni: validasi pesan WhatsApp pertama. Profesional, singkat (cepat dibalas), sesuai hasil riset, tidak monoton. Mengembalikan alasan penolakan atau null. */
 export function validateWaMessage(pesan, { nama = '', temuan = '', others = [] } = {}) {
   const p = String(pesan ?? '').trim();
-  if (p.length < 70 || p.length > 300) return 'pesanPertama harus 70-300 karakter (60-320 terlalu panjang untuk chat pertama; singkat supaya dibalas)';
-  if (SERVILE_RE.test(p)) return 'nada chatbot/pelayan ("mau saya bantu", "boleh saya kirim", "salam kenal"): sampaikan pengamatan, bukan menawarkan bantuan';
+  if (p.length < 200 || p.length > 450) return 'pesanPertama harus 200-450 karakter';
+  if (BOT_RE.test(p)) return 'nada chatbot ("mau saya bantu", "apakah tertarik", "salam kenal")';
   if (FLATTERY_RE.test(p)) return 'jangan membuka dengan pujian (terbaca pesan massal)';
   if (JARGON_RE.test(p)) return 'jargon pemasaran (conversion, online presence, optimalkan, solusi): pakai bahasa pemilik usaha';
-  if ((p.match(/\?/g) ?? []).length !== 1) return 'harus tepat SATU pertanyaan ringan tentang situasi mereka';
-  if (!/^(selamat (pagi|siang|sore|malam)|pagi|siang|sore|malam|permisi|pak|bu|bapak|ibu)[ ,]/i.test(p)) return 'mulai dengan salam waktu dan sapaan hormat ("Siang Pak", "Selamat pagi Bu"), bukan nama pengirim atau "Halo"';
+  if ((p.match(/\?/g) ?? []).length !== 1) return 'harus tepat SATU pertanyaan: minta izin mengirim contoh';
+  if (!/^selamat (pagi|siang|sore|malam)[ ,]/i.test(p)) return 'mulai dengan salam waktu dan "Bapak/Ibu"';
   if (!/farrel/i.test(p)) return 'pesan wajib menyebut siapa pengirim (Farrel) karena penerima tidak mengenal nomor ini';
   if (/https?:\/\/\S+/i.test(p)) return 'pesanPertama tidak boleh memuat tautan (risiko diblokir)';
   if (/[—–…“”‘’!]|[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(p)) return 'tanda baca khas AI (tanda seru, em dash, elipsis, kutip lengkung, emoji)';
   if (/\bstop\b/i.test(p)) return 'tanpa "balas STOP" (terlihat seperti pesan massal)';
   if (!/mega class digital/i.test(p)) return 'pesan wajib menyebut Mega Class Digital';
   if (/(solusi terbaik|tidak dapat dipungkiri|di era digital|komprehensif|holistik|krusial)/i.test(p)) return 'kata pengisi khas AI';
-  const key = new Set(words(temuan)); const hit = words(p).some((w) => key.has(w));
-  const first = words(nama)[0]; if (!hit && !(first && p.toLowerCase().includes(first))) return 'pesan tidak menyebut temuan atau nama bisnis (tidak disesuaikan dengan target)';
-  const mine = new Set(words(p));
-  for (const o of others) { const t = new Set(words(o)); if (!t.size || !mine.size) continue; let n = 0; for (const w of mine) if (t.has(w)) n++; if (n / Math.min(mine.size, t.size) > 0.7) return 'terlalu mirip pesan lain (monoton)'; }
+  const flaw = languageIssue(p, String(nama).trim()); if (flaw) return flaw;
+  if (!/mohon maaf mengganggu/i.test(p)) return 'wajib "Mohon maaf mengganggu waktunya."';
+  if (!/\bkami (membantu|membuat)\b/i.test(p)) return 'wajib satu kalimat apa yang kami kerjakan ("Kami membantu ... membuat website ...")';
+  const seen = p.match(OBSERVATION_RE)?.[0]; if (!seen) return 'pengamatan ditulis sebagai "Saya sempat membuka ... dan melihat ..."';
+  if (JUDGE_RE.test(nama ? seen.split(nama).join(' ') : seen)) return 'pengamatan harus netral, tanpa menilai kekurangan (masih, belum, hanya, tidak bisa, manual)';
+  if (!/(kalau|jika|bila) berkenan[^.?]*\?/i.test(p)) return 'pertanyaan harus minta izin: "Kalau berkenan, boleh saya kirimkan contoh tampilannya?"';
+  if (!/tidak (apa-apa|masalah)/i.test(p)) return 'tutup dengan ruang menolak: "Jika belum diperlukan, tidak apa-apa."';
+  const key = new Set(words(temuan)); const hit = words(seen).some((w) => key.has(w));
+  const first = words(nama)[0]; if (!hit && !(first && seen.toLowerCase().includes(first))) return 'pengamatan tidak menyebut temuan atau nama bisnis (tidak disesuaikan dengan target)';
+  // Bingkai sopan memang sama di semua pesan; yang harus berbeda adalah pengamatannya.
+  const own = (s) => new Set(words(String(s ?? '').match(OBSERVATION_RE)?.[0]).filter((w) => !INTRO_WORDS.has(w)));
+  const mine = own(p);
+  for (const o of others) { const t = own(o); if (!t.size || !mine.size) continue; let n = 0; for (const w of mine) if (t.has(w)) n++; if (n / Math.min(mine.size, t.size) > 0.8) return 'pengamatan terlalu mirip pesan lain (monoton)'; }
   return null;
 }
 
@@ -97,11 +126,12 @@ export function consolidate(records) {
 }
 
 export const WA_MESSAGE_RULES = [
-  'PESAN PERTAMA WHATSAPP. Kamu BUKAN chatbot layanan pelanggan yang menawarkan bantuan; kamu pemasar yang membuka percakapan dengan pemilik usaha yang tidak mengenal nomor ini. Bayangkan kamu penerimanya: yang kamu pikirkan "siapa ini, kenapa menghubungi saya, apa maunya, perlu dibalas tidak". Pesan harus menjawab tiga hal itu dalam 2 sampai 3 kalimat (70-300 karakter) dan membuat satu jawaban pendek terasa mudah dan wajar.',
-  'SUSUNAN: mulai dengan salam waktu dan sapaan hormat ("Siang Pak", "Selamat pagi Bu"; "Halo" dan nama pengirim di awal dilarang), lalu (1) siapa kamu dalam satu klausa: "Saya Farrel dari Mega Class Digital" (kami membuat website dan sistem booking untuk usaha lokal; sebut hanya bila muat); (2) SATU pengamatan spesifik dan netral yang benar-benar kamu lihat (dari kolom temuan), dinyatakan sebagai fakta, mis. "info layanan Subur Oto di Google cuma satu halaman dan belum ada contoh hasil kerja"; (3) SATU pertanyaan pendek tentang situasi MEREKA yang pemiliknya tahu jawabannya tanpa berpikir, mis. "Sekarang yang tanya harga cat ulang dijawab lewat WhatsApp satu per satu ya?" atau "Siapa yang pegang website-nya sekarang?". Pertanyaan itu pembuka percakapan, bukan penawaran.',
-  'CONTOH ARAH YANG BENAR (jangan disalin, tulis ulang untuk tiap target): "Siang Pak, saya Farrel dari Mega Class Digital. Saya cek Subur Oto di Google, info layanannya masih satu halaman dan belum ada contoh hasil kerja. Sekarang yang tanya harga cat ulang dijawab lewat WhatsApp satu per satu ya?"',
-  'CONTOH YANG SALAH (inilah pesan lama kita): "Halo! Website kalian keren banget... Mau saya bantu bikin booking online? Balas STOP kalau tidak berkenan" (memuji dulu, menawarkan bantuan seperti bot, minta izin, emoji, jalan keluar STOP terbaca siaran massal).',
-  'ATURAN KERAS: tepat SATU tanda tanya; tanpa pujian pembuka ("keren", "bagus banget"); tanpa "mau saya bantu", "boleh saya kirim", "salam kenal", "perkenalkan"; tanpa jargon (conversion, online presence, optimalkan, solusi); tanpa emoji, tanda seru, em dash, kutip lengkung, tautan, "balas STOP"; tanpa janji hasil atau angka yang tidak ada di temuan. AWALI setiap pesan PERSIS dengan "Selamat siang Bapak/Ibu," lalu lanjut ("Halo" dan nama pengirim di awal akan ditolak). Sapaan "Bapak/Ibu" atau nama usaha, nada mengikuti jenis usaha (klinik lebih formal, bengkel dan kafe lebih santai). Tiap pesan HARUS berbeda pembuka, urutan, dan penutup dari pesan lain di daftar.',
+  "PESAN PERTAMA WHATSAPP. Penerimanya pemilik usaha yang tidak mengenal nomor ini. Nada: sales yang sopan dan rendah hati, bukan auditor yang menunjuk kekurangan. 200-450 karakter, 6 kalimat dengan urutan tetap:",
+  "(1) \"Selamat siang Bapak/Ibu, perkenalkan saya Farrel dari Mega Class Digital.\" (2) \"Mohon maaf mengganggu waktunya.\" (3) \"Kami membantu <jenis usaha mereka> membuat <website/booking/pendaftaran yang relevan>.\" (4) \"Saya sempat membuka halaman <nama usaha> dan melihat <satu hal yang benar-benar terlihat>.\" (5) \"Kalau berkenan, boleh saya kirimkan contoh tampilannya?\" (6) \"Jika belum diperlukan, tidak apa-apa.\"",
+  "CONTOH ARAH (jangan disalin isinya): \"Selamat siang Bapak/Ibu, perkenalkan saya Farrel dari Mega Class Digital. Mohon maaf mengganggu waktunya. Kami membantu lembaga les membuat website pendaftaran siswa. Saya sempat membuka halaman Brightson dan melihat pendaftaran dilakukan lewat WhatsApp. Kalau berkenan, boleh saya kirimkan contoh tampilannya? Jika belum diperlukan, tidak apa-apa.\"",
+  "KALIMAT PENGAMATAN: fakta netral yang terlihat, TANPA menilai atau menebak masalah. Dilarang: masih, belum, hanya, harus, tidak ada, tidak bisa, manual, satu per satu, rusak, lambat. Dilarang menebak akibat (calon pelanggan pergi, batal, kesulitan). Kalau temuan berbunyi negatif, tulis sisi faktanya saja (mis. temuan \"belum punya website\" menjadi \"informasi usaha dibagikan lewat Instagram\").",
+  "BAHASA: Indonesia baku yang santun dan mudah. Istilah Inggris dilarang kecuali website, online, booking, WhatsApp, Instagram. Maksimal 25 kata per kalimat.",
+  "ATURAN KERAS: tepat SATU tanda tanya (kalimat 5); sapaan hanya \"Bapak/Ibu\"; tanpa pujian, tanpa \"mau saya bantu\", \"apakah tertarik\", \"salam kenal\"; tanpa jargon pemasaran, emoji, tanda seru, em dash, kutip lengkung, tautan, \"balas STOP\"; tanpa klaim atau angka di luar temuan. Kalimat 3 dan 4 HARUS disesuaikan dengan usaha masing-masing.",
 ].join('\n');
 
 /** Tugas tulis ulang pesan lama yang tidak lolos aturan baru. items = [{id,nama,kategori,kota,temuan,website,pesanLama}] */
@@ -109,7 +139,7 @@ export function rewriteTask({ draftPath, items }) {
   return {
     title: `Tulis ulang ${items.length} pesan WhatsApp pertama`,
     description: [
-      'Pesan pertama berikut dibuat dengan aturan lama dan tidak lolos aturan baru. Tulis ulang SATU pesan baru untuk tiap prospek, berdasarkan temuannya (jangan menambah fakta baru yang tidak ada di temuan).',
+      'Pesan pertama berikut dibuat dengan aturan lama (terlalu kaku dan menilai kekurangan). Tulis ulang SATU pesan baru untuk tiap prospek dengan urutan di bawah, berdasarkan temuannya yang diubah menjadi pengamatan netral (jangan menambah fakta baru).',
       ...items.map((x, i) => `${i + 1}. id ${x.id} | ${x.nama} | ${x.kategori} ${x.kota} | temuan: ${x.temuan} | pesan lama: ${x.pesanLama}`),
       WA_MESSAGE_RULES,
       `Tulis berkas ${draftPath} (UTF-8): {"rewrites":[{"id":"<id prospek>","pesanPertama":"<pesan baru>"}]}. BACA ULANG berkasnya, lalu panggil done sekali. KODE memvalidasi dan membuang yang tidak sah; kamu tidak mengirim apa pun.`,

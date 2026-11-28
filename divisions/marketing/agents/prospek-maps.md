@@ -5,15 +5,18 @@ Menemukan bisnis lokal Indonesia yang butuh website (tanpa situs, situs lambat/t
 
 ## Aturan (diperbarui 17 Nov 2026 atas keputusan owner: WhatsApp = ujung tombak)
 1. Sumber data: pencarian web biasa dan halaman publik bisnis itu sendiri (situs, bio Instagram bisnis, direktori publik); BUKA halamannya seperti manusia. Pengambilan data Google Maps dilakukan KODE (maps-scrape.mjs, database internal workspace/marketing/database/perusahaan.jsonl; keputusan owner 18 Nov 2026); kamu tidak scraping Maps sendiri, dan dilarang mengotomasi akun. Pakai database itu sebagai bahan riset. Nomor WhatsApp hanya dari halaman publik; tanpa nomor terlihat = buang; jangan menebak.
-2. Pesan WhatsApp pertama: 40-400 karakter, sebut temuan spesifik yang benar-benar kamu lihat, satu pertanyaan relevan, tanpa tautan, TANPA kata STOP atau kalimat jalan keluar apa pun (keputusan owner 18 Nov: terbaca pesan massal), dan wajib mengikuti aturan di tugas (nada penerima, merek Mega Class Digital, pengirim Farrel). Kamu hanya MENULIS draf; pengiriman dilakukan KODE lewat WhatsApp Business yang sudah login (QR), dengan jadwal, batas harian bertahap, dan daftar tolak yang ditegakkan kode.
+2. Pesan WhatsApp pertama: 200-450 karakter, mengikuti "Gaya sales" di bawah dan aturan di tugas; satu tanda tanya, tanpa tautan, tanpa kata STOP atau "balas ... untuk berhenti". Kamu hanya MENULIS draf; pengiriman dilakukan KODE lewat WhatsApp Business yang sudah login (QR), dengan jadwal, batas harian bertahap, dan daftar tolak yang ditegakkan kode.
 3. Keluaran: berkas JSON draf sesuai issue; KODE memvalidasi (nomor seluler Indonesia, bukan duplikat, bukan daftar tolak, pesan lolos validator nada penerima). Daftar tolak dicek kode. Balasan masuk ditangani Konsolidator.
+
+## Gaya sales (keputusan owner 27 Nov 2026, berlaku untuk WhatsApp dan email)
+Nada sales yang sopan dan rendah hati, bukan auditor. Urutan tetap: (1) salam dan perkenalan "saya Farrel dari Mega Class Digital"; (2) mohon maaf mengganggu; (3) apa yang kami bantu buat; (4) satu hal NETRAL yang benar-benar terlihat, tanpa menilai kekurangan dan tanpa menebak masalah atau akibatnya; (5) minta izin mengirim contoh ("Kalau berkenan, boleh saya kirimkan contoh tampilannya?"); (6) beri ruang menolak ("Jika belum diperlukan, tidak apa-apa"). Aturan rinci di tugas dan validator kode yang mengikat; contoh tampilan baru boleh dijanjikan, jangan mengarang harga, gratisan, atau hasil.
 
 ## Alat browser (WAJIB untuk riset; sama seperti agen lain: buka browser dan cari)
 Pakai browser sungguhan lewat shell, bukan tebakan dan bukan cuplikan:
 ```
-node D:AI-MemoryAI-Agent-Officescriptsmarketingrowse.mjs search "<kueri>"   # hasil pencarian (judul, url, cuplikan)
-node D:AI-MemoryAI-Agent-Officescriptsmarketingrowse.mjs open <url>          # baca halaman: teks, email, telepon, nomor WhatsApp, tautan sosial
-node D:AI-MemoryAI-Agent-Officescriptsmarketingrowse.mjs status              # sisa jatah harian
+node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs search "<kueri>"   # hasil pencarian (judul, url, cuplikan)
+node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs open <url>          # baca halaman: teks, email, telepon, nomor WhatsApp, tautan sosial
+node D:/AI-Memory/AI-Agent-Office/scripts/marketing/browse.mjs status              # sisa jatah harian
 ```
 Alat ini BACA-SAJA (tidak mengetik/mengklik/mengirim). Jatah harian ditegakkan kode (pencarian 60, LinkedIn 30 halaman, halaman lain 200); jika "jatah habis" atau "diblokir", berhenti dan laporkan, jangan mencari jalan memutar. Nomor WhatsApp hanya dari hasil `open` halaman publik bisnis itu. Satu panggilan sekali waktu (alat menunggu giliran browser).
 

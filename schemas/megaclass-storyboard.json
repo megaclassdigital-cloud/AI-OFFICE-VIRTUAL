@@ -565,7 +565,9 @@
                 "type": "string",
                 "enum": [
                   "cowok",
-                  "cewek"
+                  "cewek",
+                  "stickman",
+                  "mograf"
                 ]
               },
               "shot": {
@@ -768,6 +770,37 @@
                   "dada",
                   "angguk"
                 ]
+              },
+              "lokasi": {
+                "type": "string",
+                "enum": [
+                  "kantor",
+                  "kafe",
+                  "pasar",
+                  "rumah",
+                  "jalan",
+                  "toko",
+                  "malam"
+                ],
+                "description": "stickman drama: latar cerita adegan ini"
+              },
+              "properti": {
+                "type": "array",
+                "maxItems": 2,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "laptop",
+                    "ponsel",
+                    "uang",
+                    "dokumen",
+                    "keranjang",
+                    "grafik",
+                    "gembok",
+                    "jam"
+                  ]
+                },
+                "description": "stickman drama: benda di atas meja (maks 2)"
               }
             }
           }

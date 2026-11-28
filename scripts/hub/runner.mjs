@@ -64,12 +64,24 @@ export function parseCodex(out) {
 }
 export function parseOpencode(out) {
   const texts = []; let err = null;
+  let inputTokens = 0; let outputTokens = 0; let cachedInputTokens = 0; let costUsd = 0; let usageSeen = false;
   for (const raw of out.split(/\r?\n/)) {
     const e = raw.trim() && jline(raw.trim()); if (!e) continue;
     if (e.type === 'text' && (e.part?.text || e.text)) texts.push(e.part?.text ?? e.text);
     if (e.type === 'error') err = e.error?.data?.message ?? e.error?.message ?? JSON.stringify(e.error ?? e).slice(0, 300);
+    if (e.type === 'step_finish' && e.part?.tokens) {
+      const t = e.part.tokens;
+      inputTokens += asNum(t.input, 0); outputTokens += asNum(t.output, 0);
+      cachedInputTokens += asNum(t.cache?.read, 0);
+      costUsd += asNum(e.part.cost, 0); usageSeen = true;
+    }
   }
-  return { summary: texts.join('\n').trim(), isError: !texts.length && !!err, error: !texts.length ? err : null, costUsd: null, usage: null, noResult: !texts.length && !err };
+  return {
+    summary: texts.join('\n').trim(), isError: !texts.length && !!err, error: !texts.length ? err : null,
+    costUsd: usageSeen ? costUsd : null,
+    usage: usageSeen ? { inputTokens, outputTokens, cachedInputTokens, costUsd, costStatus: 'reported' } : null,
+    noResult: !texts.length && !err,
+  };
 }
 
 // Nilai env agen yang tersamar (***REDACTED*** dari impor Paperclip) diambil dari .env repo. Kunci Gemini Mega Class terpisah dari EdukasiAI/Marketing.
@@ -160,6 +172,30 @@ export function createRunner({ store, dataDir, log = () => {}, minFreeMB = Numbe
       : 'Periksa pekerjaan yang menunggu dan laporkan ringkas.';
     let inv; try { inv = buildInvocation(agent, { prompt, instructions }); } catch (e) { return finish(run, { status: 'failed', error: e.message, errorCode: 'adapter_unsupported' }, issueId, { status: 'error', errorReason: e.message }); }
     const env = { ...baseEnv, PAPERCLIP_API_URL: apiUrl, PAPERCLIP_RUN_ID: run.id, PAPERCLIP_TASK_ID: issueId ?? '', PAPERCLIP_AGENT_ID: agent.id, PAPERCLIP_COMPANY_ID: agent.companyId };
+    if (agent.adapterType === 'opencode_local') {
+      // OpenCode runs from workspace/agent, outside the Git root on some installed layouts. Supply
+      // a process-local override so OpenRouter's output/input limits apply to every agent run.
+      // Keep any caller-supplied inline settings, but make these caps authoritative for these IDs.
+      let inherited = {};
+      try { inherited = JSON.parse(env.OPENCODE_CONFIG_CONTENT ?? '{}'); } catch { /* project-specific JSON is applied from opencode.jsonc */ }
+      const openrouter = {
+        ...(inherited.providers?.openrouter ?? {}),
+        models: {
+          ...(inherited.providers?.openrouter?.models ?? {}),
+          'aao-haiku-5.5': {
+            modelID: 'anthropic/claude-haiku-5.5',
+            ...(inherited.providers?.openrouter?.models?.['aao-haiku-5.5'] ?? {}),
+            limit: { context: 65536, output: 8192 }, body: { ...(inherited.providers?.openrouter?.models?.['aao-haiku-5.5']?.body ?? {}), max_tokens: 8192 },
+          },
+          'aao-deepseek-v4.1-flash': {
+            modelID: 'deepseek/deepseek-v4.1-flash',
+            ...(inherited.providers?.openrouter?.models?.['aao-deepseek-v4.1-flash'] ?? {}),
+            limit: { context: 65536, output: 8192 }, body: { ...(inherited.providers?.openrouter?.models?.['aao-deepseek-v4.1-flash']?.body ?? {}), max_tokens: 8192 },
+          },
+        },
+      };
+      env.OPENCODE_CONFIG_CONTENT = JSON.stringify({ ...inherited, providers: { ...(inherited.providers ?? {}), openrouter } });
+    }
     for (const [k, v] of Object.entries(cfg.env ?? {})) { const val = typeof v === 'object' && v ? v.value : v; if (val !== undefined && val !== REDACTED) env[k] = String(val); else { const r = resolveSecret(k, store.get('company', agent.companyId)?.name); if (r != null) env[k] = r; } } // nilai tersamar dari impor Paperclip: ambil dari .env repo
     const cwd = cfg.cwd && fs.existsSync(cfg.cwd) ? cfg.cwd : process.cwd();
     const lf = logFile(run); fs.mkdirSync(path.dirname(lf), { recursive: true });
@@ -184,7 +220,8 @@ export function createRunner({ store, dataDir, log = () => {}, minFreeMB = Numbe
     child.on('close', (code, signal) => {
       clearTimeout(slot.timer);
       const parsed = inv.parse(out);
-      const base = { exitCode: code, signal, usageJson: parsed.usage ?? null, resultJson: { summary: parsed.summary || null, stopReason: slot.cancelled ? 'cancelled' : slot.timedOut ? 'timeout' : 'completed', timeoutSec: timeoutMs / 1000 }, stdoutExcerpt: out.slice(-1500) || null, stderrExcerpt: err.slice(-1500) || null };
+      const usageJson = parsed.usage ? { ...parsed.usage, model: cfg.model ?? null, provider: agent.adapterType } : null;
+      const base = { exitCode: code, signal, usageJson, resultJson: { summary: parsed.summary || null, stopReason: slot.cancelled ? 'cancelled' : slot.timedOut ? 'timeout' : 'completed', timeoutSec: timeoutMs / 1000 }, stdoutExcerpt: out.slice(-1500) || null, stderrExcerpt: err.slice(-1500) || null };
       const cur = store.get('issue', issueId ?? '');
       if (slot.cancelled) return finish(run, { ...base, status: 'cancelled', error: 'Cancelled by control plane', errorCode: 'cancelled' }, issueId, { status: 'idle' });
       if (slot.timedOut) return finish(run, { ...base, status: 'timed_out', error: `Adapter execution timeout (${timeoutMs / 1000}s)`, errorCode: 'timeout' }, issueId, { status: 'error', errorReason: 'timeout' });

@@ -1,4 +1,4 @@
-// Kirim draf artikel TERVERIFIKASI ke tabel articles situs sebagai status "review" (tidak terbit). Penerbitan tetap lewat admin situs.
+// Kirim draf artikel TERVERIFIKASI ke tabel articles situs sebagai status "review". Persetujuan dan penerbitan oleh database sesuai mode admin (auto approve = bawaan, atau minta persetujuan).
 // Semua yang deterministik diisi kode (scripts/megaweb/core.mjs: slug, meta, status, penanda agen). Login memakai akun agen (RLS: hanya draft/review ber-ai_generated).
 // Pakai: node scripts/marketing/push-draft.mjs <berkas.md> [--dry-run] [--run-id <id>]
 import fs from 'node:fs';
@@ -7,25 +7,45 @@ import { createRequire } from 'node:module';
 import { buildAgentPayload, wordCount } from '../megaweb/core.mjs';
 import { pathToFileURL } from 'node:url';
 import { proposeSchedule, twinSchedule } from './schedule.mjs';
-import { enrichPayload, parseMeta } from './enrich.mjs';
+import { enrichPayload } from './enrich.mjs';
 import { humanize, fixPunctuation } from './humanize.mjs';
+import { fabricationIssues, sourceIssues, fieldIssues } from './factcheck.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 
+// Metadata draf yang ditulis agen di dalam isi (front matter, "Meta Description:") tidak boleh tampil di halaman artikel.
+const META_LABEL = String.raw`^[ \t]*(?:\*\*)?meta[ _-]?(?:description|title)(?:\*\*)?[ \t]*:(?:\*\*)?[ \t]*`;
+const FRONT_LINE = /^\s*(?:---)?\s*$|^(?:\*\*)?(?:title|slug|meta[ _-]?(?:title|description)|(?:target|focus)[ _-]?keyword|keywords?|author|published[ _-]?date|date|status|ai_generated|category|lang)(?:\*\*)?[ \t]*:/i;
+
+export function stripDraftMeta(text) {
+  const lines = String(text ?? '').replace(/\r\n/g, '\n')
+    .replace(new RegExp(`${META_LABEL}\\n(?![ \\t]*\\n|#).*$`, 'gim'), '') // label sendirian, teksnya di baris berikut
+    .replace(new RegExp(`${META_LABEL}.*$`, 'gim'), '')
+    .split('\n');
+  let i = 0; while (i < lines.length && FRONT_LINE.test(lines[i])) i++; // front matter hanya di awal isi
+  return lines.slice(i).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Ringkasan = paragraf isi pertama yang cukup panjang, tanpa tanda markdown. */
+export function excerptOf(content) {
+  const para = content.split(/\n\n/).map((p) => p.trim()).find((p) => p && !p.startsWith('#') && !p.startsWith('-') && p.length > 60) ?? '';
+  return para.replace(/[*_`>]/g, '').replace(/\s+/g, ' ').slice(0, 200);
+}
+
 // Murni: berkas markdown draf -> {title, excerpt, content}. Membuang blok JSON-LD, baris penulis/tanggal, dan penanda [perlu sumber] yang tersisa ditolak.
 export function parseDraft(md) {
-  let t = md.replace(/^\uFEFF/, '').replace(/^\s*```json[\s\S]*?```\s*/i, '');
+  let t = md.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/^\s*```json[\s\S]*?```\s*/i, '');
+  const front = /^\s*---\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(t); // blok front matter utuh, apa pun kuncinya
+  if (front) t = t.slice(front[0].length);
   const h1 = /^#\s+(.+)$/m.exec(t);
-  if (!h1) throw new Error('draf tanpa judul H1');
-  const title = h1[1].trim();
-  t = t.replace(/^#\s+.+$/m, '').replace(/^\*\*(Penulis|Tanggal|Target):\*\*.*$/gim, '').replace(/^\s*---\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+  const title = (h1?.[1] ?? front?.[1].match(/^title:[ \t]*"?(.+?)"?[ \t]*$/m)?.[1] ?? '').trim(); // sebagian draf menaruh judul hanya di front matter
+  if (!title) throw new Error('draf tanpa judul (H1 atau title di front matter)');
+  t = stripDraftMeta(t.replace(/^#\s+.+$/m, '').replace(/^\*\*(Penulis|Tanggal|Target):\*\*.*$/gim, '').replace(/^\s*---\s*$/gm, ''));
   const open = (t.match(/\[perlu sumber[^\]]*\]/gi) ?? []).length;
   const urls = new Set(t.match(/https?:\/\/[^\s)>\]]+/g) ?? []).size;
   const draftFooter = /Menunggu review|pelengkapan sumber|Versi:\*\*\s*1\.0 \(Draft\)/i.test(t);
   const perHour = (t.match(/\/\s*jam\b/gi) ?? []).length;
-  const para = t.split(/\n\n/).map((p) => p.trim()).find((p) => p && !p.startsWith('#') && !p.startsWith('-') && p.length > 60) ?? '';
-  const excerpt = para.replace(/[*_`>]/g, '').replace(/\s+/g, ' ').slice(0, 200);
-  return { title, excerpt, content: t, openClaims: open, urls, draftFooter, perHour };
+  return { title, excerpt: excerptOf(t), content: t, openClaims: open, urls, draftFooter, perHour };
 }
 
 /** Murni: tebak bahasa isi artikel ('id' atau 'en') dari kata fungsi yang umum. Dipakai bila agen tidak menyebut --lang. */
@@ -37,7 +57,7 @@ export function detectLang(text) {
   return a > b ? 'id' : 'en';
 }
 
-if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1]?.endsWith('push-draft.mjs')) {
+if (process.argv[1]?.endsWith('push-draft.mjs')) {
   const args = process.argv.slice(2);
   const file = args.find((a) => !a.startsWith('--'));
   const dry = args.includes('--dry-run');
@@ -84,6 +104,12 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
   const enriched = enrichPayload(payload, { meta: rawMeta, existing: ex.data ?? [] });
   payload.lang = lang; if (twinId) payload.translation_of = twinId;
   Object.assign(payload, enriched, sched); // jadwal usulan dihitung kode; admin boleh mengubahnya saat menyetujui
+  // Pagar anti-halusinasi dan kelengkapan field (tidak bisa dilewati --force): exit 2 = perbaiki isi, exit 4 = lengkapi data SEO.
+  const prose = [payload.title, payload.meta_title, payload.meta_description, payload.content, ...(payload.faq ?? []).map((x) => x.a)].join('\n\n');
+  const fields = fieldIssues(payload);
+  const facts = [...fabricationIssues(prose), ...(await sourceIssues(payload, { slugs: (ex.data ?? []).map((x) => x.slug) })), ...fields.content];
+  if (facts.length) { console.error(`DITOLAK mutu: ${facts.slice(0, 8).join('; ')}`); process.exit(2); }
+  if (fields.meta.length) { console.error(`DITOLAK data SEO: ${fields.meta.join('; ')}`); process.exit(4); }
   // Gerbang cek-SEO: aturan yang sama dengan panel admin (lib/seoCheck.js situs). Tidak boleh ada cek berstatus "bad".
   const { seoChecks } = await import(pathToFileURL('D:/Website Megaclass/Mega-Class-Digital-Legacy/lib/seoCheck.js').href);
   const checks = seoChecks(payload);

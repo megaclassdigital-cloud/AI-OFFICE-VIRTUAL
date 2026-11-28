@@ -47,6 +47,7 @@ export async function computeDeterministic(ctx, { issueId, companyId, repoRoot =
     contentHash: packageContentHash({ carousel, design }, seal.hashes),
     renderDir,
     carousel,
+    sealErrors: sealCheck.errors,
   };
 }
 

@@ -1,0 +1,7 @@
+{
+  "karakter": "stickman",
+  "viewBox": "0 0 560 520",
+  "pivot": { "bahuL": [112, 420], "bahuR": [448, 420], "sikuPanjang": 96, "tanganPanjang": 100 },
+  "wajah": { "pusat": [280, 188], "mata": { "L": [232, 196], "R": [328, 196] }, "mulut": [280, 262] },
+  "catatan": "Stickman Mega Class (format uji A/B/C 20 Nov 2026): kepala bulat putih, ikat kepala biru berpatch MC, baju biru berpatch MC, lengan garis tebal dengan tangan sarung putih (rileks/terbuka/tunjuk/kepal). Terinspirasi genre tokoh bulat di sosmed, desain dan warna milik Mega Class sendiri."
+}

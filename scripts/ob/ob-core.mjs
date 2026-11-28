@@ -7,6 +7,7 @@ export const DAY = 86_400_000;
 export const GB = 1024 ** 3;
 export const MB = 1024 ** 2;
 export const LOW_DISK_BYTES = 3 * GB;
+export const CRITICAL_DISK_BYTES = 1 * GB; // di bawah ini: tingkat darurat (batas umur dihapus, target tambahan dibuka)
 
 const norm = (p) => path.resolve(p).replace(/[\\/]+$/, '').toLowerCase();
 
@@ -27,13 +28,16 @@ export function isSafeTarget(full, roots) {
 export function buildRules(ctx) {
   const npm = ctx.npmCache ?? path.join(ctx.localAppData, 'npm-cache');
   const low = (ctx.freeBytes ?? Infinity) < LOW_DISK_BYTES;
+  const crit = (ctx.freeBytes ?? Infinity) < CRITICAL_DISK_BYTES;
   const rules = [
-    { id: 'temp-user', label: 'Temp Windows (pengguna)', root: ctx.tempDir, minAgeMs: 2 * DAY, exclude: (n) => /^claude$/i.test(n) },
+    { id: 'temp-user', label: 'Temp Windows (pengguna)', root: ctx.tempDir, minAgeMs: crit ? 0 : low ? 4 * 3_600_000 : 2 * DAY, exclude: (n) => /^claude$/i.test(n) },
     { id: 'npm-logs', label: 'Log npm', root: path.join(npm, '_logs'), minAgeMs: 2 * DAY, exclude: () => false },
     { id: 'npm-cacache-tmp', label: 'Sisa unduhan npm', root: path.join(npm, '_cacache', 'tmp'), minAgeMs: 1 * DAY, exclude: () => false },
-    { id: 'video-tmp', label: 'Temp render video (D:)', root: ctx.videoTmp, minAgeMs: 2 * DAY, exclude: () => false, skip: ctx.renderBusy ? 'render sedang berjalan' : null },
+    { id: 'video-tmp', label: 'Temp render video (D:)', root: ctx.videoTmp, minAgeMs: crit ? 0 : low ? 6 * 3_600_000 : 2 * DAY, exclude: () => false, skip: ctx.renderBusy ? 'render sedang berjalan' : null },
     { id: 'diag-scratch', label: 'Skrip sementara diagnosa', root: path.join(ctx.repoRoot, 'workspace', 'diag'), minAgeMs: 7 * DAY, exclude: () => false },
   ];
+  // Cadangan state pipeline Mega (hasil perbaikan manual) menumpuk; yang tua >14 hari dihapus (>2 hari saat disk menipis). Berkas aktif (tanpa '.bak') tidak pernah cocok.
+  if (ctx.megaDir) rules.push({ id: 'megaclass-bak', label: 'Cadangan state Mega lama', root: ctx.megaDir, minAgeMs: low ? 2 * DAY : 14 * DAY, exclude: (n) => !/^(pipeline-state|plan)(\.json)?\.bak[\w.-]*$/i.test(n) });
   // Paket npx lama (hash acak per perintah npx). Yang dipakai AI Office (paperclipai terpin, hyperframes; lihat `keepNpx`) TIDAK disentuh; sisanya dihapus bila 3 hari tak dipakai (langsung bila disk menipis) dan diunduh ulang otomatis bila dibutuhkan. Folder yang sedang dipakai proses hidup dilewati.
   rules.push({ id: 'npx-old', label: 'Paket npx lama tak terpakai', root: path.join(npm, '_npx'), minAgeMs: low ? 0 : 3 * DAY, exclude: (n, full) => ctx.keepNpx?.(n, full) ?? true });
   // Cache isi npm hanya dibersihkan saat disk C: menipis (otomatis diunduh ulang bila perlu). _npx (paperclipai terpin) TIDAK pernah disentuh.
@@ -63,8 +67,9 @@ export const fmtBytes = (b) => (b >= GB ? `${(b / GB).toFixed(1).replace('.', ',
 /** Ringkasan satu kalimat untuk owner. run: { freedBytes, removedCount, freeBefore, freeAfter, rules: [{label, removed, bytes}] } */
 export function summarize(run) {
   const parts = (run.rules ?? []).filter((r) => r.removed > 0).map((r) => `${r.label} ${fmtBytes(r.bytes)} (${r.removed} item)`);
-  if (!parts.length) return `OB: tidak ada yang perlu dibersihkan. Disk C: bebas ${fmtBytes(run.freeAfter ?? run.freeBefore ?? 0)}.`;
-  return `OB membersihkan ${fmtBytes(run.freedBytes)}: ${parts.join(', ')}. Disk C: bebas ${fmtBytes(run.freeBefore ?? 0)} → ${fmtBytes(run.freeAfter ?? 0)}.`;
+  const warn = (run.freeAfter ?? run.freeBefore ?? Infinity) < CRITICAL_DISK_BYTES ? ' PERINGATAN: disk C: masih < 1 GB setelah dibersihkan; owner perlu memindah pagefile/hibernasi atau mengosongkan Downloads.' : '';
+  if (!parts.length) return `OB: tidak ada yang perlu dibersihkan. Disk C: bebas ${fmtBytes(run.freeAfter ?? run.freeBefore ?? 0)}.${warn}`;
+  return `OB membersihkan ${fmtBytes(run.freedBytes)}: ${parts.join(', ')}. Disk C: bebas ${fmtBytes(run.freeBefore ?? 0)} → ${fmtBytes(run.freeAfter ?? 0)}.${warn}`;
 }
 
 /** Perlu membersihkan sekarang? Harian (>=24 jam sejak terakhir), atau darurat saat disk menipis (jeda 30 menit). */
@@ -72,4 +77,16 @@ export function shouldClean({ nowMs, lastRunAt = 0, freeBytes, lastEmergencyAt =
   if (nowMs - lastRunAt >= DAY) return { go: true, why: 'jadwal harian' };
   if (freeBytes < LOW_DISK_BYTES && nowMs - Math.max(lastRunAt, lastEmergencyAt) >= 30 * 60_000) return { go: true, why: `disk menipis (${fmtBytes(freeBytes)})` };
   return { go: false, why: 'belum waktunya' };
+}
+
+/** Cache alat yang HARUS tinggal di D: (C:\Users\<u>\.cache\<nama> adalah junction ke D:\C-Pindahan\cache\<nama>). */
+export const CACHE_NAMES = ['codex-runtimes', 'puppeteer', 'hyperframes', 'opencode', 'huggingface'];
+export const CACHE_DST_ROOT = 'D:\C-Pindahan\cache';
+/** Penjaga: kembalikan ke D: bila pembaruan alat membuat folder asli di C: (kind: 'junction' | 'dir' | 'missing'). Hanya nama di daftar di atas. */
+export function cacheGuardActions(entries) {
+  return entries.filter((e) => CACHE_NAMES.includes(e.name)).map((e) => {
+    if (e.kind === 'dir') return { name: e.name, action: 'pindah' };
+    if (e.kind === 'missing' && e.dstExists) return { name: e.name, action: 'tautkan' };
+    return null;
+  }).filter(Boolean);
 }

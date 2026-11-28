@@ -129,7 +129,9 @@ async function main() {
   if (!decision.allow) return out({ terkirim: false, kode: decision.code, alasan: decision.reason });
   // Pilih item untuk pasar yang jendelanya sedang terbuka; utamakan pasar slot yang sedang dilayani (slot ke-sentToday).
   const openNow = openMarkets(now); const slotMarket = (st.slotMarkets ?? [])[sentToday];
-  const item = queue.find((q) => q.status === 'siap' && mk(q) === slotMarket && openNow.includes(mk(q))) ?? queue.find((q) => q.status === 'siap' && openNow.includes(mk(q)));
+  // Draf diperiksa ulang saat kirim: draf yang dibuat sebelum aturan gaya berubah tidak boleh ikut terkirim.
+  const sendable = (q) => q.status === 'siap' && openNow.includes(mk(q)) && validateEmailDraft(q, { tahap: q.tahap ?? 1 }).ok;
+  const item = queue.find((q) => mk(q) === slotMarket && sendable(q)) ?? queue.find(sendable);
   if (!item) return out({ terkirim: false, kode: 'antrean-kosong', pasarTerbuka: openNow, catatan: 'tidak ada email siap untuk pasar yang jendelanya terbuka sekarang' });
   // "Buka toko": sekali sehari, SEBELUM email prospek pertama, kirim satu email uji ke owner. Gagal = tidak ada email prospek hari itu (akun belum sehat).
   if (st.warmupDay !== day) {

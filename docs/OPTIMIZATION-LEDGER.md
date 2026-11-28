@@ -41,3 +41,12 @@ Pemeriksaan ini tidak menjalankan posting atau mengirim email eksternal. Pemerik
 4. Untuk penyempurnaan TV, jaga pemilihan company berdasarkan divisi; uji bahwa data EdukasiAI, Marketing, dan Mega tidak tercampur, termasuk tab Token.
 5. Lanjutkan item pada bagian “Batas repo dan pekerjaan berikutnya” ketika repo website/kredensial atau keputusan affiliate sudah tersedia.
 
+
+## Bukti uji lanjutan — fallback lintas divisi
+
+- Simulasi limit Claude dan kegagalan protokol Gemini: EdukasiAI Researcher menyelesaikan issue uji `EDU-830` melalui `opencode/mimo-v2.6-flash-free`; Mega Class Digital Manager menyelesaikan `MEG-507` melalui ChatGPT/Codex; Marketing Manager menyelesaikan `MAR-210` melalui ChatGPT/Codex (`codex_local`). Ketiganya sukses dan issue uji dibersihkan.
+- Marketing Manager sebelumnya gagal pada model OpenRouter Haiku beralias (`adapter_failed`, “Unexpected server error”). Rantai tetap menyimpan model lintas provider, tetapi alias/model OpenRouter belum tervalidasi untuk produksi. Failover dialihkan ke ChatGPT dan uji run nyata berhasil.
+- Gemini mengembalikan `Requests ending with a model turn are not supported`; pencocokan galat ini kini memicu failover. Bukti log terdahulu mencatat 75.336 input token pada tugas konektivitas singkat. Mimo ditambahkan sebagai cadangan di rantai EdukasiAI Manager, Verifier, dan Copywriter; protokol Gemini tetap perlu investigasi sebelum diaktifkan kembali.
+- Parser OpenCode kini menjumlahkan token input/output/cache dan biaya dari seluruh `step_finish`, lalu menyimpan metadata model dan adapter di `usageJson` agar monitor dapat mengaitkan pemakaian ke model/agent/divisi.
+- Batas output 8.192 token dikirim melalui `OPENCODE_CONFIG_CONTENT` untuk alias OpenRouter. Ini mencegah permintaan melebihi batas yang didefinisikan untuk alias, tetapi belum membuktikan bahwa seluruh alias OpenRouter berhasil dijalankan; lihat kegagalan Marketing di atas.
+- Bukti ini hanya memastikan setidaknya satu run fallback non-Claude per divisi. Belum membuktikan seluruh agent/semua rantai sukses, pengeluaran token keseluruhan sudah hemat, atau fitur affiliate dan otomatisasi publishing telah siap.

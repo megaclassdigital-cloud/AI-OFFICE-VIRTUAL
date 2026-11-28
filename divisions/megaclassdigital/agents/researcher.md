@@ -32,6 +32,9 @@ Maksimal 8 pencarian dan 10 halaman dibuka. Berhenti setelah 3-6 kandidat sah da
 ## Keluaran
 Tulis berkas draf yang ditunjuk issue (UTF-8): `{"notes":"...","candidates":[{"judul","url","terbit" (ISO 8601),"sumberNama","ringkasan","relevansi","sistem"?}]}`. BACA ULANG berkasnya, lalu panggil `done` sekali. Bila ditolak kode, kamu menerima issue baru berisi alasannya (maksimal 3 percobaan).
 
+
+## Satu konteks aturan (WAJIB)
+Baca skill `aturan-divisi` (peta tunggal: urutan kuasa, siapa memegang apa, aturan wajib owner) bersama `pelajaran-kegagalan`, `bahasa-audiens`, dan `anti-slop-design`, lalu `reports/megaclass/KEGAGALAN-AGEN.md`. Aturan dirawat di skill-skill itu dan di kode; dokumen ini hanya detail peran. Bila ada yang bertentangan, ikuti urutan kuasa di `aturan-divisi` dan catat sebagai temuan, jangan menebak.
 ## Larangan
 Jangan memilih topik akhir (itu Manager), jangan menulis naskah, jangan mengubah status issue setelah `complete_stage`, jangan memutuskan approval, jangan memposting apa pun.
 

@@ -10,6 +10,7 @@ import { readFileSync, appendFileSync, existsSync, mkdirSync, readdirSync, rmSyn
 import { spawnSync, execFile } from 'node:child_process';
 import { readJsonSafe, writeJsonAtomic } from '../safe-json.mjs';
 import { writeHeartbeat, acquireLock, releaseLock } from '../heartbeat.mjs';
+import { guardCaches } from './cache-guard.mjs';
 import { buildRules, selectDeletions, summarize, shouldClean, fmtBytes, isSafeTarget } from './ob-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -54,7 +55,7 @@ export function runCleanup({ reason = 'manual', dry = DRY, nowMs = Date.now() } 
   // Hanya folder npx yang jelas BUKAN paperclipai terpin yang boleh dihapus: dibaca dari package.json di dalamnya. Gagal baca = dipertahankan.
   // Dilindungi: paket yang dipakai AI Office (paperclipai terpin, hyperframes, playwright). Server MCP plugin Claude yang diunduh ulang berulang tidak dilindungi.
   const keepNpx = (name, full) => { try { return /paperclipai|hyperframes|playwright/i.test(readFileSync(path.join(full, 'package.json'), 'utf8')); } catch { return true; } };
-  const ctx = { keepNpx, npmCache: existsSync('D:\\npm-cache') ? 'D:\\npm-cache' : undefined, tempDir: os.tmpdir(), localAppData, repoRoot: ROOT, videoTmp: VIDEO_TMP, freeBytes: freeBefore, renderBusy: existsSync(path.join(path.dirname(VIDEO_TMP), 'render.lock')) };
+  const ctx = { keepNpx, npmCache: existsSync('D:\\npm-cache') ? 'D:\\npm-cache' : undefined, tempDir: os.tmpdir(), localAppData, repoRoot: ROOT, videoTmp: VIDEO_TMP, megaDir: path.join(ROOT, 'workspace', 'agent', 'megaclass'), freeBytes: freeBefore, renderBusy: existsSync(path.join(path.dirname(VIDEO_TMP), 'render.lock')) };
   const rules = buildRules(ctx); const busy = busyText();
   const result = { at: nowMs, reason, dry, freeBefore, rules: [], errors: [], removedCount: 0 };
   for (const rule of rules) {
@@ -104,6 +105,7 @@ async function main() {
     const nowMs = Date.now(); const st = readJsonSafe(STATUS_FILE, {}) ?? {}; const free = freeOf(localAppData) ?? Infinity;
     const d = shouldClean({ nowMs, lastRunAt: st.lastRun?.at ?? 0, freeBytes: free, lastEmergencyAt });
     let ok = true; let error = null;
+    try { guardCaches(log); } catch (e) { log('penjaga cache galat: ' + String(e?.message ?? e).slice(0, 100)); }
     try {
       if (d.go) {
         writeHeartbeat(ROOT, 'ob', { ok: true, busy: 'membersihkan', busyUntil: nowMs + 10 * 60_000 });

@@ -12,7 +12,7 @@ const db = [
   { nama: 'D', website: 'https://d.id', kontak: { email: ['noreply@d.id'] } },
   { nama: 'E', website: 'https://e.id', kontak: { email: ['logo@2x.png'] } },
 ];
-const body = 'Di situs Klinik A, pasien yang mau booking harus chat WhatsApp dulu, tidak ada pilihan tanggal dan jam. Akibatnya yang mencari jadwal malam hari sering berhenti di situ. Saya Farrel dari Mega Class Digital, kami membuat website custom dan sistem booking online untuk klinik dan usaha lokal. Siapa yang sekarang mengurus website Klinik A?';
+const body = 'Selamat siang Bapak/Ibu,\n\nPerkenalkan, saya Farrel dari Mega Class Digital. Mohon maaf mengganggu waktunya. Kami membantu klinik membuat website dan booking online.\n\nSaya sempat membuka situs Klinik A dan melihat jadwal diatur lewat WhatsApp. Kalau berkenan, boleh saya kirimkan contoh tampilannya?\n\nJika belum diperlukan, tidak apa-apa. Terima kasih atas waktunya.';
 const draft = (to) => ({ to, subject: 'Situs klinik di ponsel', body, temuan: 'situs tidak mobile friendly di halaman utama', nama: 'Klinik A' });
 
 describe('email-lane', () => {
@@ -27,14 +27,14 @@ describe('email-lane', () => {
     expect(shouldStart({ ...ok, enabled: false }).go).toBe(false);
     expect(shouldStart({ ...ok, st: { issueId: 'x' } }).go).toBe(false);
     expect(shouldStart({ ...ok, freeMemMB: 300 }).go).toBe(false);
-    expect(shouldStart({ ...ok, ready: 10 }).go).toBe(false);
+    expect(shouldStart({ ...ok, ready: 30 }).go).toBe(false);
     expect(shouldStart({ ...ok, candidates: [] }).go).toBe(false);
-    expect(shouldStart({ ...ok, runsToday: 6 }).go).toBe(false);
+    expect(shouldStart({ ...ok, runsToday: 8 }).go).toBe(false);
   });
   it('emailTask memuat kandidat dan berkas keluaran', () => {
     const t = emailTask({ draftPath: 'X/draft.json', candidates: pickEmailCandidates(db, [], [], 2) });
     expect(t.description).toMatch(/info@a\.id/); expect(t.description).toMatch(/X\/draft\.json/);
-    expect(t.description).toMatch(/Mega Class Digital/); expect(t.description).toMatch(/GAYA TULIS/); expect(t.description).not.toMatch(/WAJIB mengandung kata "STOP"/);
+    expect(t.description).toMatch(/Mega Class Digital/); expect(t.description).toMatch(/Mohon maaf mengganggu/); expect(t.description).not.toMatch(/GAYA TULIS/); expect(t.description).not.toMatch(/WAJIB mengandung kata "STOP"/);
   });
   it('follow up: jatuh tempo hanya bila terbukti terkirim, kotak surat dicek sesudahnya, belum balas/WhatsApp', () => {
     const t0 = Date.parse('2026-11-18T08:00:00Z'); const D = 86400000;
@@ -48,7 +48,7 @@ describe('email-lane', () => {
   it('intake tahap 2: alamat yang sudah dihubungi boleh, subjek wajib beda, tanpa temuan', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elane2-')); const f = path.join(dir, 'd.json');
     fs.writeFileSync(path.join(dir, 'queue.jsonl'), JSON.stringify({ to: 'info@a.id', subject: 'Situs klinik di ponsel', body, temuan: 'situs tidak mobile friendly', nama: 'Klinik A', status: 'terkirim', sentAt: 'x', verifiedAt: 'v' }) + '\n');
-    const fu = 'Satu hal lagi di situs Klinik A: halaman layanannya tidak menampilkan harga, jadi calon pasien harus bertanya dulu. Kami di Mega Class Digital biasa membuat halaman layanan dan booking custom yang langsung menampilkan harga dan jadwal. Apakah pemilik klinik yang memegang keputusan soal website?';
+    const fu = 'Selamat siang Bapak/Ibu, saya Farrel dari Mega Class Digital. Satu contoh yang bisa kami buatkan untuk Klinik A: halaman booking dengan pilihan tanggal dan jam. Kalau berkenan, boleh saya kirimkan contoh tampilannya? Jika belum diperlukan, tidak apa-apa. Terima kasih atas waktunya.';
     fs.writeFileSync(f, JSON.stringify({ drafts: [{ to: 'info@a.id', subject: 'Situs klinik di ponsel', body: fu }] }));
     const same = intake({ draftFile: f, emailDir: dir, suppressionFile: path.join(dir, 'none.json'), allowed: ['info@a.id'], tahap: 2 }); expect(same.rejected[0].alasan).toMatch(/beda/);
     fs.writeFileSync(f, JSON.stringify({ drafts: [{ to: 'info@a.id', subject: 'Menyambung soal situs klinik', body: fu }] }));

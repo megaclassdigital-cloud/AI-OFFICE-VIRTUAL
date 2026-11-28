@@ -18,15 +18,16 @@ export const idNumber = (id) => Number(String(id).slice(3));
 export const nextIds = (items, n) => { const max = items.reduce((m, i) => Math.max(m, idNumber(i.id)), 0); return Array.from({ length: n }, (_, k) => `MC-${String(max + k + 1).padStart(3, '0')}`); };
 
 /** Minggu target rencana berikutnya: minggu berjalan bila belum punya butir, selain itu minggu depan (maks. 2 minggu ke depan terisi). */
-export function targetWeek(items, now = new Date()) {
+export function targetWeek(items, now = new Date(), horizon = 2) {
   const have = new Set(items.map((i) => i.week));
-  for (let k = 0; k <= 2; k++) { const w = isoWeek(addWeeks(now, k)); if (!have.has(w)) return w; }
+  for (let k = 0; k <= horizon; k++) { const w = isoWeek(addWeeks(now, k)); if (!have.has(w)) return w; }
   return null;
 }
 
 /** Perlu meminta rencana baru? Antrean "rencana" menipis dan masih ada minggu kosong. */
-export function needsPlanning(items, now = new Date(), min = PLANNING.minQueued) {
+export function needsPlanning(items, now = new Date(), min = PLANNING.minQueued, force = false) {
   const queued = items.filter((i) => (i.status ?? 'rencana') === 'rencana').length;
+  if (force) { const w = targetWeek(items, now, 8); return { needed: w !== null, week: w, queued, forced: true }; } // perencanaan paksa (owner): minggu kosong terdekat sampai 8 minggu ke depan, abaikan ambang antrean
   const week = targetWeek(items, now);
   return { needed: queued < min && week !== null, week, queued };
 }
@@ -36,7 +37,7 @@ export function mergeDraft(existing, draft, rules = DEFAULT_RULES, nowMs = Date.
   if (!Array.isArray(draft) || !draft.length) return { ok: false, errors: ['draf kosong: tulis {"items":[...]} berisi butir rencana'], warnings: [], items: existing };
   const have = new Set(existing.map((i) => i.id)); const errors = [];
   for (const d of draft) { if (have.has(d?.id)) errors.push(`${d.id}: kode sudah dipakai (pakai kode baru berikutnya)`); if (d && d.status && d.status !== 'rencana') errors.push(`${d.id}: status diatur kode, hapus dari draf`); }
-  for (const d of draft) if (d?.format === 'video-faceless' && !d.talent) errors.push(`${d.id}: video-faceless wajib mengisi "talent" (cowok atau cewek; satu video = satu talent; pilihan sepenuhnya Manager)`);
+  for (const d of draft) if (d?.format === 'video-faceless' && !d.talent) errors.push(`${d.id}: video-faceless wajib mengisi "talent" (cowok, cewek, stickman, atau mograf; satu video = satu penyaji; pilihan sepenuhnya Manager)`);
   errors.push(...checkSumber(draft, nowMs));
   if (errors.length) return { ok: false, errors, warnings: [], items: existing };
   // Satu konten = tiga platform sekaligus (keputusan owner 13 Nov 2026): kode menetapkan, Manager tidak memilih platform.
@@ -87,9 +88,10 @@ export function renderManagerContext({ items, metricRows, leads, now = new Date(
 const COUNT = ['views', 'likes', 'comments', 'shares', 'saves'];
 
 export function planningDescription({ context, week, ids, files, feedback = null, config = {} }) {
-  return [`Susun rencana konten Mega Class untuk minggu ${week}: tepat ${DEFAULT_RULES.maxPerWeek} butir (posting tiap 2 hari), minimal 1 BOFU. Gunakan kode ${ids.join(', ')} (berurutan).`,
-    `Tulis ${files.draft} (UTF-8) berbentuk {"items":[{id, week, platforms, funnel, segment, angle, format, style, talent (cowok|cewek, wajib untuk video-faceless), cta, sistem, masalahAudiens, tren, sumber:[{judul,url,terbit}], hypothesis, experiment?}]} sesuai ${files.schema}. Jangan menulis "status". FORMAT KETAT (kode menolak yang melanggar): segment dan angle berupa slug huruf kecil/angka/tanda hubung 2-40 karakter tanpa spasi (contoh segment "umkm-bimbel", angle "biaya-website-tersembunyi"); cta HANYA salah satu dari wa, web, follow, simpan, none; style "edukasi" wajib mengisi sistem (mis. landing page, CRM). Tulis HANYA butir baru dengan kode yang diminta; jangan menyalin atau mengubah butir lama. Satu variabel per eksperimen; hipotesis "kami yakin X menghasilkan Y karena Z".`,
+  return [`Susun rencana konten Mega Class untuk minggu ${week}: tepat ${DEFAULT_RULES.maxPerWeek} butir (2 posting per minggu), minimal 1 BOFU. Gunakan kode ${ids.join(', ')} (berurutan).`,
+    `Tulis ${files.draft} (UTF-8) berbentuk {"items":[{id, week, platforms, funnel, segment, angle, format, style, talent (cowok|cewek|stickman|mograf, wajib untuk video-faceless), cta, sistem, masalahAudiens, tren, sumber:[{judul,url,terbit}], hypothesis, experiment?}]} sesuai ${files.schema}. Jangan menulis "status". FORMAT KETAT (kode menolak yang melanggar): segment dan angle berupa slug huruf kecil/angka/tanda hubung 2-40 karakter tanpa spasi (contoh segment "umkm-bimbel", angle "biaya-website-tersembunyi"); cta HANYA salah satu dari wa, web, follow, simpan, none; style "edukasi" wajib mengisi sistem (mis. landing page, CRM). Tulis HANYA butir baru dengan kode yang diminta; jangan menyalin atau mengubah butir lama. Satu variabel per eksperimen; hipotesis "kami yakin X menghasilkan Y karena Z".`,
     `RISET DULU dengan pencarian web (baca skill marketing-agresif): tren dan masalah audiens saat ini yang berhubungan dengan layanan Mega Class (landing page, CRM, katalog, toko online, LMS, otomasi follow-up). CARA RISET SAMA SEPERTI EdukasiAI: cari lalu BUKA halaman beritanya, ambil tanggal terbit dari halaman itu sendiri, BUANG yang terbit lebih dari ${SOURCE_WINDOW_HOURS} jam lalu (7 hari) atau tanpa tanggal, utamakan sumber primer, URL salinan persis (jangan menebak), satu berita untuk satu butir, maksimal 8 pencarian. Bedanya hanya TOPIK: pilih berita yang relevan dengan layanan dan audiens Mega Class (bisnis digital, UMKM/B2B, WhatsApp/marketplace/platform, regulasi atau perubahan alat yang memengaruhi lead dan operasional). Tiap butir wajib mengisi "sumber" ([{judul,url,terbit}] 1-3 butir; KODE menolak bila terbit > 48 jam atau URL tidak terbuka), "sistem", "masalahAudiens", dan "tren". Jangan mengarang; bila tidak ada berita segar yang relevan, tulis di "notes" dan serahkan butir yang lebih sedikit. Gaya edukasi menjelaskan PENTINGNYA sistem itu ("Inilah pentingnya ..."). CTA agresif: follow, like, komen.`,
+    `CHECKLIST SEBELUM done (penolakan nyata yang pernah memblokir rencana; periksa satu per satu): (1) tiap minggu minimal 1 butir funnel "bofu" dengan cta "wa" atau "web" (BOFU boleh tanpa sumber berita); (2) hypothesis maks 400 karakter, masalahAudiens dan tren maks 200 karakter, sistem maks 40 karakter (ringkas, bukan paragraf); (3) gaya "edukasi" WAJIB mengisi sistem; (4) satu URL berita hanya dipakai satu butir, jangan mengulang URL di butir lain; (5) experiment: hilangkan kuncinya bila tidak ada eksperimen, jangan isi null atau teks; bila ada harus {"id":"slug","variable":"segment|angle|format"}; (6) video-faceless wajib talent cowok atau cewek; (7) JSON valid UTF-8 dan jangan menulis status.`,
     `Berpikir kritis: jika diagnosis menunjukkan penurunan, tulis dugaan penyebab BESERTA bukti dari data di bawah dalam "notes" (string) pada objek akar; jika data kurang, tulis "belum cukup data". Satu perubahan variabel per brief berikutnya.`,
     `\n=== DATA (dari kode) ===\n${context}\n=== AKHIR DATA ===`,
     feedback ? `\n${feedback}` : '', `\nSelesai: panggil done sekali dengan ringkasan, lalu berhenti.`].filter(Boolean).join('\n');
